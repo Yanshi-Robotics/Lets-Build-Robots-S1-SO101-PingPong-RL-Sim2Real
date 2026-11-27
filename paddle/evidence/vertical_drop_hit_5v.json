@@ -1,0 +1,6087 @@
+{
+  "note": "50-sample pure-CPU MuJoCo 3.17.0 vertical drop-and-hit benchmark for SO101-R2-Align136-Solid (46.92 g) keeping stock gripper + wrist camera on 5V STS3215 torque-speed envelope (no 12V upgrade). Simulator ball state with 20 ms delay & 0.3 mm noise; NOT RL training or physical qualification.",
+  "paddle_preset": "R2-Align136-Solid",
+  "seeds": [
+    6000,
+    6049
+  ],
+  "n_samples": 50,
+  "conditions": {
+    "cn2_wood_5v_stall_1348_active": {
+      "cap_nm": 1.348,
+      "active_control": true,
+      "ge3_count": 35,
+      "ge3_rate": 0.7,
+      "ge5_count": 19,
+      "ge5_rate": 0.38,
+      "mean_bounces": 3.52,
+      "mean_max_tau_nm": 1.348,
+      "max_tau_overall_nm": 1.348,
+      "mean_max_qd_rad_s": 1.97,
+      "max_qd_overall_rad_s": 2.385,
+      "trials": [
+        {
+          "seed": 6000,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            61.1,
+            25.2,
+            24.8,
+            23.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.077,
+          "max_qd_rad_s": 1.873,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6001,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            70.8,
+            45.2,
+            32.2,
+            28.9,
+            23.8
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.115,
+          "max_qd_rad_s": 2.167,
+          "duration_s": 1.31
+        },
+        {
+          "seed": 6002,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            71.6,
+            51.9,
+            29.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.069,
+          "max_qd_rad_s": 2.027,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6003,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            64.5,
+            36.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.084,
+          "max_qd_rad_s": 2.113,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6004,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            57.1,
+            28.0,
+            23.9,
+            25.7,
+            29.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.144,
+          "max_qd_rad_s": 1.893,
+          "duration_s": 1.306
+        },
+        {
+          "seed": 6005,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            72.1,
+            42.6,
+            43.3,
+            26.8,
+            24.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.126,
+          "max_qd_rad_s": 2.223,
+          "duration_s": 1.121
+        },
+        {
+          "seed": 6006,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            46.0,
+            35.5,
+            23.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.091,
+          "max_qd_rad_s": 1.771,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6007,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            55.1,
+            36.8,
+            24.3,
+            27.9,
+            27.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.099,
+          "max_qd_rad_s": 1.946,
+          "duration_s": 1.119
+        },
+        {
+          "seed": 6008,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            61.3,
+            33.0,
+            26.5,
+            22.0,
+            25.6
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.115,
+          "max_qd_rad_s": 1.609,
+          "duration_s": 1.517
+        },
+        {
+          "seed": 6009,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            59.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.073,
+          "max_qd_rad_s": 1.811,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6010,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            55.3,
+            31.0,
+            28.4,
+            23.2,
+            26.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.121,
+          "max_qd_rad_s": 1.933,
+          "duration_s": 1.525
+        },
+        {
+          "seed": 6011,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            42.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.073,
+          "max_qd_rad_s": 2.228,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6012,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            58.4,
+            28.7,
+            22.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.092,
+          "max_qd_rad_s": 1.863,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6013,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            42.7,
+            34.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.061,
+          "max_qd_rad_s": 2.035,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6014,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            70.3,
+            49.6,
+            25.4,
+            21.7,
+            30.8
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.128,
+          "max_qd_rad_s": 1.647,
+          "duration_s": 1.328
+        },
+        {
+          "seed": 6015,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            64.9,
+            48.5,
+            34.8,
+            32.5,
+            21.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.121,
+          "max_qd_rad_s": 2.141,
+          "duration_s": 1.19
+        },
+        {
+          "seed": 6016,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            47.1,
+            40.0,
+            43.4,
+            25.9,
+            25.8
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.106,
+          "max_qd_rad_s": 2.036,
+          "duration_s": 1.137
+        },
+        {
+          "seed": 6017,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            61.2,
+            29.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.079,
+          "max_qd_rad_s": 1.948,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6018,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            65.6,
+            38.2,
+            23.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.044,
+          "max_qd_rad_s": 2.336,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6019,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            66.8,
+            22.6,
+            21.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.072,
+          "max_qd_rad_s": 1.988,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6020,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            54.1,
+            29.4,
+            23.1,
+            20.3,
+            23.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.13,
+          "max_qd_rad_s": 1.797,
+          "duration_s": 1.258
+        },
+        {
+          "seed": 6021,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            56.5,
+            33.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.063,
+          "max_qd_rad_s": 2.254,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6022,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            62.0,
+            28.0,
+            22.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.07,
+          "max_qd_rad_s": 1.836,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6023,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            74.3,
+            53.5,
+            27.3,
+            24.3,
+            22.7
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.125,
+          "max_qd_rad_s": 1.834,
+          "duration_s": 0.969
+        },
+        {
+          "seed": 6024,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            68.9,
+            45.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.07,
+          "max_qd_rad_s": 2.061,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6025,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            64.4,
+            36.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.046,
+          "max_qd_rad_s": 2.385,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6026,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            47.9,
+            24.4,
+            25.7,
+            30.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.075,
+          "max_qd_rad_s": 2.014,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6027,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            43.9,
+            25.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.054,
+          "max_qd_rad_s": 2.246,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6028,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            50.8,
+            21.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.05,
+          "max_qd_rad_s": 1.993,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6029,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            67.6,
+            53.7,
+            29.8,
+            34.6,
+            22.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.129,
+          "max_qd_rad_s": 1.694,
+          "duration_s": 1.455
+        },
+        {
+          "seed": 6030,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            71.4,
+            31.2,
+            28.7,
+            24.5,
+            23.2
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.135,
+          "max_qd_rad_s": 1.961,
+          "duration_s": 1.093
+        },
+        {
+          "seed": 6031,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            72.7,
+            53.7,
+            22.3,
+            21.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.067,
+          "max_qd_rad_s": 1.854,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6032,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            67.8,
+            24.7,
+            28.4,
+            21.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.082,
+          "max_qd_rad_s": 1.883,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6033,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            71.1,
+            50.2,
+            28.3,
+            21.9,
+            27.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.112,
+          "max_qd_rad_s": 1.8,
+          "duration_s": 1.51
+        },
+        {
+          "seed": 6034,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            69.1,
+            42.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.049,
+          "max_qd_rad_s": 2.104,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6035,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            55.3,
+            21.4,
+            24.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.057,
+          "max_qd_rad_s": 1.969,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6036,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            102.0,
+            53.9,
+            25.1,
+            28.6,
+            25.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.09,
+          "max_qd_rad_s": 2.355,
+          "duration_s": 1.112
+        },
+        {
+          "seed": 6037,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            63.8,
+            26.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.058,
+          "max_qd_rad_s": 2.084,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6038,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            76.4,
+            63.5,
+            43.2,
+            42.9,
+            28.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.136,
+          "max_qd_rad_s": 2.153,
+          "duration_s": 1.292
+        },
+        {
+          "seed": 6039,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            56.3,
+            21.4,
+            21.7,
+            26.8,
+            27.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.128,
+          "max_qd_rad_s": 1.98,
+          "duration_s": 1.754
+        },
+        {
+          "seed": 6040,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.9,
+            40.8,
+            33.7,
+            22.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.062,
+          "max_qd_rad_s": 1.826,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6041,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            54.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.057,
+          "max_qd_rad_s": 1.827,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6042,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            60.5,
+            20.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.079,
+          "max_qd_rad_s": 1.864,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6043,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.8,
+            24.0,
+            20.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.038,
+          "max_qd_rad_s": 1.832,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6044,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            51.0,
+            21.5,
+            22.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.053,
+          "max_qd_rad_s": 1.861,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6045,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            67.0,
+            35.3,
+            20.4,
+            24.4,
+            34.7
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.127,
+          "max_qd_rad_s": 1.726,
+          "duration_s": 1.011
+        },
+        {
+          "seed": 6046,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            88.2,
+            65.8,
+            22.6,
+            44.7,
+            28.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.126,
+          "max_qd_rad_s": 1.621,
+          "duration_s": 1.058
+        },
+        {
+          "seed": 6047,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            60.5,
+            29.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.06,
+          "max_qd_rad_s": 1.974,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6048,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            54.8,
+            34.7,
+            22.2,
+            22.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.058,
+          "max_qd_rad_s": 1.956,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6049,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.6,
+            43.4,
+            20.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.085,
+          "max_qd_rad_s": 2.145,
+          "duration_s": 5.0
+        }
+      ]
+    },
+    "cn2_wood_5v_peak65_0876_active": {
+      "cap_nm": 0.876,
+      "active_control": true,
+      "ge3_count": 37,
+      "ge3_rate": 0.74,
+      "ge5_count": 10,
+      "ge5_rate": 0.2,
+      "mean_bounces": 3.26,
+      "mean_max_tau_nm": 0.876,
+      "max_tau_overall_nm": 0.876,
+      "mean_max_qd_rad_s": 1.841,
+      "max_qd_overall_rad_s": 2.173,
+      "trials": [
+        {
+          "seed": 6000,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            55.7,
+            43.8,
+            31.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.807,
+          "max_qd_rad_s": 1.888,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6001,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            68.7,
+            40.7,
+            32.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.799,
+          "max_qd_rad_s": 1.758,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6002,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            73.9,
+            30.8,
+            20.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.811,
+          "max_qd_rad_s": 1.847,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6003,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            64.1,
+            40.4,
+            23.1,
+            38.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.796,
+          "max_qd_rad_s": 1.844,
+          "duration_s": 1.127
+        },
+        {
+          "seed": 6004,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            73.8,
+            31.3,
+            83.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.747,
+          "max_qd_rad_s": 2.09,
+          "duration_s": 0.833
+        },
+        {
+          "seed": 6005,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            65.7,
+            34.9,
+            62.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.77,
+          "max_qd_rad_s": 1.951,
+          "duration_s": 1.26
+        },
+        {
+          "seed": 6006,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            34.9,
+            30.9,
+            31.2,
+            27.2,
+            20.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.785,
+          "max_qd_rad_s": 1.78,
+          "duration_s": 1.331
+        },
+        {
+          "seed": 6007,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            42.4,
+            25.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.809,
+          "max_qd_rad_s": 1.811,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6008,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            62.6,
+            27.5,
+            31.6,
+            30.4,
+            25.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.784,
+          "max_qd_rad_s": 1.736,
+          "duration_s": 1.157
+        },
+        {
+          "seed": 6009,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            66.2,
+            28.9,
+            23.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.82,
+          "max_qd_rad_s": 1.683,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6010,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            46.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.796,
+          "max_qd_rad_s": 1.967,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6011,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            40.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.804,
+          "max_qd_rad_s": 1.919,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6012,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            65.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.821,
+          "max_qd_rad_s": 1.704,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6013,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            35.3,
+            22.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.777,
+          "max_qd_rad_s": 1.978,
+          "duration_s": 1.236
+        },
+        {
+          "seed": 6014,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            71.6,
+            35.4,
+            30.3,
+            37.2,
+            25.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.807,
+          "max_qd_rad_s": 1.558,
+          "duration_s": 1.099
+        },
+        {
+          "seed": 6015,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            68.7,
+            38.9,
+            30.6,
+            54.7,
+            35.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.793,
+          "max_qd_rad_s": 1.704,
+          "duration_s": 1.018
+        },
+        {
+          "seed": 6016,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            38.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.793,
+          "max_qd_rad_s": 1.993,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6017,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.1,
+            22.9,
+            33.0,
+            27.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.812,
+          "max_qd_rad_s": 1.589,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6018,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            81.9,
+            33.4,
+            20.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.771,
+          "max_qd_rad_s": 1.958,
+          "duration_s": 1.164
+        },
+        {
+          "seed": 6019,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            52.2,
+            30.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.788,
+          "max_qd_rad_s": 2.019,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6020,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            54.5,
+            23.9,
+            25.6,
+            23.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.81,
+          "max_qd_rad_s": 1.719,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6021,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            62.8,
+            35.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.761,
+          "max_qd_rad_s": 1.99,
+          "duration_s": 1.179
+        },
+        {
+          "seed": 6022,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.9,
+            43.4,
+            32.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.783,
+          "max_qd_rad_s": 1.952,
+          "duration_s": 1.224
+        },
+        {
+          "seed": 6023,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            90.7,
+            36.6,
+            86.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.732,
+          "max_qd_rad_s": 1.987,
+          "duration_s": 0.958
+        },
+        {
+          "seed": 6024,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            71.1,
+            30.6,
+            24.5,
+            20.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.814,
+          "max_qd_rad_s": 1.777,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6025,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            63.4,
+            21.1,
+            22.2,
+            23.0,
+            27.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.802,
+          "max_qd_rad_s": 1.795,
+          "duration_s": 0.946
+        },
+        {
+          "seed": 6026,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.5,
+            24.5,
+            23.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.816,
+          "max_qd_rad_s": 1.702,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6027,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            48.0,
+            24.4,
+            28.2,
+            25.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.813,
+          "max_qd_rad_s": 1.766,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6028,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            46.4,
+            35.6,
+            21.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.807,
+          "max_qd_rad_s": 1.863,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6029,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.5,
+            38.4,
+            29.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.811,
+          "max_qd_rad_s": 1.82,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6030,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            70.9,
+            35.3,
+            27.6,
+            30.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.754,
+          "max_qd_rad_s": 1.872,
+          "duration_s": 1.104
+        },
+        {
+          "seed": 6031,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.1,
+            25.0,
+            33.9,
+            23.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.81,
+          "max_qd_rad_s": 1.528,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6032,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            44.6,
+            33.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.82,
+          "max_qd_rad_s": 1.9,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6033,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            77.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.773,
+          "max_qd_rad_s": 1.861,
+          "duration_s": 1.112
+        },
+        {
+          "seed": 6034,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            74.0,
+            20.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.808,
+          "max_qd_rad_s": 1.735,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6035,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            55.3,
+            21.5,
+            46.7,
+            24.9,
+            44.6
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.785,
+          "max_qd_rad_s": 1.785,
+          "duration_s": 0.946
+        },
+        {
+          "seed": 6036,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            67.5,
+            28.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.764,
+          "max_qd_rad_s": 2.173,
+          "duration_s": 0.805
+        },
+        {
+          "seed": 6037,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            68.5,
+            29.4,
+            37.5,
+            24.9,
+            22.2
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.776,
+          "max_qd_rad_s": 2.013,
+          "duration_s": 1.159
+        },
+        {
+          "seed": 6038,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            66.8,
+            30.3,
+            22.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.81,
+          "max_qd_rad_s": 1.929,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6039,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            59.6,
+            28.5,
+            24.1,
+            26.0,
+            35.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.782,
+          "max_qd_rad_s": 1.827,
+          "duration_s": 0.885
+        },
+        {
+          "seed": 6040,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            65.4,
+            30.5,
+            50.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.772,
+          "max_qd_rad_s": 2.092,
+          "duration_s": 0.933
+        },
+        {
+          "seed": 6041,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            53.1,
+            27.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.813,
+          "max_qd_rad_s": 1.79,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6042,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.4,
+            41.7,
+            23.3,
+            21.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.811,
+          "max_qd_rad_s": 1.703,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6043,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.1,
+            29.0,
+            20.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.797,
+          "max_qd_rad_s": 1.814,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6044,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            54.9,
+            29.8,
+            20.0,
+            29.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.787,
+          "max_qd_rad_s": 1.832,
+          "duration_s": 1.302
+        },
+        {
+          "seed": 6045,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            62.2,
+            37.5,
+            39.8,
+            58.7,
+            23.6
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.766,
+          "max_qd_rad_s": 1.889,
+          "duration_s": 1.014
+        },
+        {
+          "seed": 6046,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            65.8,
+            30.3,
+            66.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.779,
+          "max_qd_rad_s": 1.92,
+          "duration_s": 1.162
+        },
+        {
+          "seed": 6047,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            48.7,
+            31.5,
+            35.2,
+            29.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.795,
+          "max_qd_rad_s": 1.598,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6048,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            54.3,
+            27.8,
+            26.3,
+            23.0,
+            22.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.792,
+          "max_qd_rad_s": 1.816,
+          "duration_s": 1.111
+        },
+        {
+          "seed": 6049,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            60.0,
+            24.1,
+            30.4,
+            37.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.803,
+          "max_qd_rad_s": 1.849,
+          "duration_s": 5.0
+        }
+      ]
+    },
+    "cn2_rubber_5v_peak65_0876_active": {
+      "cap_nm": 0.876,
+      "active_control": true,
+      "ge3_count": 0,
+      "ge3_rate": 0.0,
+      "ge5_count": 0,
+      "ge5_rate": 0.0,
+      "mean_bounces": 0.98,
+      "mean_max_tau_nm": 0.876,
+      "max_tau_overall_nm": 0.876,
+      "mean_max_qd_rad_s": 1.8,
+      "max_qd_overall_rad_s": 2.168,
+      "trials": [
+        {
+          "seed": 6000,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            33.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.816,
+          "max_qd_rad_s": 1.77,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6001,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            42.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.789,
+          "max_qd_rad_s": 1.89,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6002,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            44.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.818,
+          "max_qd_rad_s": 1.859,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6003,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            39.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.817,
+          "max_qd_rad_s": 1.691,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6004,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            49.5,
+            20.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.807,
+          "max_qd_rad_s": 1.984,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6005,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            41.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.816,
+          "max_qd_rad_s": 1.862,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6006,
+          "active": true,
+          "bounces": 0,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.821,
+          "max_qd_rad_s": 1.629,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6007,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            22.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.821,
+          "max_qd_rad_s": 1.709,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6008,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            38.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.82,
+          "max_qd_rad_s": 1.643,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6009,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            39.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.822,
+          "max_qd_rad_s": 1.528,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6010,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            27.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.82,
+          "max_qd_rad_s": 1.54,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6011,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            22.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.824,
+          "max_qd_rad_s": 1.719,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6012,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            40.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.808,
+          "max_qd_rad_s": 1.99,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6013,
+          "active": true,
+          "bounces": 0,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.819,
+          "max_qd_rad_s": 1.616,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6014,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            40.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.823,
+          "max_qd_rad_s": 1.787,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6015,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            44.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.826,
+          "max_qd_rad_s": 1.876,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6016,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            22.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.826,
+          "max_qd_rad_s": 1.772,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6017,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            30.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.823,
+          "max_qd_rad_s": 1.563,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6018,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            51.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.791,
+          "max_qd_rad_s": 1.977,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6019,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            30.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.814,
+          "max_qd_rad_s": 1.844,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6020,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            33.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.793,
+          "max_qd_rad_s": 1.949,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6021,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            37.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.81,
+          "max_qd_rad_s": 1.922,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6022,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            36.3
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.767,
+          "max_qd_rad_s": 2.096,
+          "duration_s": 1.19
+        },
+        {
+          "seed": 6023,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            58.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.795,
+          "max_qd_rad_s": 2.017,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6024,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            43.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.819,
+          "max_qd_rad_s": 1.892,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6025,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            40.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.82,
+          "max_qd_rad_s": 1.815,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6026,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            28.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.825,
+          "max_qd_rad_s": 1.453,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6027,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            28.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.823,
+          "max_qd_rad_s": 1.619,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6028,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            26.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.821,
+          "max_qd_rad_s": 1.771,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6029,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            34.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.821,
+          "max_qd_rad_s": 1.59,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6030,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            44.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.809,
+          "max_qd_rad_s": 1.863,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6031,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            27.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.82,
+          "max_qd_rad_s": 1.562,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6032,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            25.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.827,
+          "max_qd_rad_s": 1.737,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6033,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            49.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.794,
+          "max_qd_rad_s": 1.918,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6034,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            48.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.794,
+          "max_qd_rad_s": 2.0,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6035,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            33.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.814,
+          "max_qd_rad_s": 1.909,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6036,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            41.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.685,
+          "max_qd_rad_s": 2.168,
+          "duration_s": 1.085
+        },
+        {
+          "seed": 6037,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            43.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.821,
+          "max_qd_rad_s": 1.906,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6038,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            40.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.744,
+          "max_qd_rad_s": 1.864,
+          "duration_s": 1.276
+        },
+        {
+          "seed": 6039,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            36.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.81,
+          "max_qd_rad_s": 1.864,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6040,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            41.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.802,
+          "max_qd_rad_s": 1.854,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6041,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            30.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.814,
+          "max_qd_rad_s": 1.748,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6042,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            34.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.826,
+          "max_qd_rad_s": 1.598,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6043,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            35.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.808,
+          "max_qd_rad_s": 1.897,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6044,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            32.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.807,
+          "max_qd_rad_s": 1.955,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6045,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            38.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.816,
+          "max_qd_rad_s": 1.761,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6046,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            41.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.82,
+          "max_qd_rad_s": 1.82,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6047,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            26.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.812,
+          "max_qd_rad_s": 1.478,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6048,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            34.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.813,
+          "max_qd_rad_s": 1.776,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6049,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            36.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.815,
+          "max_qd_rad_s": 1.962,
+          "duration_s": 5.0
+        }
+      ]
+    },
+    "cn2_wood_5v_fixed_paddle_control": {
+      "cap_nm": 1.348,
+      "active_control": false,
+      "ge3_count": 40,
+      "ge3_rate": 0.8,
+      "ge5_count": 1,
+      "ge5_rate": 0.02,
+      "mean_bounces": 3.0,
+      "mean_max_tau_nm": 0.524,
+      "max_tau_overall_nm": 0.541,
+      "mean_max_qd_rad_s": 0.07,
+      "max_qd_overall_rad_s": 0.07,
+      "trials": [
+        {
+          "seed": 6000,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            51.0,
+            33.4,
+            22.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.519,
+          "rms_maxj_nm": 0.465,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.126
+        },
+        {
+          "seed": 6001,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            61.1,
+            43.1,
+            29.7,
+            21.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.532,
+          "rms_maxj_nm": 0.469,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.031
+        },
+        {
+          "seed": 6002,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            55.9,
+            36.1,
+            21.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.524,
+          "rms_maxj_nm": 0.462,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.321
+        },
+        {
+          "seed": 6003,
+          "active": false,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            74.9,
+            54.6,
+            38.3,
+            29.4,
+            22.2
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.541,
+          "rms_maxj_nm": 0.467,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.011
+        },
+        {
+          "seed": 6004,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            50.8,
+            35.4,
+            24.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.519,
+          "rms_maxj_nm": 0.466,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.247
+        },
+        {
+          "seed": 6005,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            71.9,
+            46.2,
+            29.5,
+            20.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.538,
+          "rms_maxj_nm": 0.471,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.793
+        },
+        {
+          "seed": 6006,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.4,
+            37.8,
+            25.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.526,
+          "rms_maxj_nm": 0.47,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.708
+        },
+        {
+          "seed": 6007,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            58.1,
+            39.5,
+            25.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.527,
+          "rms_maxj_nm": 0.468,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.927
+        },
+        {
+          "seed": 6008,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.9,
+            39.4,
+            30.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.527,
+          "rms_maxj_nm": 0.47,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.96
+        },
+        {
+          "seed": 6009,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.5,
+            34.1,
+            21.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.525,
+          "rms_maxj_nm": 0.463,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.162
+        },
+        {
+          "seed": 6010,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.1,
+            34.4,
+            21.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.524,
+          "rms_maxj_nm": 0.466,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.778
+        },
+        {
+          "seed": 6011,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.0,
+            37.3,
+            25.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.526,
+          "rms_maxj_nm": 0.466,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.075
+        },
+        {
+          "seed": 6012,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            50.2,
+            32.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.52,
+          "rms_maxj_nm": 0.462,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.268
+        },
+        {
+          "seed": 6013,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            48.3,
+            30.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.518,
+          "rms_maxj_nm": 0.465,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.833
+        },
+        {
+          "seed": 6014,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.8,
+            39.2,
+            25.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.528,
+          "rms_maxj_nm": 0.467,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.118
+        },
+        {
+          "seed": 6015,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.0,
+            38.2,
+            28.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.524,
+          "rms_maxj_nm": 0.467,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.374
+        },
+        {
+          "seed": 6016,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            46.3,
+            34.4,
+            22.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.519,
+          "rms_maxj_nm": 0.466,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.782
+        },
+        {
+          "seed": 6017,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.9,
+            44.9,
+            28.3
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.535,
+          "rms_maxj_nm": 0.469,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.796
+        },
+        {
+          "seed": 6018,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            62.2,
+            46.1,
+            29.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.529,
+          "rms_maxj_nm": 0.465,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.428
+        },
+        {
+          "seed": 6019,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            47.9,
+            29.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.516,
+          "rms_maxj_nm": 0.461,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.127
+        },
+        {
+          "seed": 6020,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.9,
+            36.0,
+            27.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.524,
+          "rms_maxj_nm": 0.468,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.848
+        },
+        {
+          "seed": 6021,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.9,
+            33.1,
+            21.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.52,
+          "rms_maxj_nm": 0.461,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.434
+        },
+        {
+          "seed": 6022,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.9,
+            33.7,
+            21.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.52,
+          "rms_maxj_nm": 0.464,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.199
+        },
+        {
+          "seed": 6023,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            68.5,
+            48.6,
+            34.7,
+            22.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.533,
+          "rms_maxj_nm": 0.466,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.549
+        },
+        {
+          "seed": 6024,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.2,
+            35.0,
+            22.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.525,
+          "rms_maxj_nm": 0.465,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.013
+        },
+        {
+          "seed": 6025,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            58.4,
+            40.3,
+            27.8,
+            21.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.526,
+          "rms_maxj_nm": 0.468,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.989
+        },
+        {
+          "seed": 6026,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            45.6,
+            28.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.514,
+          "rms_maxj_nm": 0.463,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.902
+        },
+        {
+          "seed": 6027,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.6,
+            32.8,
+            20.3
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.519,
+          "rms_maxj_nm": 0.464,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.151
+        },
+        {
+          "seed": 6028,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            47.5,
+            30.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.518,
+          "rms_maxj_nm": 0.464,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.808
+        },
+        {
+          "seed": 6029,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.0,
+            37.5,
+            25.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.525,
+          "rms_maxj_nm": 0.467,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.866
+        },
+        {
+          "seed": 6030,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.4,
+            41.1,
+            27.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.527,
+          "rms_maxj_nm": 0.464,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.453
+        },
+        {
+          "seed": 6031,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.1,
+            35.3,
+            23.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.527,
+          "rms_maxj_nm": 0.465,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.948
+        },
+        {
+          "seed": 6032,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            51.6,
+            31.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.522,
+          "rms_maxj_nm": 0.463,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.938
+        },
+        {
+          "seed": 6033,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            58.3,
+            39.3,
+            28.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.527,
+          "rms_maxj_nm": 0.466,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.214
+        },
+        {
+          "seed": 6034,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.2,
+            32.4,
+            20.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.519,
+          "rms_maxj_nm": 0.463,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.966
+        },
+        {
+          "seed": 6035,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            62.0,
+            37.4,
+            24.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.53,
+          "rms_maxj_nm": 0.468,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.778
+        },
+        {
+          "seed": 6036,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            44.3,
+            30.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.511,
+          "rms_maxj_nm": 0.459,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.611
+        },
+        {
+          "seed": 6037,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.5,
+            38.5,
+            25.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.522,
+          "rms_maxj_nm": 0.464,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.426
+        },
+        {
+          "seed": 6038,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            69.0,
+            43.0,
+            29.1,
+            21.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.535,
+          "rms_maxj_nm": 0.469,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.956
+        },
+        {
+          "seed": 6039,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            46.4,
+            32.4,
+            21.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.514,
+          "rms_maxj_nm": 0.462,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.299
+        },
+        {
+          "seed": 6040,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            55.5,
+            38.9,
+            27.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.521,
+          "rms_maxj_nm": 0.464,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.442
+        },
+        {
+          "seed": 6041,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            52.0,
+            35.5,
+            25.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.521,
+          "rms_maxj_nm": 0.463,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.363
+        },
+        {
+          "seed": 6042,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            48.6,
+            29.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.515,
+          "rms_maxj_nm": 0.462,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.145
+        },
+        {
+          "seed": 6043,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.3,
+            31.0,
+            20.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.516,
+          "rms_maxj_nm": 0.462,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.283
+        },
+        {
+          "seed": 6044,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            43.3,
+            28.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.513,
+          "rms_maxj_nm": 0.46,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.333
+        },
+        {
+          "seed": 6045,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            62.9,
+            42.2,
+            32.1,
+            23.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.53,
+          "rms_maxj_nm": 0.468,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.382
+        },
+        {
+          "seed": 6046,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            66.0,
+            49.6,
+            34.8,
+            23.3
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.54,
+          "rms_maxj_nm": 0.475,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.591
+        },
+        {
+          "seed": 6047,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            54.4,
+            31.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.522,
+          "rms_maxj_nm": 0.463,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.82
+        },
+        {
+          "seed": 6048,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.6,
+            36.7,
+            22.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.526,
+          "rms_maxj_nm": 0.465,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 1.843
+        },
+        {
+          "seed": 6049,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            68.2,
+            48.8,
+            33.1,
+            22.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.535,
+          "rms_maxj_nm": 0.469,
+          "max_qd_rad_s": 0.07,
+          "duration_s": 2.12
+        }
+      ]
+    },
+    "r2_5v_stall_1348_active": {
+      "cap_nm": 1.348,
+      "active_control": true,
+      "ge3_count": 42,
+      "ge3_rate": 0.84,
+      "ge5_count": 30,
+      "ge5_rate": 0.6,
+      "mean_bounces": 4.14,
+      "mean_max_tau_nm": 1.348,
+      "max_tau_overall_nm": 1.348,
+      "mean_max_qd_rad_s": 1.819,
+      "max_qd_overall_rad_s": 2.177,
+      "trials": [
+        {
+          "seed": 6000,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            62.1,
+            40.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 0.998,
+          "max_qd_rad_s": 2.123,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6001,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            66.9,
+            35.3,
+            21.1,
+            21.4,
+            22.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.088,
+          "max_qd_rad_s": 1.881,
+          "duration_s": 1.3
+        },
+        {
+          "seed": 6002,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            72.3,
+            60.0,
+            30.3,
+            26.9,
+            24.2
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.089,
+          "max_qd_rad_s": 1.681,
+          "duration_s": 1.534
+        },
+        {
+          "seed": 6003,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            71.7,
+            37.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.031,
+          "max_qd_rad_s": 1.87,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6004,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            54.0,
+            21.9,
+            20.8,
+            24.9,
+            22.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.118,
+          "max_qd_rad_s": 1.763,
+          "duration_s": 1.234
+        },
+        {
+          "seed": 6005,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            77.9,
+            56.0,
+            28.6,
+            22.2,
+            24.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.097,
+          "max_qd_rad_s": 1.822,
+          "duration_s": 1.257
+        },
+        {
+          "seed": 6006,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            49.6,
+            22.6,
+            35.5,
+            35.4,
+            23.8
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.098,
+          "max_qd_rad_s": 1.828,
+          "duration_s": 1.262
+        },
+        {
+          "seed": 6007,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            45.1,
+            33.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 0.986,
+          "max_qd_rad_s": 1.929,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6008,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            58.0,
+            26.8,
+            32.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.008,
+          "max_qd_rad_s": 1.743,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6009,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.7,
+            26.5,
+            23.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.006,
+          "max_qd_rad_s": 1.657,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6010,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            50.9,
+            31.7,
+            24.1,
+            25.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.023,
+          "max_qd_rad_s": 1.874,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6011,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            34.0,
+            33.6,
+            31.0,
+            21.5,
+            26.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.088,
+          "max_qd_rad_s": 2.116,
+          "duration_s": 1.59
+        },
+        {
+          "seed": 6012,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            67.0,
+            49.6,
+            29.2,
+            23.4,
+            25.6
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.07,
+          "max_qd_rad_s": 1.59,
+          "duration_s": 1.452
+        },
+        {
+          "seed": 6013,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            42.6,
+            41.2,
+            20.7,
+            22.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.005,
+          "max_qd_rad_s": 1.711,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6014,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            67.8,
+            54.8,
+            23.5,
+            25.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.031,
+          "max_qd_rad_s": 1.741,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6015,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            75.9,
+            59.7,
+            44.7,
+            29.9,
+            52.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.095,
+          "max_qd_rad_s": 2.177,
+          "duration_s": 1.278
+        },
+        {
+          "seed": 6016,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            42.1,
+            36.9,
+            23.2,
+            37.2,
+            20.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.083,
+          "max_qd_rad_s": 1.926,
+          "duration_s": 1.165
+        },
+        {
+          "seed": 6017,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            64.8,
+            39.4,
+            27.6,
+            28.4,
+            29.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.093,
+          "max_qd_rad_s": 1.807,
+          "duration_s": 1.478
+        },
+        {
+          "seed": 6018,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            65.4,
+            46.9,
+            45.5,
+            40.1,
+            24.7
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.089,
+          "max_qd_rad_s": 1.902,
+          "duration_s": 1.135
+        },
+        {
+          "seed": 6019,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            61.1,
+            24.0,
+            21.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.004,
+          "max_qd_rad_s": 1.868,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6020,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            57.9,
+            51.4,
+            41.2,
+            57.2,
+            44.6
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.098,
+          "max_qd_rad_s": 1.853,
+          "duration_s": 1.162
+        },
+        {
+          "seed": 6021,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            49.5,
+            30.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.007,
+          "max_qd_rad_s": 1.915,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6022,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            70.5,
+            40.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.004,
+          "max_qd_rad_s": 1.698,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6023,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            72.8,
+            58.5,
+            23.7,
+            24.7,
+            26.7
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.104,
+          "max_qd_rad_s": 1.73,
+          "duration_s": 0.974
+        },
+        {
+          "seed": 6024,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            67.6,
+            56.3,
+            57.3,
+            27.7,
+            42.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.07,
+          "max_qd_rad_s": 2.047,
+          "duration_s": 1.149
+        },
+        {
+          "seed": 6025,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            74.7,
+            60.4,
+            29.6,
+            20.1,
+            24.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.107,
+          "max_qd_rad_s": 1.679,
+          "duration_s": 1.756
+        },
+        {
+          "seed": 6026,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            44.2,
+            28.0,
+            23.4,
+            27.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.018,
+          "max_qd_rad_s": 1.604,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6027,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            44.9,
+            25.7,
+            22.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 0.996,
+          "max_qd_rad_s": 2.051,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6028,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            45.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 0.988,
+          "max_qd_rad_s": 1.782,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6029,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            64.5,
+            45.6,
+            36.2,
+            21.5,
+            25.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.09,
+          "max_qd_rad_s": 1.649,
+          "duration_s": 1.724
+        },
+        {
+          "seed": 6030,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            68.0,
+            39.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.014,
+          "max_qd_rad_s": 1.842,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6031,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            69.9,
+            46.8,
+            23.1,
+            21.8,
+            28.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.083,
+          "max_qd_rad_s": 1.874,
+          "duration_s": 1.748
+        },
+        {
+          "seed": 6032,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            62.7,
+            32.4,
+            28.1,
+            29.7,
+            36.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.095,
+          "max_qd_rad_s": 1.765,
+          "duration_s": 1.312
+        },
+        {
+          "seed": 6033,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            67.5,
+            42.4,
+            32.9,
+            25.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.035,
+          "max_qd_rad_s": 1.664,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6034,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.0,
+            44.7,
+            28.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 0.99,
+          "max_qd_rad_s": 1.876,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6035,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            52.3,
+            21.3,
+            34.6,
+            28.7,
+            26.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.095,
+          "max_qd_rad_s": 1.903,
+          "duration_s": 1.311
+        },
+        {
+          "seed": 6036,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            88.6,
+            50.8,
+            34.8,
+            28.0,
+            20.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.092,
+          "max_qd_rad_s": 2.001,
+          "duration_s": 1.371
+        },
+        {
+          "seed": 6037,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            55.0,
+            29.8,
+            22.1,
+            23.1,
+            32.4
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.076,
+          "max_qd_rad_s": 1.816,
+          "duration_s": 1.512
+        },
+        {
+          "seed": 6038,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            69.5,
+            57.3,
+            31.5,
+            20.1,
+            23.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.11,
+          "max_qd_rad_s": 1.689,
+          "duration_s": 1.046
+        },
+        {
+          "seed": 6039,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            51.4,
+            25.2,
+            29.5,
+            27.9,
+            26.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.087,
+          "max_qd_rad_s": 1.888,
+          "duration_s": 1.516
+        },
+        {
+          "seed": 6040,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            53.3,
+            48.1,
+            22.9,
+            24.6,
+            30.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.08,
+          "max_qd_rad_s": 1.718,
+          "duration_s": 1.111
+        },
+        {
+          "seed": 6041,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            61.0,
+            35.4,
+            54.5,
+            28.1,
+            20.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.079,
+          "max_qd_rad_s": 1.74,
+          "duration_s": 1.274
+        },
+        {
+          "seed": 6042,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            53.6,
+            33.0,
+            31.8,
+            23.6,
+            26.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.102,
+          "max_qd_rad_s": 1.68,
+          "duration_s": 1.572
+        },
+        {
+          "seed": 6043,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            49.5,
+            31.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 0.961,
+          "max_qd_rad_s": 1.68,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6044,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            49.6,
+            26.5,
+            23.5,
+            20.4,
+            21.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.093,
+          "max_qd_rad_s": 1.612,
+          "duration_s": 1.395
+        },
+        {
+          "seed": 6045,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            69.7,
+            33.0,
+            20.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 0.996,
+          "max_qd_rad_s": 1.783,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6046,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            99.0,
+            66.1,
+            36.0,
+            40.2,
+            28.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.11,
+          "max_qd_rad_s": 2.092,
+          "duration_s": 1.324
+        },
+        {
+          "seed": 6047,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.2,
+            28.5,
+            21.8,
+            20.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.004,
+          "max_qd_rad_s": 1.652,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6048,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            60.8,
+            29.9,
+            23.3,
+            22.5,
+            21.8
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.099,
+          "max_qd_rad_s": 1.847,
+          "duration_s": 1.24
+        },
+        {
+          "seed": 6049,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            61.4,
+            54.0,
+            20.0,
+            37.1,
+            39.2
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 1.348,
+          "rms_maxj_nm": 1.083,
+          "max_qd_rad_s": 1.834,
+          "duration_s": 0.981
+        }
+      ]
+    },
+    "r2_5v_peak65_0876_active": {
+      "cap_nm": 0.876,
+      "active_control": true,
+      "ge3_count": 35,
+      "ge3_rate": 0.7,
+      "ge5_count": 18,
+      "ge5_rate": 0.36,
+      "mean_bounces": 3.4,
+      "mean_max_tau_nm": 0.876,
+      "max_tau_overall_nm": 0.876,
+      "mean_max_qd_rad_s": 1.717,
+      "max_qd_overall_rad_s": 2.038,
+      "trials": [
+        {
+          "seed": 6000,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            58.1,
+            24.0,
+            37.3,
+            22.8,
+            32.7
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.792,
+          "max_qd_rad_s": 1.539,
+          "duration_s": 0.896
+        },
+        {
+          "seed": 6001,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            64.2,
+            25.1,
+            22.9,
+            33.8,
+            28.3
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.783,
+          "max_qd_rad_s": 1.463,
+          "duration_s": 1.127
+        },
+        {
+          "seed": 6002,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            72.9,
+            28.5,
+            21.1,
+            28.3,
+            23.2
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.791,
+          "max_qd_rad_s": 1.587,
+          "duration_s": 0.891
+        },
+        {
+          "seed": 6003,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            64.7,
+            26.9,
+            20.5,
+            28.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.783,
+          "max_qd_rad_s": 1.528,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6004,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            60.1,
+            54.7,
+            37.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.777,
+          "max_qd_rad_s": 1.776,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6005,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            52.6,
+            45.2,
+            37.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.771,
+          "max_qd_rad_s": 1.793,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6006,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            38.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.778,
+          "max_qd_rad_s": 1.857,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6007,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            42.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.775,
+          "max_qd_rad_s": 1.968,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6008,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.1,
+            37.4,
+            26.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.779,
+          "max_qd_rad_s": 1.632,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6009,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.3,
+            27.8,
+            21.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.78,
+          "max_qd_rad_s": 1.688,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6010,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            47.4,
+            36.7,
+            27.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.781,
+          "max_qd_rad_s": 1.783,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6011,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            32.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.786,
+          "max_qd_rad_s": 2.002,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6012,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            64.1,
+            27.2,
+            21.9,
+            26.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.782,
+          "max_qd_rad_s": 1.667,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6013,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            34.5,
+            22.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.777,
+          "max_qd_rad_s": 1.797,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6014,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            67.5,
+            42.9,
+            21.9,
+            41.4,
+            38.6
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.784,
+          "max_qd_rad_s": 1.955,
+          "duration_s": 1.119
+        },
+        {
+          "seed": 6015,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            72.5,
+            47.7,
+            33.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.772,
+          "max_qd_rad_s": 1.925,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6016,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            38.3,
+            23.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.778,
+          "max_qd_rad_s": 1.802,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6017,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.9,
+            45.3,
+            29.9
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.783,
+          "max_qd_rad_s": 1.651,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6018,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            73.5,
+            36.7,
+            22.7
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.778,
+          "max_qd_rad_s": 1.765,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6019,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            56.0,
+            31.2
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.771,
+          "max_qd_rad_s": 1.769,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6020,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            53.7,
+            31.7,
+            39.5,
+            46.3,
+            21.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.77,
+          "max_qd_rad_s": 1.671,
+          "duration_s": 1.302
+        },
+        {
+          "seed": 6021,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            64.5,
+            22.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.779,
+          "max_qd_rad_s": 1.748,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6022,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            72.2,
+            33.5,
+            22.2,
+            22.3,
+            27.8
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.792,
+          "max_qd_rad_s": 1.545,
+          "duration_s": 0.995
+        },
+        {
+          "seed": 6023,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            77.9,
+            39.6,
+            23.5,
+            56.9,
+            22.8
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.769,
+          "max_qd_rad_s": 1.76,
+          "duration_s": 1.014
+        },
+        {
+          "seed": 6024,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            75.1,
+            41.6,
+            26.2,
+            22.4,
+            22.0
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.794,
+          "max_qd_rad_s": 1.497,
+          "duration_s": 0.935
+        },
+        {
+          "seed": 6025,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            61.6,
+            27.8,
+            29.7,
+            34.4,
+            23.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.788,
+          "max_qd_rad_s": 1.635,
+          "duration_s": 1.366
+        },
+        {
+          "seed": 6026,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            43.4,
+            29.5,
+            31.5
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.773,
+          "max_qd_rad_s": 1.679,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6027,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            46.9,
+            35.0,
+            22.1
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.775,
+          "max_qd_rad_s": 1.76,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6028,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            51.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.773,
+          "max_qd_rad_s": 1.811,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6029,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            64.9,
+            23.4,
+            23.5,
+            47.7,
+            30.4
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.775,
+          "max_qd_rad_s": 1.884,
+          "duration_s": 1.155
+        },
+        {
+          "seed": 6030,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            78.3,
+            28.3,
+            26.4,
+            24.5,
+            34.4
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.787,
+          "max_qd_rad_s": 1.736,
+          "duration_s": 0.935
+        },
+        {
+          "seed": 6031,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.1,
+            30.5,
+            28.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.769,
+          "max_qd_rad_s": 1.644,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6032,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            54.8,
+            44.4,
+            22.3,
+            30.7,
+            37.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.764,
+          "max_qd_rad_s": 1.786,
+          "duration_s": 1.213
+        },
+        {
+          "seed": 6033,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            78.2,
+            35.8,
+            25.5,
+            45.9,
+            26.9
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.786,
+          "max_qd_rad_s": 1.565,
+          "duration_s": 0.978
+        },
+        {
+          "seed": 6034,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            67.2,
+            22.8,
+            22.0,
+            23.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.771,
+          "max_qd_rad_s": 1.487,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6035,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            55.0,
+            54.1,
+            35.1,
+            34.1,
+            37.6
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.774,
+          "max_qd_rad_s": 1.701,
+          "duration_s": 1.486
+        },
+        {
+          "seed": 6036,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            95.0,
+            33.2,
+            33.5,
+            24.8,
+            24.1
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.735,
+          "max_qd_rad_s": 2.038,
+          "duration_s": 1.161
+        },
+        {
+          "seed": 6037,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            59.1,
+            33.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.777,
+          "max_qd_rad_s": 1.623,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6038,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            72.1,
+            31.8,
+            29.7,
+            26.0,
+            29.4
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.794,
+          "max_qd_rad_s": 1.736,
+          "duration_s": 1.175
+        },
+        {
+          "seed": 6039,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            54.8,
+            34.3
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.764,
+          "max_qd_rad_s": 1.568,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6040,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            62.1,
+            35.4
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.767,
+          "max_qd_rad_s": 1.866,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6041,
+          "active": true,
+          "bounces": 1,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            51.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.771,
+          "max_qd_rad_s": 1.746,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6042,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            54.7,
+            40.8,
+            36.3,
+            33.8,
+            31.5
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.783,
+          "max_qd_rad_s": 1.497,
+          "duration_s": 1.446
+        },
+        {
+          "seed": 6043,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            54.8,
+            25.2,
+            22.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.758,
+          "max_qd_rad_s": 1.591,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6044,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            50.1,
+            24.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.773,
+          "max_qd_rad_s": 1.46,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6045,
+          "active": true,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            62.5,
+            32.9,
+            26.6,
+            25.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.771,
+          "max_qd_rad_s": 1.75,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6046,
+          "active": true,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            65.5,
+            53.2,
+            25.8
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.773,
+          "max_qd_rad_s": 1.714,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6047,
+          "active": true,
+          "bounces": 5,
+          "ge3": true,
+          "ge5": true,
+          "heights_mm": [
+            48.2,
+            51.4,
+            38.5,
+            25.6,
+            34.4
+          ],
+          "end_reason": "five_valid_bounces",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.775,
+          "max_qd_rad_s": 1.764,
+          "duration_s": 1.399
+        },
+        {
+          "seed": 6048,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            49.2,
+            23.6
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.745,
+          "max_qd_rad_s": 1.913,
+          "duration_s": 5.0
+        },
+        {
+          "seed": 6049,
+          "active": true,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            61.4,
+            27.0
+          ],
+          "end_reason": "timeout",
+          "max_tau_nm": 0.876,
+          "rms_maxj_nm": 0.778,
+          "max_qd_rad_s": 1.736,
+          "duration_s": 5.0
+        }
+      ]
+    },
+    "r2_5v_fixed_paddle_control": {
+      "cap_nm": 1.348,
+      "active_control": false,
+      "ge3_count": 46,
+      "ge3_rate": 0.92,
+      "ge5_count": 0,
+      "ge5_rate": 0.0,
+      "mean_bounces": 3.14,
+      "mean_max_tau_nm": 0.438,
+      "max_tau_overall_nm": 0.459,
+      "mean_max_qd_rad_s": 0.052,
+      "max_qd_overall_rad_s": 0.052,
+      "trials": [
+        {
+          "seed": 6000,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.9,
+            36.5,
+            24.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.435,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.541
+        },
+        {
+          "seed": 6001,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.7,
+            40.9,
+            27.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.441,
+          "rms_maxj_nm": 0.358,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.454
+        },
+        {
+          "seed": 6002,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            58.6,
+            36.7,
+            22.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.438,
+          "rms_maxj_nm": 0.353,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.845
+        },
+        {
+          "seed": 6003,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            64.8,
+            43.8,
+            32.0,
+            21.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.445,
+          "rms_maxj_nm": 0.362,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.277
+        },
+        {
+          "seed": 6004,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.6,
+            38.1,
+            25.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.43,
+          "rms_maxj_nm": 0.355,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.751
+        },
+        {
+          "seed": 6005,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            61.6,
+            40.4,
+            27.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.444,
+          "rms_maxj_nm": 0.361,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.095
+        },
+        {
+          "seed": 6006,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.3,
+            34.4,
+            26.8,
+            20.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.433,
+          "rms_maxj_nm": 0.362,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 1.949
+        },
+        {
+          "seed": 6007,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.1,
+            41.2,
+            29.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.446,
+          "rms_maxj_nm": 0.361,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.25
+        },
+        {
+          "seed": 6008,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.0,
+            43.6,
+            30.0,
+            23.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.443,
+          "rms_maxj_nm": 0.361,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.307
+        },
+        {
+          "seed": 6009,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            65.0,
+            38.4,
+            24.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.442,
+          "rms_maxj_nm": 0.354,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.564
+        },
+        {
+          "seed": 6010,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.7,
+            32.6,
+            23.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.432,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.045
+        },
+        {
+          "seed": 6011,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            61.0,
+            43.8,
+            28.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.444,
+          "rms_maxj_nm": 0.357,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.463
+        },
+        {
+          "seed": 6012,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            54.5,
+            36.5,
+            24.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.435,
+          "rms_maxj_nm": 0.353,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.756
+        },
+        {
+          "seed": 6013,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            51.7,
+            38.4,
+            24.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.434,
+          "rms_maxj_nm": 0.358,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.087
+        },
+        {
+          "seed": 6014,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.8,
+            45.6,
+            33.5,
+            21.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.448,
+          "rms_maxj_nm": 0.359,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.511
+        },
+        {
+          "seed": 6015,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.5,
+            42.4,
+            31.2,
+            21.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.44,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 3.0
+        },
+        {
+          "seed": 6016,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.6,
+            30.6,
+            23.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.429,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.027
+        },
+        {
+          "seed": 6017,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            60.4,
+            37.3,
+            25.8
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.443,
+          "rms_maxj_nm": 0.359,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.077
+        },
+        {
+          "seed": 6018,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            67.5,
+            50.8,
+            33.8,
+            23.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.447,
+          "rms_maxj_nm": 0.355,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 3.03
+        },
+        {
+          "seed": 6019,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.9,
+            33.9,
+            20.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.429,
+          "rms_maxj_nm": 0.351,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.514
+        },
+        {
+          "seed": 6020,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            57.9,
+            43.5,
+            29.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.441,
+          "rms_maxj_nm": 0.361,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.099
+        },
+        {
+          "seed": 6021,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            51.4,
+            34.9,
+            24.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.429,
+          "rms_maxj_nm": 0.351,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 3.002
+        },
+        {
+          "seed": 6022,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.8,
+            35.9,
+            23.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.432,
+          "rms_maxj_nm": 0.354,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.615
+        },
+        {
+          "seed": 6023,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            74.9,
+            54.4,
+            40.4,
+            25.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.453,
+          "rms_maxj_nm": 0.355,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 3.23
+        },
+        {
+          "seed": 6024,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            62.5,
+            44.2,
+            28.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.444,
+          "rms_maxj_nm": 0.358,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.343
+        },
+        {
+          "seed": 6025,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            52.9,
+            40.7,
+            30.4,
+            20.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.437,
+          "rms_maxj_nm": 0.36,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.349
+        },
+        {
+          "seed": 6026,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            45.1,
+            26.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.422,
+          "rms_maxj_nm": 0.352,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.188
+        },
+        {
+          "seed": 6027,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            53.5,
+            33.9,
+            21.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.432,
+          "rms_maxj_nm": 0.354,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.591
+        },
+        {
+          "seed": 6028,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            51.0,
+            36.3,
+            22.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.433,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.045
+        },
+        {
+          "seed": 6029,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            61.9,
+            41.3,
+            27.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.442,
+          "rms_maxj_nm": 0.359,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.158
+        },
+        {
+          "seed": 6030,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.6,
+            42.2,
+            27.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.443,
+          "rms_maxj_nm": 0.353,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 3.071
+        },
+        {
+          "seed": 6031,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.7,
+            35.8,
+            24.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.441,
+          "rms_maxj_nm": 0.355,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.271
+        },
+        {
+          "seed": 6032,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.1,
+            39.7,
+            24.7
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.44,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.236
+        },
+        {
+          "seed": 6033,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.2,
+            41.9,
+            28.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.442,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.64
+        },
+        {
+          "seed": 6034,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            49.2,
+            31.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.429,
+          "rms_maxj_nm": 0.352,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.305
+        },
+        {
+          "seed": 6035,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            67.9,
+            43.1,
+            30.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.45,
+          "rms_maxj_nm": 0.361,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.01
+        },
+        {
+          "seed": 6036,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            47.4,
+            31.3
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.422,
+          "rms_maxj_nm": 0.348,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 3.244
+        },
+        {
+          "seed": 6037,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.0,
+            42.6,
+            28.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.436,
+          "rms_maxj_nm": 0.354,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.937
+        },
+        {
+          "seed": 6038,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            63.6,
+            44.8,
+            29.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.447,
+          "rms_maxj_nm": 0.359,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.291
+        },
+        {
+          "seed": 6039,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.4,
+            34.2,
+            23.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.427,
+          "rms_maxj_nm": 0.352,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.767
+        },
+        {
+          "seed": 6040,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            47.7,
+            30.9,
+            20.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.424,
+          "rms_maxj_nm": 0.35,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 3.026
+        },
+        {
+          "seed": 6041,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            56.3,
+            34.3,
+            24.0
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.433,
+          "rms_maxj_nm": 0.352,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.93
+        },
+        {
+          "seed": 6042,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            49.8,
+            31.4,
+            21.1
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.428,
+          "rms_maxj_nm": 0.352,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.562
+        },
+        {
+          "seed": 6043,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            52.7,
+            33.8,
+            22.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.429,
+          "rms_maxj_nm": 0.352,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.754
+        },
+        {
+          "seed": 6044,
+          "active": false,
+          "bounces": 2,
+          "ge3": false,
+          "ge5": false,
+          "heights_mm": [
+            43.6,
+            26.2
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.419,
+          "rms_maxj_nm": 0.349,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.908
+        },
+        {
+          "seed": 6045,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            68.7,
+            50.7,
+            34.0,
+            22.9
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.452,
+          "rms_maxj_nm": 0.357,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.992
+        },
+        {
+          "seed": 6046,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            72.8,
+            49.6,
+            34.5,
+            23.3
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.459,
+          "rms_maxj_nm": 0.369,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 1.807
+        },
+        {
+          "seed": 6047,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            59.1,
+            40.8,
+            27.6
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.443,
+          "rms_maxj_nm": 0.358,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.006
+        },
+        {
+          "seed": 6048,
+          "active": false,
+          "bounces": 3,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            61.5,
+            38.6,
+            23.5
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.442,
+          "rms_maxj_nm": 0.356,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.114
+        },
+        {
+          "seed": 6049,
+          "active": false,
+          "bounces": 4,
+          "ge3": true,
+          "ge5": false,
+          "heights_mm": [
+            65.6,
+            45.5,
+            34.5,
+            24.4
+          ],
+          "end_reason": "ball_missed",
+          "max_tau_nm": 0.446,
+          "rms_maxj_nm": 0.36,
+          "max_qd_rad_s": 0.052,
+          "duration_s": 2.549
+        }
+      ]
+    }
+  },
+  "elapsed_s": 54.46
+}

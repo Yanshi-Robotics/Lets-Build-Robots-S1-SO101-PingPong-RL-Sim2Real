@@ -1,0 +1,10 @@
+# Parametric CAD & geometry verification dependencies for SO-101 R2 open-source paddle.
+# Verified against Python 3.12 (pure CPU, no GPU required).
+cadquery==2.6.1
+cadquery-ocp==7.8.1.1.post1
+trimesh==5.2.0
+shapely==2.2.0
+numpy>=2.2.0
+scipy>=1.15.0
+matplotlib>=3.10.0
+lxml>=6.0.0

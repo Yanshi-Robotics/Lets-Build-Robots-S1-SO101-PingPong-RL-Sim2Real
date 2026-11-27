@@ -1,0 +1,106 @@
+{
+  "revision": "R2",
+  "design_date": "2026-11-22",
+  "unit": "mm",
+  "material": {
+    "polymer": "Matte Black PLA (recommended) or Matte Dark Blue / Dark Green PLA",
+    "density_kg_m3": 1240.0,
+    "density_upper_kg_m3": 1260.0,
+    "youngs_modulus_pa": 2400000000.0,
+    "bed_surface": "Textured PEI plate (hitting face down, matte anti-glare finish)",
+    "infill_pct": 100,
+    "layer_height_mm": 0.2,
+    "nozzle_mm": 0.4,
+    "perimeters": 3,
+    "supports": "none"
+  },
+  "gripper_alignment": {
+    "grip_rot_deg": -90.0,
+    "jaw_center_y_mm": -0.22,
+    "blade_center_z_mm": -215.0,
+    "blade_top_x_mm": 13.0,
+    "clamp_clearance_x_mm": 0.15,
+    "clamp_clearance_z_mm": 0.50,
+    "guide_rail_wall_mm": 1.60,
+    "guide_rail_clearance_y_mm": 0.55,
+    "steps": [
+      {
+        "name": "step1_root",
+        "z_start": -65.5,
+        "z_end": -83.4,
+        "fixed_x": -11.60,
+        "moving_x": 11.90,
+        "jaw_half_y_start": 8.75,
+        "jaw_half_y_end": 7.55
+      },
+      {
+        "name": "step2_mid",
+        "z_start": -84.6,
+        "z_end": -93.4,
+        "fixed_x": -9.90,
+        "moving_x": 9.90,
+        "jaw_half_y_start": 7.20,
+        "jaw_half_y_end": 6.35
+      },
+      {
+        "name": "step3_tip",
+        "z_start": -94.6,
+        "z_end": -103.5,
+        "fixed_x": -7.90,
+        "moving_x": 7.90,
+        "jaw_half_y_start": 6.10,
+        "jaw_half_y_end": 4.20
+      }
+    ],
+    "stop_ring_z_start": -105.8,
+    "stop_ring_z_end": -108.6
+  },
+  "presets": {
+    "R2-Align136-Solid": {
+      "label": "Primary Standard (220x220 / 256x256 flat print, zero-shot upstream compatible)",
+      "blade_diameter_mm": 136.0,
+      "blade_plate_thickness_mm": 1.2,
+      "outer_rim_width_mm": 2.0,
+      "outer_rim_height_mm": 2.6,
+      "inner_ring_ratio": 0.55,
+      "inner_ring_width_mm": 1.4,
+      "inner_ring_height_mm": 2.4,
+      "radial_rib_count": 6,
+      "radial_rib_width_mm": 1.4,
+      "radial_rib_height_mm": 2.4,
+      "spine_root_height_mm": 12.5,
+      "spine_tip_height_mm": 3.8,
+      "spine_width_mm": 1.8,
+      "side_spine_y_blade_mm": 20.0,
+      "neck_plate_thickness_mm": 1.4,
+      "clamp_wall_x_mm": 1.6,
+      "clamp_pocket_bridge_z_mm": 2.0,
+      "max_mass_limit_g": 50.0,
+      "target_bed_mm": [220, 220]
+    },
+    "R2-Align120-A1mini": {
+      "label": "Small-Bed Companion (180x180 A1 mini 43-deg diagonal print)",
+      "blade_diameter_mm": 120.0,
+      "blade_plate_thickness_mm": 1.4,
+      "outer_rim_width_mm": 2.0,
+      "outer_rim_height_mm": 2.6,
+      "inner_ring_ratio": 0.55,
+      "inner_ring_width_mm": 1.4,
+      "inner_ring_height_mm": 2.4,
+      "radial_rib_count": 6,
+      "radial_rib_width_mm": 1.4,
+      "radial_rib_height_mm": 2.4,
+      "spine_root_height_mm": 12.5,
+      "spine_tip_height_mm": 3.8,
+      "spine_width_mm": 1.8,
+      "side_spine_y_blade_mm": 18.0,
+      "neck_plate_thickness_mm": 1.4,
+      "clamp_wall_x_mm": 1.6,
+      "clamp_pocket_bridge_z_mm": 2.0,
+      "max_mass_limit_g": 50.0,
+      "target_bed_mm": [180, 180]
+    }
+  },
+  "default_preset": "R2-Align136-Solid",
+  "scope": "Parametric B-Rep geometry and print-mesh validation only; physical printing, fit tolerance, restitution, and real-arm qualification remain pending user testing."
+}

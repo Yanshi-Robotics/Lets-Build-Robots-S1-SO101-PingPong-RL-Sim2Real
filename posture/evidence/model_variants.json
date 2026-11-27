@@ -1,0 +1,151 @@
+{
+  "source_xml": "balance/assets/so101/so101_new_calib_paddle.xml",
+  "source_xml_sha256": "839bccc6d08c6192bff66783b046f555739d68c12ec6df68f7ce8336700afade",
+  "mujoco_version": "3.17.0",
+  "variants": [
+    {
+      "voltage": "5V",
+      "paddle_mass_g": 90,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.348,
+        1.348
+      ],
+      "xml_file": "so101_paddle_5V_90g_rot-90.xml",
+      "sha256": "5ad028ecacf7605274974943dbd1cff825abad6699a53ac19959aaaf64142d00",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "5V",
+      "paddle_mass_g": 150,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.348,
+        1.348
+      ],
+      "xml_file": "so101_paddle_5V_150g_rot-90.xml",
+      "sha256": "6bb14fddf15ccb489972a380ffc1b0cfcefc7f00b481f57e24874c42b1148747",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "5V",
+      "paddle_mass_g": 200,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.348,
+        1.348
+      ],
+      "xml_file": "so101_paddle_5V_200g_rot-90.xml",
+      "sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "4.7V",
+      "paddle_mass_g": 90,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.267,
+        1.267
+      ],
+      "xml_file": "so101_paddle_4.7V_90g_rot-90.xml",
+      "sha256": "728b8d83778ae985726970e12832a828099d92bb1dfe13896d70788e3785dbe5",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "4.7V",
+      "paddle_mass_g": 150,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.267,
+        1.267
+      ],
+      "xml_file": "so101_paddle_4.7V_150g_rot-90.xml",
+      "sha256": "dc6bbd1d90ba0d828b7ad8ec581f634850ee3cdcf640681e9845db8bf8a0a285",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "4.7V",
+      "paddle_mass_g": 200,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.267,
+        1.267
+      ],
+      "xml_file": "so101_paddle_4.7V_200g_rot-90.xml",
+      "sha256": "e2af17197a3a90c43aade4a427360538f9262b11b9039f2e0e5bb527fd252f57",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "7.4V",
+      "paddle_mass_g": 90,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.91,
+        1.91
+      ],
+      "xml_file": "so101_paddle_7.4V_90g_rot-90.xml",
+      "sha256": "71bd9578829895bc7aec174c753106fae9c68c831b72fa85db7c600b09174d26",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "7.4V",
+      "paddle_mass_g": 150,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.91,
+        1.91
+      ],
+      "xml_file": "so101_paddle_7.4V_150g_rot-90.xml",
+      "sha256": "d9b5463813b47ad7df9e705abf824abd8665093303c8fd31cd07eda5a630cad4",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "7.4V",
+      "paddle_mass_g": 200,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -1.91,
+        1.91
+      ],
+      "xml_file": "so101_paddle_7.4V_200g_rot-90.xml",
+      "sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "12V",
+      "paddle_mass_g": 90,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -2.94,
+        2.94
+      ],
+      "xml_file": "so101_paddle_12V_90g_rot-90.xml",
+      "sha256": "69dc34874289b99005d916b61ac1fe9b95e62a9433f9c34854a2c99fe2c896ed",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "12V",
+      "paddle_mass_g": 150,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -2.94,
+        2.94
+      ],
+      "xml_file": "so101_paddle_12V_150g_rot-90.xml",
+      "sha256": "cb0d8a98c7ae922c251bf900322516ec37baee5df8e37671262299c62b9f3c77",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    },
+    {
+      "voltage": "12V",
+      "paddle_mass_g": 200,
+      "grip_rot_deg": -90.0,
+      "forcerange_nm": [
+        -2.94,
+        2.94
+      ],
+      "xml_file": "so101_paddle_12V_200g_rot-90.xml",
+      "sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "mass_assumption_note": "Model assumption (unmeasured physical paddle); CoM/inertia scaled from 90g upstream baseline."
+    }
+  ]
+}

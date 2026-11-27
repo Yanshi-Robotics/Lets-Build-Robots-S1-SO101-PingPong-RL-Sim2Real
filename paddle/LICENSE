@@ -1,0 +1,30 @@
+MIT License (for SO-101 R2 Paddle CAD Scripts, Printable Geometry & Documentation)
+
+Copyright (c) 2026 Yanshi Robotics (Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated CAD/documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Third-Party Reference Assets Notice:
+The reference gripper jaw STEP files under `vendor/SO-ARM100/` originate from
+TheRobotStudio/SO-ARM100 (commit 7629d2ad9853d10fb903093a33ef6114099d97e5) and are
+licensed under the Apache License, Version 2.0 (see `vendor/SO-ARM100/LICENSE`).
+Those files are used strictly as read-only reference geometry for clearance and
+interference checks and are not merged into the printed paddle solid.

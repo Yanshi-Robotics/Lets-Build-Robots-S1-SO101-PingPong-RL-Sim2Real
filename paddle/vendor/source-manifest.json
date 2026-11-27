@@ -1,0 +1,23 @@
+{
+  "upstream_repo": "https://github.com/TheRobotStudio/SO-ARM100",
+  "locked_commit": "7629d2ad9853d10fb903093a33ef6114099d97e5",
+  "license": "Apache-2.0",
+  "usage": "Read-only reference gripper jaw STEP geometry for B-Rep clearance/interference verification; no official geometry is redistributed inside the printed paddle solid.",
+  "files": [
+    {
+      "file": "SO-ARM100/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    {
+      "file": "SO-ARM100/Moving_Jaw_SO101.step",
+      "sha256": "dff53ace072470c9a6c84dbb68dd84f9fd0959429f181905d9d05fe3007549b5",
+      "bytes": 620823
+    },
+    {
+      "file": "SO-ARM100/Wrist_Roll_Follower_SO101.step",
+      "sha256": "b7f9d59f7991f425fff784eab07f0bf65471903dd6d6177e7cb109bebcd02b35",
+      "bytes": 870092
+    }
+  ]
+}

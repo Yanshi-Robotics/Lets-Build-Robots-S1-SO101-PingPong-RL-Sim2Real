@@ -1,0 +1,25 @@
+# Primary Source Audit · Posture & Torque Study
+
+All quantitative limits, kinematic geometry, and modeling assumptions in `posture/` trace to the primary sources catalogued below. Unmeasured physical quantities (real paddle mass/CoM/clamp offset, zecice's physical PSU voltage) are explicitly flagged as assumptions.
+
+| # | Source | Kind | Verified Fact Extracted | Role in `posture/` |
+|---|---|---|---|---|
+| 1 | `zecice/so101-pingpong-balance` @ `a2e6f88b` (`assets/so101/so101_new_calib_paddle.xml`) | Upstream MJCF | Arm kinematics, `shoulder` pan axis `x=0.0388353 m`, wrist-to-gripper `0.0611 m`, paddle CoM `(0, 0.005, -0.185)` (`90 g`), blade cylinder `(0, 0.005, -0.215)`, joint damping `0.60`, frictionloss `0.052`, armature `0.028`, actuator `forcerange=±3.35` overriding class `±2.94` | Single source of kinematic & inertial geometry |
+| 2 | `zecice/so101-pingpong-balance` @ `a2e6f88b` (`sim/env.py`) | Upstream Code | `timestep=1/480`, `n_substeps=16` (30 Hz), `action_scale=0.04 rad` (`1.2 rad/s`), `HOME_Q=[0,-0.65,0.15,0.5,-1.52212]`, `grip_rot=-90°`, `servo_rand` scales `forcerange × [0.6, 1.0]` (`2.01–3.35 N·m`), paddle mass NOT randomized | Control-rate cap, `HOME_Q` baseline, DR boundary |
+| 3 | `zecice/so101-pingpong-balance` @ `a2e6f88b` (`hardware/run_real.py`) | Upstream Code | Real arm sets `P=32` (vs sim `P=16`), 2 s gravity sag bias trim (`±12°`), gripper load squeeze `10%` (overload trip `~20%`), `max_relative_target=10°`, `r_corr=1.1` | Sim-to-real actuation & safety context |
+| 4 | `TheRobotStudio/SO-ARM100` @ `7629d2ad` (`Simulation/SO101`) | Official Hardware | SO-101 6-DoF geometry, STS3215 joint layout, Apache-2.0 meshes | Base robot kinematic provenance |
+| 5 | Feetech `ST-3215-C001` Official Datasheet (`feetechrc.com`) | Manufacturer Spec | 7.4V variant: stall torque `19.5 kg·cm` (`1.91 N·m`), rated/continuous ~`0.49 N·m`, 1/345 gear ratio, stall current ~`2.7 A` @ 7.4V | 7.4V torque & current reference; basis for 5V scaling |
+| 6 | Feetech `STS3215` 12V Official Spec (Seeed Pro / Waveshare 12V) | Manufacturer Spec | 12V variant: stall torque `30 kg·cm` (`2.94 N·m`), continuous ~`0.98 N·m`, 65% peak `1.91 N·m` | 12V upgrade baseline |
+| 7 | Waveshare `PSU-5V4A-5.5-2.1-CN` (SKU `26938`) & `Bus Servo Adapter (A)` (SKU `25514`) | Manufacturer Spec | Season 1 standard supply: 5 V, 4 A per arm (bus voltage sag to ~4.7 V under multi-joint load) | 5V & 4.7V brownout power envelope |
+| 8 | Seeed Studio SO-101 Hardware Wiki (`wiki.seeedstudio.com/lerobot_so100m_new/`) | Official Kit Doc | Distinguishes Standard kit (7.4V servo + 5V 3A PSU) vs. Pro kit (12V servo + 12V 2A PSU) | Hardware kit taxonomy |
+| 9 | `yanshirobotics.com` `src/lib/lerobot-season-1.ts` (`SO101_MOTOR_BASELINE`, `SEASON_1_BASELINE`) | Course Baseline | Locks Season 1 Follower to 6 × C001 (7.4V) powered by 5V 4A PSU | Course hardware alignment |
+| 10 | MuJoCo 3.17.0 Documentation (`Computation` — `mj_forward`, `qfrc_bias`, `mj_inverse`) | Physics Engine Doc | Exact definition of `qfrc_bias` (gravity + Coriolis) and `mj_inverse` (`M·qdd + C + g - qfrc_passive - qfrc_constraint`) | Inverse dynamics formulation |
+| 11 | `NeuromorphicControl/table-tennis-control-capstone-project` (`paddle.obj`, MIT) | Mesh Source | Standard table-tennis paddle dimensions `162 × 271 mm` used in `so101_new_calib_paddle.xml` | Paddle geometry provenance |
+| 12 | ITTF Handbook / Standard Table-Tennis Equipment Specs | Domain Reference | Standard 40 mm ball = `2.7 g` (hollow shell `I = 2/3 m r² = 7.2e-7 kg·m²`); commercial assembled paddles typically `150–200 g` (blade ~85 g + two rubbers ~90–115 g) | Explains why 90 g sim paddle is bare-blade weight while real paddles reach ~180–200 g |
+| 13 | Buss, S. R. (2004), *Introduction to Inverse Kinematics with Jacobian Transpose, Pseudoinverse and Damped Least Squares Methods* | Textbook / Paper | Damped least-squares (Levenberg–Marquardt) IK stability near singular configurations and Jacobian condition-number monitoring | `sim/ik.py` solver design |
+| 14 | Archived `SO101-PING-PONG` R1 (`../temp/2026-11-22-SO101-PING-PONG-r1-reference/results/final2/freeze.json`) | Internal Baseline | Archived R1 direct-mount 90 mm PLA paddle (`40.7 g` solid estimate, `100/100` 3-bounce feedback control in sim); superseded by R2 clampable paddle and kept separate from RL results | Historical contrast boundary |
+
+## Explicit Assumptions Requiring Physical Measurement
+- **Paddle mass / CoM / inertia (`90 / 150 / 200 g`)**: Real paddle has not yet been weighed; CoM distance (`0.185 m` from gripper origin, `0.2461 m` from `wrist_flex` axis) and inertia scaling (`∝ m`) are model assumptions, bracketed by `±5 mm` clamp-offset sensitivity.
+- **5V torque derating (`1.348 / 0.876 / 0.350 N·m`)**: Derived from 7.4V C001 ratings accounting for voltage scaling and brushed DC thermal/stall physics; real servo bench torque and thermal hold time remain unmeasured.
+- **zecice real kit voltage**: Not documented in upstream repository; labeled unverified.

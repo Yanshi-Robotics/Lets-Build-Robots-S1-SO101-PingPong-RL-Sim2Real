@@ -1,0 +1,311 @@
+{
+  "revision": "R2",
+  "unit": "mm",
+  "presets": {
+    "R2-Align136-Solid": {
+      "valid": true,
+      "solids": 1,
+      "volume_mm3": 37835.366,
+      "solid_mass_g": 46.916,
+      "solid_mass_kg": 0.046916,
+      "com_gripper_mm": [
+        8.3919,
+        -0.0777,
+        -167.427
+      ],
+      "inertia_com_kg_m2": [
+        [
+          0.00023208665148974524,
+          -2.1942511833622318e-08,
+          1.2976688385292676e-05
+        ],
+        [
+          -2.1942511833622318e-08,
+          0.00019959008577394267,
+          2.724362213512242e-07
+        ],
+        [
+          1.2976688385292676e-05,
+          2.724362213512242e-07,
+          3.5968871199835877e-05
+        ]
+      ],
+      "bbox_gripper_mm": {
+        "x": [
+          -11.45,
+          13.0
+        ],
+        "y": [
+          -68.0,
+          68.0
+        ],
+        "z": [
+          -283.0,
+          -65.5
+        ],
+        "extents": [
+          24.45,
+          136.0,
+          217.5
+        ]
+      },
+      "solid_mass_upper_pla_plus_g": 47.673,
+      "print_bbox_mm": [
+        217.5,
+        136.0,
+        24.45
+      ],
+      "diagonal_43deg_bbox_mm": [
+        251.82,
+        247.8
+      ],
+      "interference_fixed_jaw_mm3": 0.0,
+      "interference_moving_jaw_mm3": {
+        "0deg": 0.0,
+        "5deg": 0.0,
+        "15deg": 0.0,
+        "30deg": 0.0,
+        "45deg": 0.0
+      },
+      "interference_ball_near_edge_jaw_mm3": 0.0,
+      "interference_ball_near_edge_fixed_mm3": 0.0,
+      "3mf_extent_max_delta_mm": 0.0
+    },
+    "R2-Align120-A1mini": {
+      "valid": true,
+      "solids": 1,
+      "volume_mm3": 35785.169,
+      "solid_mass_g": 44.374,
+      "solid_mass_kg": 0.044374,
+      "com_gripper_mm": [
+        8.1259,
+        -0.0821,
+        -164.5604
+      ],
+      "inertia_com_kg_m2": [
+        [
+          0.00020581178779275212,
+          -2.099298489948694e-08,
+          1.2356988562321029e-05
+        ],
+        [
+          -2.099298489948694e-08,
+          0.00018317918242597415,
+          2.615821136559903e-07
+        ],
+        [
+          1.2356988562321029e-05,
+          2.615821136559903e-07,
+          2.5994400601283458e-05
+        ]
+      ],
+      "bbox_gripper_mm": {
+        "x": [
+          -11.45,
+          13.0
+        ],
+        "y": [
+          -60.0,
+          60.0
+        ],
+        "z": [
+          -275.0,
+          -65.5
+        ],
+        "extents": [
+          24.45,
+          120.0,
+          209.5
+        ]
+      },
+      "solid_mass_upper_pla_plus_g": 45.089,
+      "print_bbox_mm": [
+        209.5,
+        120.0,
+        24.45
+      ],
+      "diagonal_43deg_bbox_mm": [
+        235.06,
+        230.64
+      ],
+      "interference_fixed_jaw_mm3": 0.0,
+      "interference_moving_jaw_mm3": {
+        "0deg": 0.0,
+        "5deg": 0.0,
+        "15deg": 0.0,
+        "30deg": 0.0,
+        "45deg": 0.0
+      },
+      "interference_ball_near_edge_jaw_mm3": 0.0,
+      "interference_ball_near_edge_fixed_mm3": 0.0,
+      "3mf_extent_max_delta_mm": 0.0
+    }
+  },
+  "clamp_test_coupon": {
+    "valid": true,
+    "solids": 1,
+    "volume_mm3": 11376.544,
+    "solid_mass_g": 14.107,
+    "solid_mass_kg": 0.014107,
+    "com_gripper_mm": [
+      1.2381,
+      -0.22,
+      -85.7703
+    ],
+    "inertia_com_kg_m2": [
+      [
+        2.9211722513484527e-06,
+        3.383320290595292e-23,
+        5.500389612919578e-08
+      ],
+      [
+        3.383320290595292e-23,
+        2.9134208471579224e-06,
+        6.135087460279465e-22
+      ],
+      [
+        5.500389612919578e-08,
+        6.135087460279465e-22,
+        1.1759090787839376e-06
+      ]
+    ],
+    "bbox_gripper_mm": {
+      "x": [
+        -11.45,
+        13.0
+      ],
+      "y": [
+        -11.27,
+        10.83
+      ],
+      "z": [
+        -108.6,
+        -65.5
+      ],
+      "extents": [
+        24.45,
+        22.1,
+        43.1
+      ]
+    },
+    "3mf_extent_max_delta_mm": 0.0,
+    "print_bbox_mm": [
+      43.1,
+      22.1,
+      24.45
+    ]
+  },
+  "parameters": {
+    "revision": "R2",
+    "design_date": "2026-11-22",
+    "unit": "mm",
+    "material": {
+      "polymer": "Matte Black PLA (recommended) or Matte Dark Blue / Dark Green PLA",
+      "density_kg_m3": 1240.0,
+      "density_upper_kg_m3": 1260.0,
+      "youngs_modulus_pa": 2400000000.0,
+      "bed_surface": "Textured PEI plate (hitting face down, matte anti-glare finish)",
+      "infill_pct": 100,
+      "layer_height_mm": 0.2,
+      "nozzle_mm": 0.4,
+      "perimeters": 3,
+      "supports": "none"
+    },
+    "gripper_alignment": {
+      "grip_rot_deg": -90.0,
+      "jaw_center_y_mm": -0.22,
+      "blade_center_z_mm": -215.0,
+      "blade_top_x_mm": 13.0,
+      "clamp_clearance_x_mm": 0.15,
+      "clamp_clearance_z_mm": 0.5,
+      "guide_rail_wall_mm": 1.6,
+      "guide_rail_clearance_y_mm": 0.55,
+      "steps": [
+        {
+          "name": "step1_root",
+          "z_start": -65.5,
+          "z_end": -83.4,
+          "fixed_x": -11.6,
+          "moving_x": 11.9,
+          "jaw_half_y_start": 8.75,
+          "jaw_half_y_end": 7.55
+        },
+        {
+          "name": "step2_mid",
+          "z_start": -84.6,
+          "z_end": -93.4,
+          "fixed_x": -9.9,
+          "moving_x": 9.9,
+          "jaw_half_y_start": 7.2,
+          "jaw_half_y_end": 6.35
+        },
+        {
+          "name": "step3_tip",
+          "z_start": -94.6,
+          "z_end": -103.5,
+          "fixed_x": -7.9,
+          "moving_x": 7.9,
+          "jaw_half_y_start": 6.1,
+          "jaw_half_y_end": 4.2
+        }
+      ],
+      "stop_ring_z_start": -105.8,
+      "stop_ring_z_end": -108.6
+    },
+    "presets": {
+      "R2-Align136-Solid": {
+        "label": "Primary Standard (220x220 / 256x256 flat print, zero-shot upstream compatible)",
+        "blade_diameter_mm": 136.0,
+        "blade_plate_thickness_mm": 1.2,
+        "outer_rim_width_mm": 2.0,
+        "outer_rim_height_mm": 2.6,
+        "inner_ring_ratio": 0.55,
+        "inner_ring_width_mm": 1.4,
+        "inner_ring_height_mm": 2.4,
+        "radial_rib_count": 6,
+        "radial_rib_width_mm": 1.4,
+        "radial_rib_height_mm": 2.4,
+        "spine_root_height_mm": 12.5,
+        "spine_tip_height_mm": 3.8,
+        "spine_width_mm": 1.8,
+        "side_spine_y_blade_mm": 20.0,
+        "neck_plate_thickness_mm": 1.4,
+        "clamp_wall_x_mm": 1.6,
+        "clamp_pocket_bridge_z_mm": 2.0,
+        "max_mass_limit_g": 50.0,
+        "target_bed_mm": [
+          220,
+          220
+        ]
+      },
+      "R2-Align120-A1mini": {
+        "label": "Small-Bed Companion (180x180 A1 mini 43-deg diagonal print)",
+        "blade_diameter_mm": 120.0,
+        "blade_plate_thickness_mm": 1.4,
+        "outer_rim_width_mm": 2.0,
+        "outer_rim_height_mm": 2.6,
+        "inner_ring_ratio": 0.55,
+        "inner_ring_width_mm": 1.4,
+        "inner_ring_height_mm": 2.4,
+        "radial_rib_count": 6,
+        "radial_rib_width_mm": 1.4,
+        "radial_rib_height_mm": 2.4,
+        "spine_root_height_mm": 12.5,
+        "spine_tip_height_mm": 3.8,
+        "spine_width_mm": 1.8,
+        "side_spine_y_blade_mm": 18.0,
+        "neck_plate_thickness_mm": 1.4,
+        "clamp_wall_x_mm": 1.6,
+        "clamp_pocket_bridge_z_mm": 2.0,
+        "max_mass_limit_g": 50.0,
+        "target_bed_mm": [
+          180,
+          180
+        ]
+      }
+    },
+    "default_preset": "R2-Align136-Solid",
+    "scope": "Parametric B-Rep geometry and print-mesh validation only; physical printing, fit tolerance, restitution, and real-arm qualification remain pending user testing."
+  },
+  "scope": "Parametric B-Rep geometry and print-mesh validation only; physical printing, fit tolerance, restitution, and real-arm qualification remain pending user testing."
+}

@@ -1,0 +1,1157 @@
+{
+  "note": "Forward MuJoCo validation strictly uses compiled 1.348 N·m (5V), 1.910 N·m (7.4V), and 2.940 N·m (12V) models; never upstream 3.35 N·m.",
+  "cases": [
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 0.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.328,
+      "z_achieved_amp_mm": 0.0,
+      "z_amp_tracking_ratio": 1.0,
+      "z_rmse_mm": 0.328,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0,
+          "rms_nm": 0.0,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 0.0523,
+          "rms_nm": 0.0523,
+          "saturated_pct": 0.0
+        },
+        "elbow_flex": {
+          "peak_nm": 0.6012,
+          "rms_nm": 0.6012,
+          "saturated_pct": 0.0
+        },
+        "wrist_flex": {
+          "peak_nm": 0.6261,
+          "rms_nm": 0.6261,
+          "saturated_pct": 0.0
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0157,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": false,
+      "max_actuator_force_nm": 0.6261,
+      "limiting_joint": "wrist_flex",
+      "pose": "q_dynamic_opt",
+      "case": "static_hold"
+    },
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 0.5,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.764,
+      "z_achieved_amp_mm": 10.085,
+      "z_amp_tracking_ratio": 1.009,
+      "z_rmse_mm": 0.944,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0004,
+          "rms_nm": 0.0001,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.1501,
+          "saturated_pct": 62.71
+        },
+        "elbow_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.1538,
+          "saturated_pct": 64.27
+        },
+        "wrist_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 0.9136,
+          "saturated_pct": 27.6
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0164,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.348,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_0.5Hz_unclamped"
+    },
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -1.265,
+      "z_achieved_amp_mm": 10.146,
+      "z_amp_tracking_ratio": 1.015,
+      "z_rmse_mm": 1.788,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0004,
+          "rms_nm": 0.0001,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.2141,
+          "saturated_pct": 74.38
+        },
+        "elbow_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.2283,
+          "saturated_pct": 76.88
+        },
+        "wrist_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.0077,
+          "saturated_pct": 40.21
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0169,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.348,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_1.0Hz_unclamped"
+    },
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -5.545,
+      "z_achieved_amp_mm": 14.091,
+      "z_amp_tracking_ratio": 1.409,
+      "z_rmse_mm": 10.713,
+      "tilt_max_err_deg": 0.005,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0022,
+          "rms_nm": 0.0012,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.3037,
+          "saturated_pct": 88.75
+        },
+        "elbow_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.338,
+          "saturated_pct": 97.92
+        },
+        "wrist_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.1812,
+          "saturated_pct": 66.25
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0181,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.348,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_2.0Hz_unclamped"
+    },
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -5.533,
+      "z_achieved_amp_mm": 13.0,
+      "z_amp_tracking_ratio": 1.3,
+      "z_rmse_mm": 9.917,
+      "tilt_max_err_deg": 0.612,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.247,
+          "rms_nm": 0.0727,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.2848,
+          "saturated_pct": 86.46
+        },
+        "elbow_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.3257,
+          "saturated_pct": 94.79
+        },
+        "wrist_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.1792,
+          "saturated_pct": 65.62
+        },
+        "wrist_roll": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.1533,
+          "saturated_pct": 65.42
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.348,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "combo_2Hz_3deg_unclamped"
+    },
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": true,
+      "z_mean_sag_mm": -4.373,
+      "z_achieved_amp_mm": 11.441,
+      "z_amp_tracking_ratio": 1.144,
+      "z_rmse_mm": 8.048,
+      "tilt_max_err_deg": 0.622,
+      "rate_clamp_hit_pct": 45.6,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.2493,
+          "rms_nm": 0.0728,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.276,
+          "saturated_pct": 82.71
+        },
+        "elbow_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.3313,
+          "saturated_pct": 96.67
+        },
+        "wrist_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.199,
+          "saturated_pct": 68.12
+        },
+        "wrist_roll": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.1525,
+          "saturated_pct": 65.21
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.348,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "combo_2Hz_3deg_30hz_004_clamped"
+    },
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 0.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.951,
+      "z_achieved_amp_mm": 0.0,
+      "z_amp_tracking_ratio": 1.0,
+      "z_rmse_mm": 0.951,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0,
+          "rms_nm": 0.0,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 0.9025,
+          "rms_nm": 0.9025,
+          "saturated_pct": 0.0
+        },
+        "elbow_flex": {
+          "peak_nm": 1.1826,
+          "rms_nm": 1.1826,
+          "saturated_pct": 0.0
+        },
+        "wrist_flex": {
+          "peak_nm": 0.6261,
+          "rms_nm": 0.6261,
+          "saturated_pct": 0.0
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0157,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": false,
+      "max_actuator_force_nm": 1.1826,
+      "limiting_joint": "elbow_flex",
+      "pose": "HOME_Q",
+      "case": "static_hold"
+    },
+    {
+      "voltage": "5V",
+      "xml_sha256": "b7318d91c483bbbfc1ea2f62d7609604fc2a28847fde915aca6a3c8de15cf962",
+      "forcerange_nm": 1.348,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -39.272,
+      "z_achieved_amp_mm": 33.551,
+      "z_amp_tracking_ratio": 3.355,
+      "z_rmse_mm": 47.227,
+      "tilt_max_err_deg": 0.623,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.1366,
+          "rms_nm": 0.0417,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.3149,
+          "saturated_pct": 92.5
+        },
+        "elbow_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.3384,
+          "saturated_pct": 98.12
+        },
+        "wrist_flex": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.2716,
+          "saturated_pct": 85.42
+        },
+        "wrist_roll": {
+          "peak_nm": 1.348,
+          "rms_nm": 1.1526,
+          "saturated_pct": 65.21
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.348,
+      "limiting_joint": "shoulder_lift",
+      "pose": "HOME_Q",
+      "case": "combo_2Hz_3deg_unclamped"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 0.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.328,
+      "z_achieved_amp_mm": 0.0,
+      "z_amp_tracking_ratio": 1.0,
+      "z_rmse_mm": 0.328,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0,
+          "rms_nm": 0.0,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 0.0523,
+          "rms_nm": 0.0523,
+          "saturated_pct": 0.0
+        },
+        "elbow_flex": {
+          "peak_nm": 0.6012,
+          "rms_nm": 0.6012,
+          "saturated_pct": 0.0
+        },
+        "wrist_flex": {
+          "peak_nm": 0.6261,
+          "rms_nm": 0.6261,
+          "saturated_pct": 0.0
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0157,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": false,
+      "max_actuator_force_nm": 0.6261,
+      "limiting_joint": "wrist_flex",
+      "pose": "q_dynamic_opt",
+      "case": "static_hold"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 0.5,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.597,
+      "z_achieved_amp_mm": 10.02,
+      "z_amp_tracking_ratio": 1.002,
+      "z_rmse_mm": 0.821,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0002,
+          "rms_nm": 0.0001,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5423,
+          "saturated_pct": 52.29
+        },
+        "elbow_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5382,
+          "saturated_pct": 53.33
+        },
+        "wrist_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.1209,
+          "saturated_pct": 15.31
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0166,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.91,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_0.5Hz_unclamped"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -1.015,
+      "z_achieved_amp_mm": 9.996,
+      "z_amp_tracking_ratio": 1.0,
+      "z_rmse_mm": 1.604,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0004,
+          "rms_nm": 0.0002,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.6863,
+          "saturated_pct": 68.96
+        },
+        "elbow_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.6886,
+          "saturated_pct": 69.58
+        },
+        "wrist_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.3211,
+          "saturated_pct": 32.71
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0172,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.91,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_1.0Hz_unclamped"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -1.742,
+      "z_achieved_amp_mm": 10.689,
+      "z_amp_tracking_ratio": 1.069,
+      "z_rmse_mm": 3.501,
+      "tilt_max_err_deg": 0.002,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0008,
+          "rms_nm": 0.0003,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.7495,
+          "saturated_pct": 77.5
+        },
+        "elbow_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.7464,
+          "saturated_pct": 79.17
+        },
+        "wrist_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5207,
+          "saturated_pct": 50.42
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0185,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.91,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_2.0Hz_unclamped"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -1.743,
+      "z_achieved_amp_mm": 10.686,
+      "z_amp_tracking_ratio": 1.069,
+      "z_rmse_mm": 3.506,
+      "tilt_max_err_deg": 0.642,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.2691,
+          "rms_nm": 0.074,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.7493,
+          "saturated_pct": 77.08
+        },
+        "elbow_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.7459,
+          "saturated_pct": 78.54
+        },
+        "wrist_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5217,
+          "saturated_pct": 50.62
+        },
+        "wrist_roll": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5452,
+          "saturated_pct": 53.33
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.91,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "combo_2Hz_3deg_unclamped"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": true,
+      "z_mean_sag_mm": -1.806,
+      "z_achieved_amp_mm": 12.54,
+      "z_amp_tracking_ratio": 1.254,
+      "z_rmse_mm": 4.904,
+      "tilt_max_err_deg": 0.639,
+      "rate_clamp_hit_pct": 45.6,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.2714,
+          "rms_nm": 0.0741,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.7465,
+          "saturated_pct": 76.46
+        },
+        "elbow_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.8529,
+          "saturated_pct": 91.04
+        },
+        "wrist_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5525,
+          "saturated_pct": 52.5
+        },
+        "wrist_roll": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5446,
+          "saturated_pct": 53.33
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.91,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "combo_2Hz_3deg_30hz_004_clamped"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 0.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.951,
+      "z_achieved_amp_mm": 0.0,
+      "z_amp_tracking_ratio": 1.0,
+      "z_rmse_mm": 0.951,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0,
+          "rms_nm": 0.0,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 0.9025,
+          "rms_nm": 0.9025,
+          "saturated_pct": 0.0
+        },
+        "elbow_flex": {
+          "peak_nm": 1.1826,
+          "rms_nm": 1.1826,
+          "saturated_pct": 0.0
+        },
+        "wrist_flex": {
+          "peak_nm": 0.6261,
+          "rms_nm": 0.6261,
+          "saturated_pct": 0.0
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0157,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": false,
+      "max_actuator_force_nm": 1.1826,
+      "limiting_joint": "elbow_flex",
+      "pose": "HOME_Q",
+      "case": "static_hold"
+    },
+    {
+      "voltage": "7.4V",
+      "xml_sha256": "028d3866b335d6f7a1c4748f04a7619a874986ac210924de76e70da979a65c89",
+      "forcerange_nm": 1.91,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -17.212,
+      "z_achieved_amp_mm": 24.384,
+      "z_amp_tracking_ratio": 2.438,
+      "z_rmse_mm": 22.673,
+      "tilt_max_err_deg": 0.642,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.1268,
+          "rms_nm": 0.04,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.7668,
+          "saturated_pct": 77.92
+        },
+        "elbow_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.902,
+          "saturated_pct": 98.54
+        },
+        "wrist_flex": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.72,
+          "saturated_pct": 72.92
+        },
+        "wrist_roll": {
+          "peak_nm": 1.91,
+          "rms_nm": 1.5444,
+          "saturated_pct": 53.75
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 1.91,
+      "limiting_joint": "shoulder_lift",
+      "pose": "HOME_Q",
+      "case": "combo_2Hz_3deg_unclamped"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 0.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.328,
+      "z_achieved_amp_mm": 0.0,
+      "z_amp_tracking_ratio": 1.0,
+      "z_rmse_mm": 0.328,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0,
+          "rms_nm": 0.0,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 0.0523,
+          "rms_nm": 0.0523,
+          "saturated_pct": 0.0
+        },
+        "elbow_flex": {
+          "peak_nm": 0.6012,
+          "rms_nm": 0.6012,
+          "saturated_pct": 0.0
+        },
+        "wrist_flex": {
+          "peak_nm": 0.6261,
+          "rms_nm": 0.6261,
+          "saturated_pct": 0.0
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0157,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": false,
+      "max_actuator_force_nm": 0.6261,
+      "limiting_joint": "wrist_flex",
+      "pose": "q_dynamic_opt",
+      "case": "static_hold"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 0.5,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.428,
+      "z_achieved_amp_mm": 10.015,
+      "z_amp_tracking_ratio": 1.001,
+      "z_rmse_mm": 0.739,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0002,
+          "rms_nm": 0.0001,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.0785,
+          "saturated_pct": 33.12
+        },
+        "elbow_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.1088,
+          "saturated_pct": 38.44
+        },
+        "wrist_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 1.3638,
+          "saturated_pct": 4.69
+        },
+        "wrist_roll": {
+          "peak_nm": 0.017,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 2.94,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_0.5Hz_unclamped"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.745,
+      "z_achieved_amp_mm": 10.107,
+      "z_amp_tracking_ratio": 1.011,
+      "z_rmse_mm": 1.467,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0005,
+          "rms_nm": 0.0002,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.4648,
+          "saturated_pct": 60.62
+        },
+        "elbow_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.4718,
+          "saturated_pct": 59.38
+        },
+        "wrist_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 1.822,
+          "saturated_pct": 22.71
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0182,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 2.94,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_1.0Hz_unclamped"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -1.292,
+      "z_achieved_amp_mm": 10.272,
+      "z_amp_tracking_ratio": 1.027,
+      "z_rmse_mm": 2.982,
+      "tilt_max_err_deg": 0.002,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0006,
+          "rms_nm": 0.0003,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.6374,
+          "saturated_pct": 72.5
+        },
+        "elbow_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.6499,
+          "saturated_pct": 75.42
+        },
+        "wrist_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.1413,
+          "saturated_pct": 37.5
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0193,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 2.94,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "vert_10mm_2.0Hz_unclamped"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -1.292,
+      "z_achieved_amp_mm": 10.274,
+      "z_amp_tracking_ratio": 1.027,
+      "z_rmse_mm": 2.981,
+      "tilt_max_err_deg": 0.671,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.2657,
+          "rms_nm": 0.0744,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.6371,
+          "saturated_pct": 72.29
+        },
+        "elbow_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.6501,
+          "saturated_pct": 75.42
+        },
+        "wrist_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.141,
+          "saturated_pct": 37.5
+        },
+        "wrist_roll": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.1017,
+          "saturated_pct": 35.83
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 2.94,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "combo_2Hz_3deg_unclamped"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": true,
+      "z_mean_sag_mm": -1.323,
+      "z_achieved_amp_mm": 11.888,
+      "z_amp_tracking_ratio": 1.189,
+      "z_rmse_mm": 4.507,
+      "tilt_max_err_deg": 0.671,
+      "rate_clamp_hit_pct": 45.6,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.2638,
+          "rms_nm": 0.0768,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.6352,
+          "saturated_pct": 73.54
+        },
+        "elbow_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.7353,
+          "saturated_pct": 80.62
+        },
+        "wrist_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.1544,
+          "saturated_pct": 38.96
+        },
+        "wrist_roll": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.1018,
+          "saturated_pct": 35.62
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 2.94,
+      "limiting_joint": "shoulder_lift",
+      "pose": "q_dynamic_opt",
+      "case": "combo_2Hz_3deg_30hz_004_clamped"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 0.0,
+      "freq_z_hz": 1.0,
+      "tilt_deg": 0.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -0.951,
+      "z_achieved_amp_mm": 0.0,
+      "z_amp_tracking_ratio": 1.0,
+      "z_rmse_mm": 0.951,
+      "tilt_max_err_deg": 0.001,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.0,
+          "rms_nm": 0.0,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 0.9025,
+          "rms_nm": 0.9025,
+          "saturated_pct": 0.0
+        },
+        "elbow_flex": {
+          "peak_nm": 1.1826,
+          "rms_nm": 1.1826,
+          "saturated_pct": 0.0
+        },
+        "wrist_flex": {
+          "peak_nm": 0.6261,
+          "rms_nm": 0.6261,
+          "saturated_pct": 0.0
+        },
+        "wrist_roll": {
+          "peak_nm": 0.0157,
+          "rms_nm": 0.0157,
+          "saturated_pct": 0.0
+        }
+      },
+      "any_joint_saturated": false,
+      "max_actuator_force_nm": 1.1826,
+      "limiting_joint": "elbow_flex",
+      "pose": "HOME_Q",
+      "case": "static_hold"
+    },
+    {
+      "voltage": "12V",
+      "xml_sha256": "a29b318d073521912624d73d50e093146b9c12dbbbdcfe193ac825b035e8b3be",
+      "forcerange_nm": 2.94,
+      "paddle_mass_g": 200,
+      "amp_z_mm": 10.0,
+      "freq_z_hz": 2.0,
+      "tilt_deg": 3.0,
+      "apply_rate_clamp_30hz_004": false,
+      "z_mean_sag_mm": -4.415,
+      "z_achieved_amp_mm": 12.95,
+      "z_amp_tracking_ratio": 1.295,
+      "z_rmse_mm": 5.618,
+      "tilt_max_err_deg": 0.671,
+      "rate_clamp_hit_pct": 0.0,
+      "per_joint_force": {
+        "shoulder_pan": {
+          "peak_nm": 0.1212,
+          "rms_nm": 0.0388,
+          "saturated_pct": 0.0
+        },
+        "shoulder_lift": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.372,
+          "saturated_pct": 52.92
+        },
+        "elbow_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.6343,
+          "saturated_pct": 70.83
+        },
+        "wrist_flex": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.5503,
+          "saturated_pct": 65.42
+        },
+        "wrist_roll": {
+          "peak_nm": 2.94,
+          "rms_nm": 2.1019,
+          "saturated_pct": 36.04
+        }
+      },
+      "any_joint_saturated": true,
+      "max_actuator_force_nm": 2.94,
+      "limiting_joint": "shoulder_lift",
+      "pose": "HOME_Q",
+      "case": "combo_2Hz_3deg_unclamped"
+    }
+  ]
+}
