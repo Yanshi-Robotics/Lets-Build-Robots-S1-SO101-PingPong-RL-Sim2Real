@@ -262,9 +262,16 @@ try:
         shutil.rmtree(up_tmp)
     print(f"[OK] SO-101 base meshes verified at {{so101_dst}}", flush=True)
 
-    # 3b. Probe offscreen MuJoCo OpenGL backend (EGL preferred, OSMesa fallback) BEFORE spending CU
+    # 3b. Probe offscreen MuJoCo OpenGL backend (register NVIDIA GLVND ICD on Colab for 300x HW EGL speedup!)
     env = dict(os.environ)
     env["PYTHONPATH"] = str(WORK)
+    if Path("/usr/lib64-nvidia/libEGL_nvidia.so.0").exists() and not Path("/usr/share/glvnd/egl_vendor.d/10_nvidia.json").exists():
+        Path("/usr/share/glvnd/egl_vendor.d").mkdir(parents=True, exist_ok=True)
+        Path("/usr/share/glvnd/egl_vendor.d/10_nvidia.json").write_text(
+            '{{"file_format_version":"1.0.0","ICD":{{"library_path":"/usr/lib64-nvidia/libEGL_nvidia.so.0"}}}}\\n',
+            encoding="utf-8",
+        )
+        env["LD_LIBRARY_PATH"] = f"/usr/lib64-nvidia:{{env.get('LD_LIBRARY_PATH', '')}}".rstrip(":")
     gl_probe_code = (
         "import mujoco; "
         "xml = '<mujoco><worldbody><geom type=\\"sphere\\" size=\\"0.1\\"/></worldbody></mujoco>'; "

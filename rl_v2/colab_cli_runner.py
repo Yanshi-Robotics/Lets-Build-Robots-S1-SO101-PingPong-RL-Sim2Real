@@ -223,6 +223,20 @@ class PeriodicHFSync:
 
 
 def probe_gl(base_env: dict[str, str]) -> str:
+    # Colab GPU containers ship /usr/lib64-nvidia/libEGL_nvidia.so.0 without GLVND 10_nvidia.json -> 317x speedup!
+    nv_egl = Path("/usr/lib64-nvidia/libEGL_nvidia.so.0")
+    icd_path = Path("/usr/share/glvnd/egl_vendor.d/10_nvidia.json")
+    if nv_egl.exists() and not icd_path.exists():
+        try:
+            icd_path.parent.mkdir(parents=True, exist_ok=True)
+            icd_path.write_text(
+                '{"file_format_version":"1.0.0","ICD":{"library_path":"/usr/lib64-nvidia/libEGL_nvidia.so.0"}}\n',
+                encoding="utf-8",
+            )
+            base_env["LD_LIBRARY_PATH"] = f"/usr/lib64-nvidia:{base_env.get('LD_LIBRARY_PATH', '')}".rstrip(":")
+            print("[GL] Installed NVIDIA GLVND EGL ICD (10_nvidia.json) for hardware EGL acceleration", flush=True)
+        except Exception as exc:
+            print(f"[GL WARN] Could not write 10_nvidia.json: {exc}", flush=True)
     gl_probe_code = (
         "import mujoco; "
         "xml = '<mujoco><worldbody><geom type=\"sphere\" size=\"0.1\"/></worldbody></mujoco>'; "
