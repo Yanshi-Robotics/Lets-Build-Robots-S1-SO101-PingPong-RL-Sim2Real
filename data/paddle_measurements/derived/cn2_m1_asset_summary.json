@@ -1,0 +1,63 @@
+{
+  "contour_meta": {
+    "source_photo": "03-front-flat-horizontal.jpg",
+    "bbox_px": [
+      171,
+      172,
+      888,
+      617
+    ],
+    "extracted_waist_width_mm": 23.37,
+    "extracted_butt_width_mm": 32.05,
+    "calibrated_total_length_mm": 237.6,
+    "calibrated_blade_width_mm": 148.4
+  },
+  "dims_m": {
+    "total_length_m": 0.2376,
+    "blade_width_m": 0.1484,
+    "blade_length_m": 0.1549,
+    "red_rubber_length_m": 0.143,
+    "handle_length_m": 0.0827,
+    "t_wood_m": 0.0058,
+    "t_rubber_m": 0.0038,
+    "t_total_m": 0.0096,
+    "h_handle_m": 0.0208
+  },
+  "inertia": {
+    "mass_kg": 0.118,
+    "wood_plus_handle_mass_g": 66.09,
+    "red_rubber_mass_g": 51.91,
+    "rho_wood_kg_m3": 397.0,
+    "rho_rubber_kg_m3": 749.0,
+    "com_m": [
+      0.138,
+      0.0,
+      0.002111
+    ],
+    "fullinertia_kg_m2": [
+      0.00014871,
+      0.00038622,
+      0.00053167,
+      0.0,
+      -5.59e-06,
+      0.0
+    ],
+    "diag_inertia_kg_m2": [
+      0.00014871,
+      0.00038622,
+      0.00053167
+    ]
+  },
+  "verification": {
+    "standalone_mass_kg": 0.118,
+    "standalone_com_m": [
+      0.138,
+      0.0,
+      0.002111
+    ],
+    "ball_rest_3s_xy_drift_mm": 0.0,
+    "ball_rest_3s_surface_z_err_mm": 0.0079,
+    "pass": true
+  },
+  "xml_path": "real2sim/assets/cn2_paddle/cn2_paddle.xml"
+}

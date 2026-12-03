@@ -1,0 +1,48 @@
+{
+  "empty_hover_frames_tested": 474,
+  "empty_blade_detected": 474,
+  "empty_glare_false_positives": 0,
+  "empty_glare_fp_rate_pct": 0.0,
+  "ball_window_frames_tested": 408,
+  "ball_detected_frames": 21,
+  "overall_blade_detection_rate_pct": 100.0,
+  "ball_tracks": [
+    {
+      "dataset": "cn2_real2sim_20261202",
+      "ep": 2,
+      "detected_frames": 12,
+      "time_span_s": [
+        58.77,
+        59.13
+      ],
+      "radius_px_median": 51.9,
+      "u_range": [
+        -0.148,
+        0.097
+      ],
+      "v_range": [
+        -0.711,
+        0.122
+      ]
+    },
+    {
+      "dataset": "cn2_real2sim_10ep_120s_20261203",
+      "ep": 1,
+      "detected_frames": 9,
+      "time_span_s": [
+        45.47,
+        45.87
+      ],
+      "radius_px_median": 44.0,
+      "u_range": [
+        -0.57,
+        0.564
+      ],
+      "v_range": [
+        -0.054,
+        0.561
+      ]
+    }
+  ],
+  "pass_glare_under_1pct": true
+}

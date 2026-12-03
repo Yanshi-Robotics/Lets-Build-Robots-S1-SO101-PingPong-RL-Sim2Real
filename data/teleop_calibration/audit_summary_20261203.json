@@ -1,0 +1,374 @@
+{
+  "datasets": [
+    "/home/jeff/0001-偃师造物/01-一起手搓机器人/S1-SO101/02-开源代码/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real/data/teleop_calibration/cn2_real2sim_20261202",
+    "/home/jeff/0001-偃师造物/01-一起手搓机器人/S1-SO101/02-开源代码/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real/data/teleop_calibration/cn2_real2sim_10ep_120s_20261203"
+  ],
+  "total_episodes": 5,
+  "total_frames": 8406,
+  "total_static_plateaus": 4,
+  "total_wrist_flex_over_85_frames": 339,
+  "ready_for_real2sim_modeling": true,
+  "notes": [
+    "Standard lerobot-record datasets include 30 Hz action/state/timestamps/wrist/top video; Present_Load/Voltage/Temperature registers are optional refinement via record_calibration_teleop.py.",
+    "Detected 339 frames with wrist_flex > 85 deg across all episodes -> enforce wrist_flex <= 85 deg soft limit in gripper_guard.py."
+  ],
+  "episodes": [
+    {
+      "dataset": "cn2_real2sim_20261202",
+      "format": "lerobot_v3",
+      "episode_index": 0,
+      "frames": 1233,
+      "duration_s": 41.07,
+      "fps_median": 30.0,
+      "max_dt_ms": 33.34,
+      "nan_count": 0,
+      "vel_cross_corr_lag": {
+        "shoulder_pan": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.958
+        },
+        "shoulder_lift": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.989
+        },
+        "elbow_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.949
+        },
+        "wrist_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.977
+        },
+        "wrist_roll": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.99
+        }
+      },
+      "clamped_seconds": 24.47,
+      "hover_seconds": 16.03,
+      "wrist_flex_max_deg": 78.51,
+      "wrist_flex_over_85_frames": 0,
+      "gripper_gap_below_minus3_sec": 7.93,
+      "gripper_gap_below_minus5_sec": 7.87,
+      "gripper_worst_gap_pct": -19.45,
+      "gripper_median_gap_pct": -1.55,
+      "static_plateaus": [],
+      "has_motor_telemetry": false
+    },
+    {
+      "dataset": "cn2_real2sim_20261202",
+      "format": "lerobot_v3",
+      "episode_index": 1,
+      "frames": 1797,
+      "duration_s": 59.87,
+      "fps_median": 30.0,
+      "max_dt_ms": 33.34,
+      "nan_count": 0,
+      "vel_cross_corr_lag": {
+        "shoulder_pan": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.96
+        },
+        "shoulder_lift": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.991
+        },
+        "elbow_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.96
+        },
+        "wrist_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.988
+        },
+        "wrist_roll": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.967
+        }
+      },
+      "clamped_seconds": 41.73,
+      "hover_seconds": 18.83,
+      "wrist_flex_max_deg": 100.75,
+      "wrist_flex_over_85_frames": 37,
+      "gripper_gap_below_minus3_sec": 19.2,
+      "gripper_gap_below_minus5_sec": 1.83,
+      "gripper_worst_gap_pct": -10.18,
+      "gripper_median_gap_pct": -2.59,
+      "static_plateaus": [],
+      "has_motor_telemetry": false
+    },
+    {
+      "dataset": "cn2_real2sim_20261202",
+      "format": "lerobot_v3",
+      "episode_index": 2,
+      "frames": 1797,
+      "duration_s": 59.87,
+      "fps_median": 30.0,
+      "max_dt_ms": 33.34,
+      "nan_count": 0,
+      "vel_cross_corr_lag": {
+        "shoulder_pan": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.961
+        },
+        "shoulder_lift": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.987
+        },
+        "elbow_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.958
+        },
+        "wrist_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.98
+        },
+        "wrist_roll": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.984
+        }
+      },
+      "clamped_seconds": 44.07,
+      "hover_seconds": 28.4,
+      "wrist_flex_max_deg": 86.86,
+      "wrist_flex_over_85_frames": 43,
+      "gripper_gap_below_minus3_sec": 0.47,
+      "gripper_gap_below_minus5_sec": 0.23,
+      "gripper_worst_gap_pct": -8.15,
+      "gripper_median_gap_pct": -0.93,
+      "static_plateaus": [],
+      "has_motor_telemetry": false
+    },
+    {
+      "dataset": "cn2_real2sim_10ep_120s_20261203",
+      "format": "lerobot_v3",
+      "episode_index": 0,
+      "frames": 1629,
+      "duration_s": 54.27,
+      "fps_median": 30.0,
+      "max_dt_ms": 33.34,
+      "nan_count": 0,
+      "vel_cross_corr_lag": {
+        "shoulder_pan": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.959
+        },
+        "shoulder_lift": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.993
+        },
+        "elbow_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.976
+        },
+        "wrist_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.968
+        },
+        "wrist_roll": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.984
+        }
+      },
+      "clamped_seconds": 40.83,
+      "hover_seconds": 31.93,
+      "wrist_flex_max_deg": 94.86,
+      "wrist_flex_over_85_frames": 111,
+      "gripper_gap_below_minus3_sec": 0.57,
+      "gripper_gap_below_minus5_sec": 0.23,
+      "gripper_worst_gap_pct": -11.03,
+      "gripper_median_gap_pct": -1.55,
+      "static_plateaus": [
+        {
+          "start_s": 17.67,
+          "end_s": 19.6,
+          "duration_s": 1.93,
+          "mean_state_deg": [
+            -6.03,
+            -59.74,
+            42.55,
+            57.41,
+            -83.82,
+            11.16
+          ],
+          "mean_action_deg": [
+            -5.7,
+            -61.12,
+            41.04,
+            55.58,
+            -83.46,
+            9.61
+          ],
+          "mean_err_deg": [
+            0.33,
+            -1.38,
+            -1.51,
+            -1.83,
+            0.37,
+            -1.55
+          ],
+          "max_arm_jitter_deg": 0.255
+        }
+      ],
+      "has_motor_telemetry": false
+    },
+    {
+      "dataset": "cn2_real2sim_10ep_120s_20261203",
+      "format": "lerobot_v3",
+      "episode_index": 1,
+      "frames": 1950,
+      "duration_s": 64.97,
+      "fps_median": 30.0,
+      "max_dt_ms": 33.34,
+      "nan_count": 0,
+      "vel_cross_corr_lag": {
+        "shoulder_pan": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.964
+        },
+        "shoulder_lift": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.986
+        },
+        "elbow_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.976
+        },
+        "wrist_flex": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.977
+        },
+        "wrist_roll": {
+          "frames": 3,
+          "ms": 100.0,
+          "corr": 0.984
+        }
+      },
+      "clamped_seconds": 39.0,
+      "hover_seconds": 19.73,
+      "wrist_flex_max_deg": 102.68,
+      "wrist_flex_over_85_frames": 148,
+      "gripper_gap_below_minus3_sec": 1.0,
+      "gripper_gap_below_minus5_sec": 0.3,
+      "gripper_worst_gap_pct": -14.81,
+      "gripper_median_gap_pct": -1.07,
+      "static_plateaus": [
+        {
+          "start_s": 8.83,
+          "end_s": 10.73,
+          "duration_s": 1.9,
+          "mean_state_deg": [
+            -11.48,
+            14.92,
+            18.68,
+            69.01,
+            7.28,
+            15.35
+          ],
+          "mean_action_deg": [
+            -10.87,
+            11.87,
+            17.39,
+            69.04,
+            7.08,
+            14.43
+          ],
+          "mean_err_deg": [
+            0.62,
+            -3.05,
+            -1.29,
+            0.03,
+            -0.2,
+            -0.92
+          ],
+          "max_arm_jitter_deg": 0.079
+        },
+        {
+          "start_s": 37.83,
+          "end_s": 39.3,
+          "duration_s": 1.47,
+          "mean_state_deg": [
+            -14.89,
+            -84.93,
+            56.39,
+            63.56,
+            -83.74,
+            12.05
+          ],
+          "mean_action_deg": [
+            -14.97,
+            -86.5,
+            55.21,
+            61.67,
+            -83.81,
+            10.99
+          ],
+          "mean_err_deg": [
+            -0.08,
+            -1.56,
+            -1.18,
+            -1.89,
+            -0.07,
+            -1.07
+          ],
+          "max_arm_jitter_deg": 0.155
+        },
+        {
+          "start_s": 42.03,
+          "end_s": 44.9,
+          "duration_s": 2.87,
+          "mean_state_deg": [
+            -10.96,
+            -85.05,
+            58.62,
+            60.4,
+            -82.34,
+            12.05
+          ],
+          "mean_action_deg": [
+            -10.64,
+            -86.67,
+            57.4,
+            58.55,
+            -82.29,
+            10.9
+          ],
+          "mean_err_deg": [
+            0.32,
+            -1.61,
+            -1.21,
+            -1.84,
+            0.05,
+            -1.15
+          ],
+          "max_arm_jitter_deg": 0.23
+        }
+      ],
+      "has_motor_telemetry": false
+    }
+  ]
+}

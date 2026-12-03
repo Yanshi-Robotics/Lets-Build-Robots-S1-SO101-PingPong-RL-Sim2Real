@@ -1,0 +1,207 @@
+{
+  "train_episodes": [
+    "20261202/ep0",
+    "20261202/ep1",
+    "20261202/ep2",
+    "20261203/ep1"
+  ],
+  "held_out_episode": "20261203/ep0",
+  "command_delay_steps_30hz": 2,
+  "command_delay_ms": 66.7,
+  "forcerange_5v_stall_nm": 1.348,
+  "fitted_actuators": {
+    "shoulder_pan": {
+      "kp": 35.6483,
+      "kv": 0.9241,
+      "damping": 0.2233,
+      "frictionloss": 0.1588,
+      "armature": 0.028
+    },
+    "shoulder_lift": {
+      "kp": 17.8716,
+      "kv": 0.3006,
+      "damping": 0.4055,
+      "frictionloss": 0.2365,
+      "armature": 0.028
+    },
+    "elbow_flex": {
+      "kp": 18.0172,
+      "kv": 1.2577,
+      "damping": 0.0517,
+      "frictionloss": 0.231,
+      "armature": 0.028
+    },
+    "wrist_flex": {
+      "kp": 15.0319,
+      "kv": 0.7538,
+      "damping": 0.0671,
+      "frictionloss": 0.0883,
+      "armature": 0.028
+    },
+    "wrist_roll": {
+      "kp": 38.583,
+      "kv": 0.9517,
+      "damping": 0.5096,
+      "frictionloss": 0.1439,
+      "armature": 0.028
+    }
+  },
+  "held_out_rmse_deg": {
+    "shoulder_pan": 0.214,
+    "shoulder_lift": 0.444,
+    "elbow_flex": 0.895,
+    "wrist_flex": 0.507,
+    "wrist_roll": 0.183
+  },
+  "held_out_overall_rmse_deg": 0.517,
+  "upstream_baseline_rmse_deg": 1.789,
+  "static_plateau_sag_checks": [
+    {
+      "ep": 0,
+      "t_s": [
+        17.67,
+        19.6
+      ],
+      "shoulder_lift_deg": -59.74,
+      "tau_g_nm": [
+        -0.0,
+        -0.427,
+        -0.856,
+        -0.348,
+        -0.004
+      ],
+      "real_sag_deg": [
+        -0.33,
+        1.38,
+        1.51,
+        1.83,
+        -0.36
+      ],
+      "sim_sag_deg": [
+        -0.11,
+        1.38,
+        2.33,
+        1.49,
+        -0.02
+      ],
+      "sag_abs_err_deg": [
+        0.22,
+        0.0,
+        0.82,
+        0.34,
+        0.34
+      ]
+    },
+    {
+      "ep": 1,
+      "t_s": [
+        8.83,
+        10.73
+      ],
+      "shoulder_lift_deg": 14.92,
+      "tau_g_nm": [
+        -0.0,
+        -0.64,
+        -0.369,
+        0.091,
+        0.018
+      ],
+      "real_sag_deg": [
+        -0.61,
+        3.05,
+        1.29,
+        -0.03,
+        0.2
+      ],
+      "sim_sag_deg": [
+        -0.08,
+        2.47,
+        1.24,
+        -0.19,
+        0.0
+      ],
+      "sag_abs_err_deg": [
+        0.53,
+        0.58,
+        0.05,
+        0.16,
+        0.2
+      ]
+    },
+    {
+      "ep": 1,
+      "t_s": [
+        37.83,
+        39.3
+      ],
+      "shoulder_lift_deg": -84.93,
+      "tau_g_nm": [
+        -0.0,
+        -0.269,
+        -0.826,
+        -0.363,
+        -0.004
+      ],
+      "real_sag_deg": [
+        0.08,
+        1.57,
+        1.18,
+        1.89,
+        0.07
+      ],
+      "sim_sag_deg": [
+        0.03,
+        1.26,
+        2.24,
+        1.55,
+        0.01
+      ],
+      "sag_abs_err_deg": [
+        0.05,
+        0.31,
+        1.06,
+        0.34,
+        0.06
+      ]
+    },
+    {
+      "ep": 1,
+      "t_s": [
+        42.03,
+        44.9
+      ],
+      "shoulder_lift_deg": -85.05,
+      "tau_g_nm": [
+        -0.0,
+        -0.281,
+        -0.839,
+        -0.366,
+        -0.006
+      ],
+      "real_sag_deg": [
+        -0.32,
+        1.62,
+        1.22,
+        1.85,
+        -0.05
+      ],
+      "sim_sag_deg": [
+        -0.11,
+        1.3,
+        2.28,
+        1.55,
+        0.0
+      ],
+      "sag_abs_err_deg": [
+        0.21,
+        0.32,
+        1.06,
+        0.3,
+        0.05
+      ]
+    }
+  ],
+  "mean_static_sag_err_lift_elbow_wf_deg": 0.445,
+  "pass_rmse_under_1p5": true,
+  "pass_sag_under_0p8": true
+}

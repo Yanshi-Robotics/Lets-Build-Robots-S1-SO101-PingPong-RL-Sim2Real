@@ -1,0 +1,92 @@
+{
+  "scene_xml": "real2sim/assets/scene_cn2_direct_grasp.xml",
+  "m0_offsets": {
+    "shoulder_pan": 0.0,
+    "shoulder_lift": 0.0,
+    "elbow_flex": 0.0,
+    "wrist_flex": 0.0,
+    "wrist_roll": 0.0
+  },
+  "m1_paddle_asset": {
+    "mass_kg": 0.118,
+    "com_m": [
+      0.138,
+      0.0,
+      0.002111
+    ],
+    "diag_inertia_kg_m2": [
+      0.00014871,
+      0.00038622,
+      0.00053167
+    ],
+    "ball_rest_3s_xy_drift_mm": 0.0,
+    "pass": true
+  },
+  "m2_5v_sysid": {
+    "command_delay_steps_30hz": 2,
+    "held_out_overall_rmse_deg": 0.517,
+    "upstream_baseline_rmse_deg": 1.789,
+    "mean_static_sag_err_deg": 0.445,
+    "pass_rmse": true,
+    "pass_sag": true
+  },
+  "m3_latency_and_grasp": {
+    "reference_iou": 0.8342,
+    "pass_iou": false,
+    "depth_spread_mm": 35.5,
+    "lateral_spread_mm": 37.2,
+    "recommended_grasp_dr": {
+      "depth_mm_plus_minus": 25.2,
+      "lateral_mm_plus_minus": 27.0,
+      "pitch_deg_plus_minus": 8.0,
+      "roll_deg_plus_minus": 6.0,
+      "yaw_deg_plus_minus": 8.0
+    },
+    "recommended_action_to_vision_steps_30hz": [
+      2,
+      5
+    ]
+  },
+  "m4_vision": {
+    "blade_detection_rate_pct": 100.0,
+    "empty_glare_fp_rate_pct": 0.0,
+    "ball_detected_frames": 21,
+    "pass_glare": true
+  },
+  "m5_sim_vs_real_wrist_checks": [
+    {
+      "case": "Batch 2 Ep1 t=41.3s (Retracted Hover)",
+      "real_blade_found": true,
+      "sim_blade_found": true,
+      "real_ball_found": false,
+      "sim_ball_found": false,
+      "real_ball_uv": [
+        0.0,
+        0.0
+      ],
+      "sim_ball_uv": [
+        0.0,
+        0.0
+      ],
+      "real_ball_r_px": 0.0,
+      "sim_ball_r_px": 0.0
+    },
+    {
+      "case": "Batch 2 Ep1 t=45.7s (White Ball on Red Rubber)",
+      "real_blade_found": true,
+      "sim_blade_found": true,
+      "real_ball_found": true,
+      "sim_ball_found": true,
+      "real_ball_uv": [
+        -0.075,
+        0.353
+      ],
+      "sim_ball_uv": [
+        -0.061,
+        0.026
+      ],
+      "real_ball_r_px": 45.8,
+      "sim_ball_r_px": 40.6
+    }
+  ]
+}

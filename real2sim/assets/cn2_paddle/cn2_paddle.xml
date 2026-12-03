@@ -1,0 +1,44 @@
+<mujoco model="yinhe_cn2_cs_paddle">
+  <compiler angle="radian" meshdir="."/>
+  <default>
+    <default class="cn2_visual">
+      <geom type="mesh" group="2" contype="0" conaffinity="0" density="0" mass="0"/>
+    </default>
+    <default class="cn2_collision">
+      <geom type="mesh" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="4" friction="0.85 0.008 0.0002" solref="0.004 1"/>
+    </default>
+  </default>
+
+  <asset>
+    <mesh name="cn2_wood_core" file="cn2_wood_core.stl"/>
+    <mesh name="cn2_red_rubber" file="cn2_red_rubber.stl"/>
+    <mesh name="cn2_handle" file="cn2_handle.stl"/>
+    <mesh name="cn2_blade_col" file="cn2_blade_col.stl"/>
+    <mesh name="cn2_handle_col" file="cn2_handle_col.stl"/>
+
+    <material name="cn2_wood_mat" rgba="0.86 0.72 0.48 1.0" roughness="0.55" specular="0.15"/>
+    <material name="cn2_rubber_mat" rgba="0.84 0.14 0.12 1.0" roughness="0.45" specular="0.25"/>
+    <material name="cn2_handle_mat" rgba="0.72 0.56 0.42 1.0" roughness="0.65" specular="0.10"/>
+  </asset>
+
+  <worldbody>
+    <!-- Origin (0,0,0) = handle butt centerline at wood midplane; +X = butt->tip, +Y = left, +Z = red rubber normal -->
+    <body name="cn2_paddle" pos="0 0 0" quat="1 0 0 0">
+      <inertial pos="0.138000 0.000000 0.002111" mass="0.118000" fullinertia="0.00014871 0.00038622 0.00053167 0 -5.59e-06 0"/>
+
+      <!-- Visual meshes (group 2, non-colliding, zero mass) -->
+      <geom name="cn2_vis_wood" class="cn2_visual" mesh="cn2_wood_core" material="cn2_wood_mat"/>
+      <geom name="cn2_vis_rubber" class="cn2_visual" mesh="cn2_red_rubber" material="cn2_rubber_mat"/>
+      <geom name="cn2_vis_handle" class="cn2_visual" mesh="cn2_handle" material="cn2_handle_mat"/>
+
+      <!-- Collision prisms (group 3, strictly planar red rubber top at z = +0.0067 m) -->
+      <geom name="cn2_col_blade" class="cn2_collision" mesh="cn2_blade_col" rgba="0.90 0.20 0.20 0.45"/>
+      <geom name="cn2_col_handle" class="cn2_collision" mesh="cn2_handle_col" rgba="0.20 0.60 0.90 0.45"/>
+
+      <!-- Semantic affordance sites (group 4) -->
+      <site name="blade_center" pos="0.16610 0 0.00670" size="0.006" group="4" rgba="1 0.9 0 0.45"/>
+      <site name="handle_mid_grasp" pos="0.04135 0 0" size="0.006" group="4" rgba="0.1 0.9 0.3 0.45"/>
+      <site name="com_marker" pos="0.13800 0 0.00211" size="0.005" group="4" rgba="0.2 0.5 1 0.45"/>
+    </body>
+  </worldbody>
+</mujoco>

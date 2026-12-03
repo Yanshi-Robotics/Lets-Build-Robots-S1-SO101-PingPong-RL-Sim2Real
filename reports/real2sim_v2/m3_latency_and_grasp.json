@@ -1,0 +1,208 @@
+{
+  "latency_measurements": {
+    "batch2_ep0": {
+      "ok": true,
+      "action_to_state_frames": 3,
+      "action_to_state_ms": 100.0,
+      "action_to_state_corr": 0.985,
+      "state_to_image_frames": 2,
+      "state_to_image_ms": 66.7,
+      "state_to_image_corr": 0.751,
+      "action_to_image_frames": 5,
+      "action_to_image_ms": 166.7,
+      "action_to_image_corr": 0.733
+    },
+    "batch2_ep1": {
+      "ok": true,
+      "action_to_state_frames": 3,
+      "action_to_state_ms": 100.0,
+      "action_to_state_corr": 0.964,
+      "state_to_image_frames": 2,
+      "state_to_image_ms": 66.7,
+      "state_to_image_corr": 0.685,
+      "action_to_image_frames": 5,
+      "action_to_image_ms": 166.7,
+      "action_to_image_corr": 0.644
+    },
+    "batch1_ep1": {
+      "ok": true,
+      "action_to_state_frames": 3,
+      "action_to_state_ms": 100.0,
+      "action_to_state_corr": 0.974,
+      "state_to_image_frames": 1,
+      "state_to_image_ms": 33.3,
+      "state_to_image_corr": 0.51,
+      "action_to_image_frames": 5,
+      "action_to_image_ms": 166.7,
+      "action_to_image_corr": 0.498
+    },
+    "recommended_rl_action_to_vision_steps_30hz": [
+      2,
+      5
+    ],
+    "recommended_rl_action_to_vision_ms": [
+      67,
+      167
+    ]
+  },
+  "five_grasp_empirical_spread": {
+    "grasps": [
+      {
+        "tag": "1202_ep0",
+        "t_s": 22.0,
+        "blade_center_px": [
+          331.0,
+          37.0
+        ],
+        "blade_axes_px": [
+          193.0,
+          166.0
+        ],
+        "px_per_mm": 2.601,
+        "top_clipped": true
+      },
+      {
+        "tag": "1202_ep1",
+        "t_s": 40.5,
+        "blade_center_px": [
+          382.5,
+          -40.6
+        ],
+        "blade_axes_px": [
+          256.5,
+          220.6
+        ],
+        "px_per_mm": 3.457,
+        "top_clipped": true
+      },
+      {
+        "tag": "1202_ep2",
+        "t_s": 38.0,
+        "blade_center_px": [
+          287.5,
+          50.0
+        ],
+        "blade_axes_px": [
+          189.5,
+          163.0
+        ],
+        "px_per_mm": 2.554,
+        "top_clipped": true
+      },
+      {
+        "tag": "1203_ep0",
+        "t_s": 21.5,
+        "blade_center_px": [
+          294.5,
+          30.1
+        ],
+        "blade_axes_px": [
+          175.5,
+          150.9
+        ],
+        "px_per_mm": 2.365,
+        "top_clipped": true
+      },
+      {
+        "tag": "1203_ep1",
+        "t_s": 41.3,
+        "blade_center_px": [
+          341.5,
+          35.6
+        ],
+        "blade_axes_px": [
+          179.5,
+          154.4
+        ],
+        "px_per_mm": 2.419,
+        "top_clipped": true
+      }
+    ],
+    "median_px_per_mm_at_blade": 2.554,
+    "depth_range_mm": 35.5,
+    "depth_std_mm": 12.6,
+    "lateral_range_mm": 37.2,
+    "lateral_std_mm": 13.5,
+    "recommended_grasp_dr": {
+      "depth_mm_plus_minus": 25.2,
+      "lateral_mm_plus_minus": 27.0,
+      "pitch_deg_plus_minus": 8.0,
+      "roll_deg_plus_minus": 6.0,
+      "yaw_deg_plus_minus": 8.0
+    }
+  },
+  "fitted_nominal_grasp_in_gripper": {
+    "reference_grasp": "1203_ep1",
+    "paddle_origin_pos_m": [
+      0.00675,
+      0.0085,
+      -0.08648
+    ],
+    "paddle_quat_wxyz": [
+      0.612178,
+      -0.347214,
+      0.34614,
+      0.620377
+    ],
+    "delta_euler_roll_pitch_yaw_deg": [
+      0.4,
+      31.28,
+      0.54
+    ],
+    "blade_center_gripper_mm": [
+      5.1,
+      100.5,
+      -225.0
+    ],
+    "com_gripper_mm": [
+      5.4,
+      82.0,
+      -203.3
+    ]
+  },
+  "fitted_wrist_camera": {
+    "pos_m": [
+      0.0025,
+      0.11788,
+      0.00132
+    ],
+    "tilt_deg": 28.02,
+    "fovy_deg": 68.09
+  },
+  "silhouette_iou_by_grasp": {
+    "1202_ep0": 0.5466,
+    "1202_ep1": 0.4445,
+    "1202_ep2": 0.5818,
+    "1203_ep0": 0.6174,
+    "1203_ep1": 0.8342
+  },
+  "reference_iou": 0.8342,
+  "pass_iou_ge_0p88": false,
+  "top_camera_world_tilt_audit": [
+    {
+      "tag": "1202_ep0",
+      "minor_major_ratio": 0.951,
+      "est_world_tilt_deg": 9.2
+    },
+    {
+      "tag": "1202_ep1",
+      "minor_major_ratio": 0.515,
+      "est_world_tilt_deg": 57.7
+    },
+    {
+      "tag": "1202_ep2",
+      "minor_major_ratio": 0.885,
+      "est_world_tilt_deg": 23.3
+    },
+    {
+      "tag": "1203_ep0",
+      "minor_major_ratio": 0.895,
+      "est_world_tilt_deg": 21.8
+    },
+    {
+      "tag": "1203_ep1",
+      "minor_major_ratio": 0.852,
+      "est_world_tilt_deg": 27.9
+    }
+  ]
+}

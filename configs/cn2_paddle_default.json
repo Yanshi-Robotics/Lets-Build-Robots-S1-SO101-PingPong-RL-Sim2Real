@@ -1,17 +1,165 @@
 {
+  "schema_version": 2,
   "model": "YINHE CN-2 CS (Children's 5-Ply Wood Short-Handle Penhold, Single-Sided Rubber)",
-  "note": "Physical Real2Sim calibration parameters for the commercial off-the-shelf YINHE CN-2 CS paddle (zero 3D-printed task props). Update these fields with your caliper, scale, and 80 mm slow-motion drop measurements in EP29.",
-  "calibration_status": "mass_measured_geometry_and_cor_pending_caliper_check",
+  "note": "Real2Sim calibrated parameters for YINHE CN-2 CS (118.0 g bare handle) from Steps 1-4 physical measurements and 5 real 30 Hz teleop episodes (P=32, D=32, 5 V STS3215).",
+  "calibration_status": "calibrated_static_dynamics_grasp_vision_v2",
   "mass_g": 118.0,
-  "blade_width_mm": 146.0,
-  "blade_length_mm": 154.0,
-  "blade_total_thickness_mm": 6.0,
-  "wood_ply_thickness_mm": 5.6,
-  "handle_length_mm": 81.5,
-  "clamped_blade_center_z_mm": -198.0,
-  "com_gripper_mm": [9.5, 0.0, -155.0],
-  "inertia_diag_kg_m2": [0.00038, 0.00023, 0.00056],
-  "drop_test_height_mm": 80.0,
-  "restitution_rubber_face": 0.52,
-  "restitution_wood_back": 0.80
+  "blade_width_mm": 148.4,
+  "blade_length_mm": 154.9,
+  "blade_total_thickness_mm": 9.6,
+  "wood_ply_thickness_mm": 5.8,
+  "handle_length_mm": 82.7,
+  "clamped_blade_center_z_mm": -225.0,
+  "com_gripper_mm": [
+    5.4,
+    82.0,
+    -203.3
+  ],
+  "inertia_diag_kg_m2": [
+    0.00014871,
+    0.00038622,
+    0.00053167
+  ],
+  "paddle_geometry_mm": {
+    "total_length_mm": 237.6,
+    "red_rubber_length_mm": 143.0,
+    "rubber_sponge_thickness_mm": 3.8,
+    "handle_width_waist_mm": 24.0,
+    "handle_width_butt_mm": 31.8,
+    "handle_thickness_mm": 20.8,
+    "l_com_from_butt_mm": 138.0,
+    "com_in_paddle_frame_m": [
+      0.138,
+      0.0,
+      0.002111
+    ],
+    "fullinertia_in_paddle_frame_kg_m2": [
+      0.00014871,
+      0.00038622,
+      0.00053167,
+      0.0,
+      -5.59e-06,
+      0.0
+    ]
+  },
+  "joint_offsets_deg": {
+    "shoulder_pan": 0.0,
+    "shoulder_lift": 0.0,
+    "elbow_flex": 0.0,
+    "wrist_flex": 0.0,
+    "wrist_roll": 0.0
+  },
+  "standard_ready_pose_real_deg": [
+    -11.0,
+    -85.0,
+    58.5,
+    60.5,
+    -77.76
+  ],
+  "actuators_5v_sysid": {
+    "servo_pid_registers": {
+      "arm_kp": 32,
+      "arm_kd": 32,
+      "gripper_kp": 16,
+      "gripper_torque_limit": 300
+    },
+    "forcerange_5v_stall_nm": 1.348,
+    "command_delay_steps_30hz": 2,
+    "held_out_rmse_deg": 0.517,
+    "mean_static_sag_err_deg": 0.445,
+    "joints": {
+      "shoulder_pan": {
+        "kp": 35.6483,
+        "kv": 0.9241,
+        "damping": 0.2233,
+        "frictionloss": 0.1588,
+        "armature": 0.028
+      },
+      "shoulder_lift": {
+        "kp": 17.8716,
+        "kv": 0.3006,
+        "damping": 0.4055,
+        "frictionloss": 0.2365,
+        "armature": 0.028
+      },
+      "elbow_flex": {
+        "kp": 18.0172,
+        "kv": 1.2577,
+        "damping": 0.0517,
+        "frictionloss": 0.231,
+        "armature": 0.028
+      },
+      "wrist_flex": {
+        "kp": 15.0319,
+        "kv": 0.7538,
+        "damping": 0.0671,
+        "frictionloss": 0.0883,
+        "armature": 0.028
+      },
+      "wrist_roll": {
+        "kp": 38.583,
+        "kv": 0.9517,
+        "damping": 0.5096,
+        "frictionloss": 0.1439,
+        "armature": 0.028
+      }
+    }
+  },
+  "direct_grasp_and_camera": {
+    "nominal_grasp_in_gripper": {
+      "reference_grasp": "1203_ep1",
+      "paddle_origin_pos_m": [
+        0.00675,
+        0.0085,
+        -0.08648
+      ],
+      "paddle_quat_wxyz": [
+        0.612178,
+        -0.347214,
+        0.34614,
+        0.620377
+      ],
+      "delta_euler_roll_pitch_yaw_deg": [
+        0.4,
+        31.28,
+        0.54
+      ],
+      "blade_center_gripper_mm": [
+        5.1,
+        100.5,
+        -225.0
+      ],
+      "com_gripper_mm": [
+        5.4,
+        82.0,
+        -203.3
+      ]
+    },
+    "wrist_camera": {
+      "pos_m": [
+        0.0025,
+        0.11788,
+        0.00132
+      ],
+      "tilt_deg": 28.02,
+      "fovy_deg": 68.09
+    },
+    "recommended_grasp_dr": {
+      "depth_mm_plus_minus": 25.2,
+      "lateral_mm_plus_minus": 27.0,
+      "pitch_deg_plus_minus": 8.0,
+      "roll_deg_plus_minus": 6.0,
+      "yaw_deg_plus_minus": 8.0
+    },
+    "recommended_action_to_vision_steps_30hz": [
+      2,
+      5
+    ],
+    "reference_silhouette_iou": 0.8342
+  },
+  "vision_validation": {
+    "blade_detection_rate_pct": 100.0,
+    "empty_glare_fp_rate_pct": 0.0,
+    "ball_detected_frames": 21
+  }
 }

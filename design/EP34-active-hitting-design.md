@@ -1,6 +1,7 @@
-# EP34 技术设计稿：垂直落球主动击球（5V + 银河 CN-2 CS 118 g 物理翻面纯木背面 · Design-Only）
+# [已迁至 Season 3 · XLeRobot] 历史设计稿：5 V 垂直落球主动击球对照
 
-> **状态与证据边界（Design-Only）**：本文件为 EP34 课程与系统架构设计稿，**不包含 RL 训练代码或真机验收结果**。所列 50 组仿真基线来自纯 CPU MuJoCo `3.17.0` 模拟器状态反馈控制（[`paddle/evidence/vertical_drop_hit_5v.json`](../paddle/evidence/vertical_drop_hit_5v.json)），不是强化学习训练成绩，亦不替代实物双面落球恢复系数（CoR）标定与真机实测。
+> **2026-12-01 迁移说明**：乒乓球主动击球已正式延后迁入 **Season 3 · XLeRobot（双臂 12 V + 顶部固定摄像头：`dual-arm-pingpong-rl`）**，不再作为 Season 1 单臂 5 V SO-101 的课程或验收目标。本文件原样保留为历史 5 V 纯 CPU 对照档案，不删除。
+> **状态与证据边界（Archived Design-Only）**：本文件为原 5 V 垂直落球击球设计稿，**不包含 RL 训练代码或真机验收结果**。所列 50 组仿真基线来自纯 CPU MuJoCo `3.17.0` 模拟器状态反馈控制（[`paddle/evidence/vertical_drop_hit_5v.json`](../paddle/evidence/vertical_drop_hit_5v.json)），不是强化学习训练成绩。
 
 ## 一、单面胶直拍物理翻面 `180°`：为什么击球必须改用五层纯木背面？
 

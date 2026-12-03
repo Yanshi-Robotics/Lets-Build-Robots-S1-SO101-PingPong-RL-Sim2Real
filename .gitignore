@@ -1,9 +1,13 @@
 .venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
 outputs/
 results/
 temp/
 upstream/
 models/
 AGENTS.md
+data/teleop_calibration/*/
+rl_v2/outputs/
+rl_v2/logs/

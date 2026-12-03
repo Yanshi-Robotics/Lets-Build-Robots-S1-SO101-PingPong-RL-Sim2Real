@@ -1,0 +1,72 @@
+{
+  "mapping_formula": "q_sim_rad = radians(q_real_deg + offset_deg)",
+  "offsets_deg": {
+    "shoulder_pan": 0.0,
+    "shoulder_lift": 0.0,
+    "elbow_flex": 0.0,
+    "wrist_flex": 0.0,
+    "wrist_roll": 0.0
+  },
+  "hover_wrist_roll_real_median_deg": -77.76,
+  "wrist_roll_diff_from_urdf_upright_deg": 9.45,
+  "hover_sum_lift_elbow_wf_median_deg": 40.53,
+  "inferred_paddle_pitch_in_jaws_deg": 34.0,
+  "standard_ready_pose_real_deg": [
+    -11.0,
+    -85.0,
+    58.5,
+    60.5,
+    -77.76
+  ],
+  "kinematic_checks": {
+    "rest_pose": {
+      "q_real_deg": [
+        -4.48,
+        -103.57,
+        93.63,
+        74.58,
+        17.9
+      ],
+      "gripperframe_xyz_m": [
+        0.1464,
+        0.006,
+        -0.0013
+      ],
+      "tool_pitch_deg": -64.64,
+      "cam_up_z": -0.112
+    },
+    "desktop_grasp_pose": {
+      "q_real_deg": [
+        -13.27,
+        13.34,
+        20.74,
+        60.06,
+        -5.47
+      ],
+      "gripperframe_xyz_m": [
+        0.2128,
+        0.0418,
+        -0.0099
+      ],
+      "tool_pitch_deg": -85.86,
+      "cam_up_z": -0.01
+    },
+    "standard_ready_pose": {
+      "q_real_deg": [
+        -11.0,
+        -85.0,
+        58.5,
+        60.5,
+        -77.76
+      ],
+      "gripperframe_xyz_m": [
+        0.2045,
+        0.0399,
+        0.1289
+      ],
+      "tool_pitch_deg": -34.0,
+      "cam_up_z": 0.818
+    }
+  },
+  "physical_interpretation": "All five SO-101 arm joints match so101_new_calib_paddle.xml's midpoint-zero convention directly (Rest z = -1.3 mm, Desktop Grasp z = -9.9 mm, and hover wrist_roll=-77.8 deg gives cam_up_z=+0.818 upright, matching URDF -87.2 deg within +9.4 deg). Direct flat-table grasping naturally clamps the paddle at ~34.0 deg pitch relative to the jaw centerline, so a level horizontal blade sits comfortably at wrist_flex ~ +60 deg (leaving >30 deg margin before the +95 deg mechanical stop)."
+}
