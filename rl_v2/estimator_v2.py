@@ -169,6 +169,8 @@ def _collect_worker(args_tuple) -> dict:
     EP = np.zeros((n_frames,), dtype=np.int64)
     n, ep = 0, wid * 1_000_000
     det_hits = 0
+    t_w0 = time.time()
+    next_log = max(1000, n_frames // 10)
     try:
         while n < n_frames:
             obs, _ = env.reset(seed=int(rng.integers(1 << 30)))
@@ -192,6 +194,10 @@ def _collect_worker(args_tuple) -> dict:
                 Y[n] = tobs[:4]
                 EP[n] = ep
                 n += 1
+                if n >= next_log:
+                    dt_w = max(1e-3, time.time() - t_w0)
+                    print(f"[COLLECT w{wid}] {n}/{n_frames} ({100.0*n/n_frames:.0f}%) | {n/dt_w:.0f} fps | det={100.0*det_hits/n:.1f}%", flush=True)
+                    next_log += max(1000, n_frames // 10)
                 if n >= n_frames:
                     break
                 if ctrl is not None:
