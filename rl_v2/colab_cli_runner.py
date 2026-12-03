@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -151,6 +152,76 @@ def upload_file_hf(local_file: Path, path_in_repo: str, hf_repo: str, hf_private
         print(f"[HF HUB WARN] Single-file upload failed for {path_in_repo}: {exc}", flush=True)
 
 
+def restore_from_hf(hf_repo: str, status: dict) -> None:
+    """Pull already-completed stages or partial last.pt checkpoints from HF Hub for seamless preemption recovery."""
+    if not hf_repo:
+        return
+    try:
+        from huggingface_hub import HfApi, snapshot_download
+
+        api = HfApi()
+        files = api.list_repo_files(hf_repo, repo_type="model")
+        wanted = [f for f in files if f.startswith("ppo/") or f.startswith("vision_models/")]
+        if not wanted:
+            return
+        OUT_ROOT.mkdir(parents=True, exist_ok=True)
+        snapshot_download(
+            repo_id=hf_repo,
+            repo_type="model",
+            local_dir=str(OUT_ROOT),
+            allow_patterns=["ppo/**", "vision_models/**"],
+        )
+        print(f"[HF RESTORE] Restored {len(wanted)} files from {hf_repo} -> {OUT_ROOT}", flush=True)
+        for ab_name in ("ablation_hp004_dz10", "ablation_hp030_dz00"):
+            sm_path = OUT_ROOT / "ppo" / ab_name / "summary.json"
+            stage_key = f"stage1_{ab_name}"
+            if sm_path.exists() and stage_key not in status["completed"]:
+                status["metrics"][ab_name] = json.loads(sm_path.read_text(encoding="utf-8"))
+                status["completed"].append(stage_key)
+                print(f"[HF RESTORE] Marked {stage_key} already DONE (skipping re-train)", flush=True)
+        if all(f"stage1_{n}" in status["completed"] for n in ("ablation_hp004_dz10", "ablation_hp030_dz00")):
+            if "stage1_ablation" not in status["completed"]:
+                status["completed"].append("stage1_ablation")
+        for p_sum in sorted((OUT_ROOT / "ppo").glob("cn2_v2_seed*/summary.json")):
+            run_name = p_sum.parent.name
+            seed_str = run_name.replace("cn2_v2_seed", "")
+            stage_key = f"stage_ppo_seed{seed_str}"
+            if stage_key not in status["completed"]:
+                status["metrics"][run_name] = json.loads(p_sum.read_text(encoding="utf-8"))
+                status["completed"].append(stage_key)
+                print(f"[HF RESTORE] Marked {stage_key} already DONE (skipping re-train)", flush=True)
+    except Exception as exc:
+        print(f"[HF RESTORE INFO] Fresh repo or restore skipped: {exc}", flush=True)
+
+
+class PeriodicHFSync:
+    """Background checkpoint uploader (~1.8 MB every 15 min) for preemption-proof Colab L4 resume."""
+
+    def __init__(self, stage_name: str, local_dir: Path, hf_repo: str, hf_private: bool, interval_s: int = 900):
+        self.stage_name = stage_name
+        self.local_dir = local_dir
+        self.hf_repo = hf_repo
+        self.hf_private = hf_private
+        self.interval_s = interval_s
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.interval_s):
+            if (self.local_dir / "last.pt").exists():
+                upload_stage_hf(self.stage_name, self.local_dir, self.hf_repo, self.hf_private)
+
+    def __enter__(self):
+        if self.hf_repo:
+            self._thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self._stop.set()
+        if self._thread.is_alive():
+            self._thread.join(timeout=5)
+
+
 def probe_gl(base_env: dict[str, str]) -> str:
     gl_probe_code = (
         "import mujoco; "
@@ -254,7 +325,9 @@ def main() -> int:
         save_status(status)
         print(f"[OK] Headless renderer: MUJOCO_GL={gl_backend}", flush=True)
 
-        # 5. 0-CU Pre-Flight: HF auth/repo + pytest invariants + 25-iter smoke gate
+        # 5. 0-CU Pre-Flight: HF auth/repo + restore any completed/partial stages + pytest + smoke gate
+        restore_from_hf(args.hf_repo, status)
+        save_status(status)
         if "preflight" not in status["completed"]:
             if args.hf_repo:
                 from huggingface_hub import HfApi
@@ -309,7 +382,8 @@ def main() -> int:
                     ]
                     if (ab_dir / "last.pt").exists():
                         cmd.append("--resume")
-                    run_cmd(cmd, cwd=REPO_DIR, env=env)
+                    with PeriodicHFSync(f"ppo/{ab_name}", ab_dir, args.hf_repo, args.hf_private, interval_s=900):
+                        run_cmd(cmd, cwd=REPO_DIR, env=env)
                     sm = json.loads((ab_dir / "summary.json").read_text(encoding="utf-8"))
                     status["metrics"][ab_name] = sm
                     mirror_artifacts(f"ppo/{ab_name}", ab_dir)
@@ -344,7 +418,8 @@ def main() -> int:
                 ]
                 if (run_dir / "last.pt").exists():
                     cmd.append("--resume")
-                run_cmd(cmd, cwd=REPO_DIR, env=env)
+                with PeriodicHFSync(f"ppo/{run_name}", run_dir, args.hf_repo, args.hf_private, interval_s=900):
+                    run_cmd(cmd, cwd=REPO_DIR, env=env)
                 sm = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
                 status["metrics"][run_name] = sm
                 mirror_artifacts(f"ppo/{run_name}", run_dir)
