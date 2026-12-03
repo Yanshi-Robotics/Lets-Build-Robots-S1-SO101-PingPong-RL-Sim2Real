@@ -10,8 +10,8 @@
 | **M1 · Paddle Asset** | Mass / CoM / 3 s Ball Rest Drift | `118.0 g` / `138.0 mm` / `0.0000 mm` | `< 0.1 g` / `< 0.5 mm` / `< 0.5 mm` | PASS |
 | **M2 · 5 V SysID (Held-Out Ep0)** | Overall Joint Tracking RMSE | **`0.517°`** (vs. upstream `1.789°`) | `< 1.5°` | PASS |
 | **M2 · 5 V Gravity Sag** | Mean Static Sag Error (4 plateaus) | **`0.445°`** | `< 0.8°` | PASS |
-| **M3 · Wrist Silhouette Alignment** | Reference Red-Rubber IoU | **`0.8342`** | `≥ 0.88` | FAIL |
-| **M4 · Vision Detector** | Blade Recall / Empty-Glare FP | `100.0%` / `0.00%` | `> 95%` / `< 1.0%` | PASS |
+| **M3 · Wrist Silhouette Alignment** | Reference Red-Rubber IoU | **`0.8965`** | `≥ 0.88` | PASS |
+| **M4 · Vision Detector** | Blade Recall / Empty-Glare FP | `100.0%` / `0.21%` | `> 95%` / `< 1.0%` | PASS |
 
 ## Artifacts
 - 6-view CN-2 CS asset audit: `cn2_paddle_6view_audit.png`

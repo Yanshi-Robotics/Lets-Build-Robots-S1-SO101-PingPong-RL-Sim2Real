@@ -1,0 +1,259 @@
+"""Unseen-seed 200-episode state-space & full-vision closed-loop evaluator + 4-panel visual audit renderer."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("MUJOCO_GL", "egl")
+
+import cv2
+import mujoco
+import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT / "real2sim") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "real2sim"))
+
+from vision_white_ball import detect_white_ball_on_blade, draw_detection_overlay
+from rl_v2.env_cn2 import BLADE_RADIUS_M, CN2DirectGraspEnv, FdVelV2
+from rl_v2.estimator_v2 import EstV2Runner, Poly2Mapper, extract_vis_feature, load_estimator_v2
+from rl_v2.ppo_v2 import controller_action_v2, load_controller_v2
+
+
+def eval_episodes(
+    controller_path: Path,
+    mode: str,
+    latencies: list[int],
+    episodes_per_lat: int,
+    domain_rand: bool,
+    mapper_type: str = "poly2",
+    mapper_path: Path | None = None,
+    seed_base: int = 500_000,
+    image_hw: tuple[int, int] = (240, 320),
+) -> dict:
+    ctrl = load_controller_v2(controller_path)
+    poly = Poly2Mapper.load(mapper_path) if (mode == "vision" and mapper_type == "poly2" and mapper_path) else None
+    est_runner = EstV2Runner(load_estimator_v2(mapper_path)) if (mode == "vision" and mapper_type == "mlp" and mapper_path) else None
+    fd = FdVelV2(blade_radius=BLADE_RADIUS_M)
+
+    env = CN2DirectGraspEnv(
+        obs_mode="image" if mode == "vision" else "controller",
+        image_hw=image_hw,
+        domain_rand=domain_rand,
+        dr_scale=1.0 if domain_rand else 0.0,
+        min_latency=min(latencies),
+        max_latency=max(latencies),
+        act_hist=ctrl.act_hist,
+        ball_noise=1.0 if (mode == "state" and domain_rand) else 0.0,
+        light_model=(mode == "state"),
+        seed=seed_base,
+    )
+
+    records = []
+    try:
+        for lat in latencies:
+            for i in range(episodes_per_lat):
+                ep_seed = seed_base + lat * 10_000 + i
+                obs, _ = env.reset(seed=ep_seed)
+                env._action_delay = lat
+                env._delay_buf = [np.zeros(5, dtype=np.float64) for _ in range(lat)]
+                fd.reset()
+                if est_runner is not None:
+                    est_runner.reset()
+
+                pos_errs_mm = []
+                det_ok = 0
+                for t in range(env.max_steps):
+                    if mode == "vision":
+                        bgr = cv2.cvtColor(obs["image"], cv2.COLOR_RGB2BGR)
+                        det = detect_white_ball_on_blade(bgr)
+                        f5 = extract_vis_feature(det)
+                        if poly is not None:
+                            p_est, vis_ok = poly.predict_one(f5)
+                        else:
+                            assert est_runner is not None
+                            p_est, vis_ok = est_runner.update(f5)
+                        if vis_ok:
+                            det_ok += 1
+                            u_gt, w_gt, _, _ = env.ball_in_blade()
+                            pos_errs_mm.append(float(np.hypot(p_est[0] * BLADE_RADIUS_M - u_gt, p_est[1] * BLADE_RADIUS_M - w_gt) * 1000.0))
+                        b_obs = fd.update(p_est, visible=vis_ok)
+                        c_obs = env.controller_obs(ball_obs_override=b_obs)
+                    else:
+                        c_obs = obs
+                    a = controller_action_v2(ctrl, c_obs)
+                    obs, _, te, tr, info = env.step(a)
+                    if te or tr:
+                        records.append(
+                            {
+                                "latency": lat,
+                                "seed": ep_seed,
+                                "success": bool(info["is_success"]),
+                                "length": t + 1,
+                                "final_dist_mm": round(float(info["dist"] * 1000.0), 2),
+                                "grasp_tilt_deg": round(float(info["grasp_tilt_deg"]), 2),
+                                "torque_cap_nm": round(float(info["torque_cap_nm"]), 3),
+                                "elbow_sat_pct": round(float(info["elbow_sat_ratio"] * 100.0), 2),
+                                "wrist_clip_pct": round(float(info["wrist_clip_ratio"] * 100.0), 2),
+                                "vis_det_pct": round(det_ok / max(1, t + 1) * 100.0, 1) if mode == "vision" else 100.0,
+                                "vis_err_mm": round(float(np.mean(pos_errs_mm)), 2) if pos_errs_mm else 0.0,
+                            }
+                        )
+                        break
+    finally:
+        env.close()
+
+    by_lat = {}
+    for lat in latencies:
+        sub = [r for r in records if r["latency"] == lat]
+        by_lat[str(lat)] = {
+            "passed": sum(r["success"] for r in sub),
+            "total": len(sub),
+            "rate_pct": round(100.0 * sum(r["success"] for r in sub) / max(1, len(sub)), 1),
+            "mean_len": round(float(np.mean([r["length"] for r in sub])), 1),
+            "mean_elbow_sat_pct": round(float(np.mean([r["elbow_sat_pct"] for r in sub])), 2),
+            "mean_wrist_clip_pct": round(float(np.mean([r["wrist_clip_pct"] for r in sub])), 2),
+            "mean_vis_err_mm": round(float(np.mean([r["vis_err_mm"] for r in sub])), 2),
+        }
+    overall_pass = sum(r["success"] for r in records)
+    return {
+        "mode": mode,
+        "mapper_type": mapper_type if mode == "vision" else "state",
+        "domain_rand": domain_rand,
+        "overall_passed": overall_pass,
+        "overall_total": len(records),
+        "overall_rate_pct": round(100.0 * overall_pass / max(1, len(records)), 2),
+        "mean_elbow_sat_pct": round(float(np.mean([r["elbow_sat_pct"] for r in records])), 2),
+        "mean_wrist_clip_pct": round(float(np.mean([r["wrist_clip_pct"] for r in records])), 2),
+        "mean_vis_err_mm": round(float(np.mean([r["vis_err_mm"] for r in records])), 2),
+        "by_latency": by_lat,
+    }
+
+
+def render_audit_sheet(
+    controller_path: Path,
+    mapper_type: str,
+    mapper_path: Path,
+    out_img: Path,
+    out_mp4: Path | None = None,
+    seed: int = 777_001,
+) -> None:
+    """Render side-by-side wrist + 3D third-person visual audit of a real-time grasp-tilted 10 s balance."""
+    ctrl = load_controller_v2(controller_path)
+    poly = Poly2Mapper.load(mapper_path) if mapper_type == "poly2" else None
+    est_runner = EstV2Runner(load_estimator_v2(mapper_path)) if mapper_type == "mlp" else None
+    fd = FdVelV2(blade_radius=BLADE_RADIUS_M)
+
+    env = CN2DirectGraspEnv(
+        obs_mode="image",
+        image_hw=(360, 480),
+        domain_rand=True,
+        dr_scale=1.0,
+        min_latency=3,
+        max_latency=3,
+        act_hist=ctrl.act_hist,
+        ball_noise=0.0,
+        light_model=False,
+        seed=seed,
+    )
+    obs, _ = env.reset(seed=seed)
+    env._action_delay = 3
+    env._delay_buf = [np.zeros(5, dtype=np.float64) for _ in range(3)]
+    ren3p = mujoco.Renderer(env.m, height=360, width=480)
+    cam3p = mujoco.MjvCamera()
+    cam3p.lookat[:] = [0.16, 0.0, 0.18]
+    cam3p.distance = 0.62
+    cam3p.azimuth = 135
+    cam3p.elevation = -22
+
+    vw = None
+    if out_mp4 is not None:
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        vw = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), 30, (960, 360))
+
+    snapshots: dict[int, np.ndarray] = {}
+    snap_steps = {0, 30, 120, 299}
+    try:
+        for t in range(env.max_steps):
+            bgr = cv2.cvtColor(obs["image"], cv2.COLOR_RGB2BGR)
+            det = detect_white_ball_on_blade(bgr)
+            f5 = extract_vis_feature(det)
+            if poly is not None:
+                p_est, vis_ok = poly.predict_one(f5)
+            else:
+                assert est_runner is not None
+                p_est, vis_ok = est_runner.update(f5)
+            b_obs = fd.update(p_est, visible=vis_ok)
+            c_obs = env.controller_obs(ball_obs_override=b_obs)
+            a = controller_action_v2(ctrl, c_obs)
+
+            ren3p.update_scene(env.d, camera=cam3p)
+            arm_bgr = cv2.cvtColor(ren3p.render(), cv2.COLOR_RGB2BGR)
+            u_gt, w_gt, _, _ = env.ball_in_blade()
+            dist_mm = float(np.hypot(u_gt, w_gt) * 1000.0)
+            left = draw_detection_overlay(bgr, det, f"Wrist t={t/30:.1f}s | dist={dist_mm:.1f}mm | tiltDR={env._grasp_tilt_deg:.1f}deg")
+            cv2.rectangle(arm_bgr, (0, 0), (480, 26), (18, 22, 30), -1)
+            cv2.putText(arm_bgr, f"3D Scene (5V cap={env._torque_cap_nm:.2f} Nm, lat=3)", (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (240, 248, 255), 1, cv2.LINE_AA)
+            pair = np.hstack([left, arm_bgr])
+            if vw is not None:
+                vw.write(pair)
+            if t in snap_steps:
+                snapshots[t] = pair
+
+            obs, _, te, tr, info = env.step(a)
+            if te or tr:
+                if 299 not in snapshots:
+                    snapshots[t] = pair
+                break
+    finally:
+        if vw is not None:
+            vw.release()
+        ren3p.close()
+        env.close()
+
+    keys = sorted(snapshots.keys())[:4]
+    while len(keys) < 4:
+        keys.append(keys[-1])
+    grid = np.vstack([snapshots[k] for k in keys])
+    out_img.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out_img), grid, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Evaluate PPO V2 on unseen seeds (state & full vision closed-loop).")
+    p.add_argument("--controller", type=Path, required=True)
+    p.add_argument("--mode", choices=["state", "vision"], default="state")
+    p.add_argument("--mapper-type", choices=["poly2", "mlp"], default="poly2")
+    p.add_argument("--mapper-path", type=Path, default=None)
+    p.add_argument("--latency", default="2,3,4,5")
+    p.add_argument("--episodes", type=int, default=50, help="Episodes per latency row (50 x 4 = 200)")
+    p.add_argument("--no-dr", action="store_true")
+    p.add_argument("--out-json", type=Path, default=None)
+    p.add_argument("--render-audit-img", type=Path, default=None)
+    p.add_argument("--render-audit-mp4", type=Path, default=None)
+    a = p.parse_args()
+
+    lats = [int(v) for v in a.latency.split(",")]
+    res = eval_episodes(
+        a.controller,
+        mode=a.mode,
+        latencies=lats,
+        episodes_per_lat=a.episodes,
+        domain_rand=not a.no_dr,
+        mapper_type=a.mapper_type,
+        mapper_path=a.mapper_path,
+    )
+    print(json.dumps(res, indent=2))
+    if a.out_json:
+        a.out_json.parent.mkdir(parents=True, exist_ok=True)
+        a.out_json.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
+    if a.render_audit_img and a.mapper_path:
+        render_audit_sheet(a.controller, a.mapper_type, a.mapper_path, a.render_audit_img, a.render_audit_mp4)
+
+
+if __name__ == "__main__":
+    main()

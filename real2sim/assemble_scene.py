@@ -224,7 +224,90 @@ def build_v2_scene_xml(
     return out_xml
 
 
-def update_cn2_config(repo: Path, m0: dict, m1: dict, m2: dict, m3: dict, m4: dict) -> Path:
+def solve_q_ready_v2(m: mujoco.MjModel) -> dict:
+    """Solve lowest-torque level retracted ready pose (min_margin >= 20 deg, wf <= 74 deg, z >= 0.18 m, ncon = 0)."""
+    from scipy.optimize import minimize
+
+    d = mujoco.MjData(m)
+    qadr = [m.joint(j).qposadr[0] for j in ARM_JOINTS]
+    vadr = [m.joint(j).dofadr[0] for j in ARM_JOINTS]
+    jids = [m.joint(j).id for j in ARM_JOINTS]
+    grip_qadr = m.joint("gripper").qposadr[0]
+    q_lo = np.rad2deg(m.jnt_range[jids, 0])
+    q_hi = np.rad2deg(m.jnt_range[jids, 1])
+
+    # Park ball away so ncon only reflects arm-desk/self collisions
+    ball_qadr = m.joint("ball_joint").qposadr[0]
+
+    best = None
+    for sl in np.linspace(-82.0, -45.0, 20):
+        for ef in np.linspace(-10.0, 50.0, 31):
+            # Analytic initial wrist_flex estimate from blade pitch at wf=0
+            mujoco.mj_resetData(m, d)
+            d.qpos[ball_qadr : ball_qadr + 3] = [-0.6, 0.0, 0.05]
+            d.qpos[grip_qadr] = 0.22
+            d.qpos[qadr] = np.deg2rad([0.0, sl, ef, 0.0, -87.7])
+            mujoco.mj_forward(m, d)
+            n0 = d.site("blade_center").xmat.reshape(3, 3)[:, 2]
+            ang0 = math.degrees(math.atan2(n0[0], n0[2]))
+            for sgn in (1.0, -1.0):
+                wf = sgn * ang0
+                if wf < -70.0 or wf > 74.0:
+                    continue
+                d.qpos[qadr] = np.deg2rad([0.0, sl, ef, wf, -87.7])
+                mujoco.mj_forward(m, d)
+                n = d.site("blade_center").xmat.reshape(3, 3)[:, 2]
+                tilt = math.degrees(math.acos(float(np.clip(n[2], -1.0, 1.0))))
+                if tilt > 2.5 or d.ncon > 0:
+                    continue
+                bc = d.site("blade_center").xpos
+                if bc[2] < 0.18 or bc[0] < 0.14:
+                    continue
+                q_deg = np.array([0.0, sl, ef, wf, -87.7])
+                margins = np.minimum(q_deg - q_lo, q_hi - q_deg)
+                min_m = float(np.min(margins[1:4]))
+                if min_m < 20.0:
+                    continue
+                tau = np.abs(d.qfrc_bias[vadr])
+                peak = float(np.max(tau))
+                # Prefer lowest peak torque, breaking ties toward comfortable shoulder (-65 deg) & higher z
+                score = peak + 0.0005 * abs(sl + 65.0) - 0.02 * bc[2]
+                if best is None or score < best[0]:
+                    best = (score, q_deg.copy())
+
+    assert best is not None, "Failed to find valid level Q_READY_V2"
+    q_init = best[1]
+
+    def level_obj(x: np.ndarray) -> float:
+        d.qpos[ball_qadr : ball_qadr + 3] = [-0.6, 0.0, 0.05]
+        d.qpos[grip_qadr] = 0.22
+        d.qpos[qadr] = np.deg2rad([0.0, q_init[1], q_init[2], x[0], x[1]])
+        mujoco.mj_forward(m, d)
+        n = d.site("blade_center").xmat.reshape(3, 3)[:, 2]
+        return float(n[0] ** 2 + n[1] ** 2 + (1.0 - n[2]) ** 2)
+
+    opt = minimize(level_obj, [q_init[3], q_init[4]], method="Nelder-Mead", options={"xatol": 1e-3, "fatol": 1e-8})
+    q_opt = np.array([0.0, q_init[1], q_init[2], float(opt.x[0]), float(opt.x[1])])
+    d.qpos[ball_qadr : ball_qadr + 3] = [-0.6, 0.0, 0.05]
+    d.qpos[grip_qadr] = 0.22
+    d.qpos[qadr] = np.deg2rad(q_opt)
+    mujoco.mj_forward(m, d)
+    n = d.site("blade_center").xmat.reshape(3, 3)[:, 2]
+    tau = d.qfrc_bias[vadr].copy()
+    margins = np.minimum(q_opt - q_lo, q_hi - q_opt)
+    bc = d.site("blade_center").xpos.copy()
+    return {
+        "q_ready_v2_deg": [round(float(v), 2) for v in q_opt],
+        "blade_center_world_m": [round(float(v), 4) for v in bc],
+        "level_tilt_deg": round(math.degrees(math.acos(float(np.clip(n[2], -1.0, 1.0)))), 3),
+        "static_gravity_torque_nm": [round(float(v), 4) for v in tau],
+        "peak_static_torque_nm": round(float(np.max(np.abs(tau))), 4),
+        "margins_to_limits_deg": [round(float(v), 1) for v in margins],
+        "min_arm_margin_deg": round(float(np.min(margins[1:4])), 1),
+    }
+
+
+def update_cn2_config(repo: Path, m0: dict, m1: dict, m2: dict, m3: dict, m4: dict, ready_v2: dict) -> Path:
     """Update configs/cn2_paddle_default.json to v2 schema while keeping eval_cn2_paddle.py keys compatible."""
     grasp = m3["fitted_nominal_grasp_in_gripper"]
     cfg = {
@@ -256,6 +339,7 @@ def update_cn2_config(repo: Path, m0: dict, m1: dict, m2: dict, m3: dict, m4: di
         },
         "joint_offsets_deg": m0["offsets_deg"],
         "standard_ready_pose_real_deg": m0["standard_ready_pose_real_deg"],
+        "q_ready_v2": ready_v2,
         "actuators_5v_sysid": {
             "servo_pid_registers": {"arm_kp": 32, "arm_kd": 32, "gripper_kp": 16, "gripper_torque_limit": 300},
             "forcerange_5v_stall_nm": 1.348,
@@ -279,7 +363,7 @@ def update_cn2_config(repo: Path, m0: dict, m1: dict, m2: dict, m3: dict, m4: di
     }
     cfg_path = repo / "configs/cn2_paddle_default.json"
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"[OK] Updated {cfg_path}")
+    print(f"[OK] Updated {cfg_path} | Q_READY_V2={ready_v2['q_ready_v2_deg']} peak_tau={ready_v2['peak_static_torque_nm']} Nm margin={ready_v2['min_arm_margin_deg']} deg")
     return cfg_path
 
 
@@ -295,8 +379,10 @@ def main() -> None:
     m3 = json.loads((repo / "reports/real2sim_v2/m3_latency_and_grasp.json").read_text(encoding="utf-8"))
     m4 = json.loads((repo / "reports/real2sim_v2/m4_vision_validation.json").read_text(encoding="utf-8"))
 
-    build_v2_scene_xml(repo, m0, m1, m2, m3, args.out_xml)
-    update_cn2_config(repo, m0, m1, m2, m3, m4)
+    out_xml = build_v2_scene_xml(repo, m0, m1, m2, m3, args.out_xml)
+    m_check = mujoco.MjModel.from_xml_path(str(out_xml))
+    ready_v2 = solve_q_ready_v2(m_check)
+    update_cn2_config(repo, m0, m1, m2, m3, m4, ready_v2)
 
 
 if __name__ == "__main__":

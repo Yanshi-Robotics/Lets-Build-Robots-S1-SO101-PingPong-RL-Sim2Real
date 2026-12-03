@@ -1,0 +1,100 @@
+"""Pre-training invariant audit suite for rl_v2 (guards against silent DR collapse, NaN, and physics bugs)."""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+if str(REPO / "real2sim") not in sys.path:
+    sys.path.insert(0, str(REPO / "real2sim"))
+
+from rl_v2.env_cn2 import CN2DirectGraspEnv, FdVelV2
+from vision_white_ball import detect_white_ball_on_blade
+
+
+def test_obs_shape_finiteness_and_fdvel_sign():
+    env = CN2DirectGraspEnv(obs_mode="controller", domain_rand=True, dr_scale=1.0, act_hist=4, seed=42)
+    obs, _ = env.reset(seed=42)
+    assert obs.shape == (34,)
+    assert np.all(np.isfinite(obs))
+    fd = FdVelV2()
+    v0 = fd.update(np.array([0.0, 0.0]))
+    v1 = fd.update(np.array([0.1, -0.2]))
+    assert v1[2] > 0.0 and v1[3] < 0.0
+    v_hold = fd.update(np.zeros(2), visible=False)
+    assert np.allclose(v_hold[:2], [0.1, -0.2]) and abs(v_hold[2]) < abs(v1[2])
+    env.close()
+
+
+def test_domain_randomization_non_collapse():
+    """Verify 10 resets under dr_scale=1.0 actually vary grasp pos/quat, torque cap, and latency."""
+    env = CN2DirectGraspEnv(obs_mode="controller", domain_rand=True, dr_scale=1.0, seed=123)
+    p_pos, p_quat, caps, lats, homes = [], [], [], [], []
+    for k in range(12):
+        env.reset(seed=100 + k)
+        p_pos.append(env.m.body_pos[env.paddle_body].copy())
+        p_quat.append(env.m.body_quat[env.paddle_body].copy())
+        caps.append(env._torque_cap_nm)
+        lats.append(env._action_delay)
+        homes.append(env.ep_home_q.copy())
+    env.close()
+    assert np.std(p_pos, axis=0).min() > 0.002, "Grasp position DR collapsed!"
+    assert np.std(p_quat, axis=0).max() > 0.01, "Grasp orientation DR collapsed!"
+    assert max(caps) - min(caps) > 0.10, "5 V torque-cap DR collapsed!"
+    assert len(set(lats)) >= 2, "Latency DR collapsed!"
+    assert np.std(homes, axis=0).max() > 0.02, "Ready-pose DR collapsed!"
+
+
+def test_deadzone_home_penalty_and_wrist_soft_stop():
+    env = CN2DirectGraspEnv(
+        obs_mode="controller",
+        domain_rand=False,
+        dr_scale=0.0,
+        home_penalty=0.5,
+        home_deadzone_deg=10.0,
+        seed=7,
+    )
+    env.reset(seed=7)
+    # Push wrist_flex aggressively upward for 60 steps: target must never exceed +85 deg
+    for _ in range(60):
+        _, _, te, tr, _ = env.step(np.array([0.0, 0.0, 0.0, 1.0, 0.0], dtype=np.float32))
+        assert env._q_target[3] <= math.radians(85.0) + 1e-6
+        if te or tr:
+            break
+    env.close()
+
+
+def test_10000_step_random_stress_zero_badqacc():
+    env = CN2DirectGraspEnv(obs_mode="controller", domain_rand=True, dr_scale=1.0, seed=999)
+    rng = np.random.default_rng(999)
+    obs, _ = env.reset(seed=999)
+    steps = 0
+    while steps < 10_000:
+        a = rng.uniform(-1.0, 1.0, size=5).astype(np.float32)
+        obs, rew, te, tr, info = env.step(a)
+        assert np.all(np.isfinite(obs)) and math.isfinite(rew)
+        assert not info["bad_qacc"], f"MuJoCo BADQACC at step {steps}!"
+        if te or tr:
+            # Verify independent scorer boundary
+            if te:
+                assert not info["is_success"]
+            obs, _ = env.reset()
+        steps += 1
+    env.close()
+
+
+def test_visual_obs_and_detector_pipeline():
+    env = CN2DirectGraspEnv(obs_mode="image", image_hw=(240, 320), domain_rand=False, dr_scale=0.0, light_model=False, seed=5)
+    obs, _ = env.reset(seed=5)
+    rgb = obs["image"]
+    assert rgb.shape == (240, 320, 3) and rgb.dtype == np.uint8
+    det = detect_white_ball_on_blade(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+    assert det.blade_found and det.ball_found, f"Detector failed on nominal V2 wrist render: {det}"
+    env.close()

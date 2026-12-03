@@ -312,18 +312,20 @@ def main() -> None:
         r2 = cv2.inRange(hsv, np.array([168, 120, 70], np.uint8), np.array([180, 255, 255], np.uint8))
         return (cv2.bitwise_or(r1, r2) > 0), bgr
 
-    # Properly normalized O(1) parameterization so Powell/Nelder-Mead optimizes meters and degrees equally!
+    # Properly normalized O(1) parameterization with PHYSICAL mid-handle seating & real camera mount bounds
+    # (eliminates pinhole scale-depth degeneracy that previously slid the handle butt to jaw tips z=-86.5 mm!).
+    # Mid-handle (x=41.35 mm) sits between jaw pads (z_jaw ~ -75 mm) at pitch ~ 25-38 deg -> butt z in [-50, -30] mm.
     bounds = [
-        (-0.035, 0.035),  # dx (m)
-        (-0.025, 0.040),  # dy (m)
-        (-0.125, -0.045), # dz (m): handle butt near jaw tips (-0.06..-0.11 m)
-        (-15.0, 15.0),    # roll_d (deg)
-        (5.0, 48.0),      # pitch_d (deg > 0): oblique flat-table grasp pitches blade UP toward +Y wrist camera
-        (-15.0, 15.0),    # yaw_d (deg)
-        (0.055, 0.145),   # cam_y (m)
-        (-0.045, 0.045),  # cam_z (m)
-        (10.0, 48.0),     # cam_tilt_deg
-        (55.0, 88.0),     # cam_fovy (wide H65 UVC lens)
+        (-0.022, 0.022),  # dx (m): lateral offset in jaws
+        (-0.032, 0.008),  # dy (m): butt tucked slightly behind jaw axis as blade pitches UP
+        (-0.052, -0.028), # dz (m): physical mid-handle seating (butt tucked inside jaws, NOT floating at jaw tips!)
+        (-12.0, 12.0),    # roll_d (deg)
+        (12.0, 44.0),     # pitch_d (deg > 0): oblique flat-table grasp pitches blade UP toward +Y wrist camera
+        (-12.0, 12.0),    # yaw_d (deg)
+        (0.048, 0.088),   # cam_y (m): real physical H65 wrist-camera mount height above gripper axis
+        (-0.038, 0.022),  # cam_z (m): real camera mount z along gripper
+        (14.0, 46.0),     # cam_tilt_deg
+        (60.0, 94.0),     # cam_fovy (wide-angle H65 UVC lens)
     ]
     lo_arr = np.array([b[0] for b in bounds], dtype=np.float64)
     hi_arr = np.array([b[1] for b in bounds], dtype=np.float64)
@@ -344,13 +346,13 @@ def main() -> None:
         union = float(np.sum(sim_m | target_mask_160))
         return 1.0 - inter / max(1.0, union)
 
-    best_p = np.array([0.008, 0.005, -0.088, 0.0, 32.0, 0.0, 0.105, 0.005, 28.0, 72.0], dtype=np.float64)
+    best_p = np.array([0.004, -0.015, -0.042, 0.0, 31.0, 0.0, 0.068, -0.012, 26.0, 78.0], dtype=np.float64)
     best_l = 1.0
-    for dz0 in (-0.105, -0.085, -0.065):
-        for pitch0 in (24.0, 36.0):
-            for cy0 in (0.090, 0.120):
-                for fovy0 in (68.0, 78.0):
-                    p_try = np.array([0.008, 0.005, dz0, 0.0, pitch0, 0.0, cy0, 0.005, 28.0, fovy0], dtype=np.float64)
+    for dz0 in (-0.048, -0.040, -0.032):
+        for pitch0 in (24.0, 33.0):
+            for cy0 in (0.058, 0.076):
+                for fovy0 in (72.0, 84.0):
+                    p_try = np.array([0.004, -0.015, dz0, 0.0, pitch0, 0.0, cy0, -0.012, 26.0, fovy0], dtype=np.float64)
                     lv = loss_unit(to_unit(p_try))
                     if lv < best_l:
                         best_l, best_p = lv, p_try

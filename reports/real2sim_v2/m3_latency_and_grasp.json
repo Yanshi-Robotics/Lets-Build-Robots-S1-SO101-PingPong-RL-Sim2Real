@@ -52,11 +52,11 @@
         "t_s": 22.0,
         "blade_center_px": [
           331.0,
-          37.0
+          101.5
         ],
         "blade_axes_px": [
           193.0,
-          166.0
+          101.5
         ],
         "px_per_mm": 2.601,
         "top_clipped": true
@@ -66,11 +66,11 @@
         "t_s": 40.5,
         "blade_center_px": [
           382.5,
-          -40.6
+          46.6
         ],
         "blade_axes_px": [
           256.5,
-          220.6
+          133.4
         ],
         "px_per_mm": 3.457,
         "top_clipped": true
@@ -80,11 +80,11 @@
         "t_s": 38.0,
         "blade_center_px": [
           287.5,
-          50.0
+          106.5
         ],
         "blade_axes_px": [
           189.5,
-          163.0
+          106.5
         ],
         "px_per_mm": 2.554,
         "top_clipped": true
@@ -94,11 +94,11 @@
         "t_s": 21.5,
         "blade_center_px": [
           294.5,
-          30.1
+          90.5
         ],
         "blade_axes_px": [
           175.5,
-          150.9
+          90.5
         ],
         "px_per_mm": 2.365,
         "top_clipped": true
@@ -108,23 +108,23 @@
         "t_s": 41.3,
         "blade_center_px": [
           341.5,
-          35.6
+          95.0
         ],
         "blade_axes_px": [
           179.5,
-          154.4
+          95.0
         ],
         "px_per_mm": 2.419,
         "top_clipped": true
       }
     ],
     "median_px_per_mm_at_blade": 2.554,
-    "depth_range_mm": 35.5,
-    "depth_std_mm": 12.6,
+    "depth_range_mm": 23.5,
+    "depth_std_mm": 8.4,
     "lateral_range_mm": 37.2,
     "lateral_std_mm": 13.5,
     "recommended_grasp_dr": {
-      "depth_mm_plus_minus": 25.2,
+      "depth_mm_plus_minus": 16.8,
       "lateral_mm_plus_minus": 27.0,
       "pitch_deg_plus_minus": 8.0,
       "roll_deg_plus_minus": 6.0,
@@ -134,50 +134,50 @@
   "fitted_nominal_grasp_in_gripper": {
     "reference_grasp": "1203_ep1",
     "paddle_origin_pos_m": [
-      0.00675,
-      0.0085,
-      -0.08648
+      0.00559,
+      -0.01637,
+      -0.05197
     ],
     "paddle_quat_wxyz": [
-      0.612178,
-      -0.347214,
-      0.34614,
-      0.620377
+      0.595448,
+      -0.376558,
+      0.391882,
+      0.591671
     ],
     "delta_euler_roll_pitch_yaw_deg": [
-      0.4,
-      31.28,
-      0.54
+      -1.21,
+      24.17,
+      0.42
     ],
     "blade_center_gripper_mm": [
-      5.1,
-      100.5,
-      -225.0
+      4.5,
+      57.8,
+      -200.8
     ],
     "com_gripper_mm": [
-      5.4,
-      82.0,
-      -203.3
+      4.6,
+      42.1,
+      -177.0
     ]
   },
   "fitted_wrist_camera": {
     "pos_m": [
       0.0025,
-      0.11788,
-      0.00132
+      0.05848,
+      -0.01006
     ],
-    "tilt_deg": 28.02,
-    "fovy_deg": 68.09
+    "tilt_deg": 26.16,
+    "fovy_deg": 73.23
   },
   "silhouette_iou_by_grasp": {
-    "1202_ep0": 0.5466,
-    "1202_ep1": 0.4445,
-    "1202_ep2": 0.5818,
-    "1203_ep0": 0.6174,
-    "1203_ep1": 0.8342
+    "1202_ep0": 0.5423,
+    "1202_ep1": 0.473,
+    "1202_ep2": 0.5655,
+    "1203_ep0": 0.6409,
+    "1203_ep1": 0.8965
   },
-  "reference_iou": 0.8342,
-  "pass_iou_ge_0p88": false,
+  "reference_iou": 0.8965,
+  "pass_iou_ge_0p88": true,
   "top_camera_world_tilt_audit": [
     {
       "tag": "1202_ep0",
