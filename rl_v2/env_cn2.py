@@ -42,11 +42,11 @@ ARM_JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wris
 BLADE_RADIUS_M = 0.074
 BALL_RADIUS_M = 0.020
 
-# Overhead red-rubber vision error model (calibrated against Poly2 / EstimatorV2 + glare/distortion margins)
+# Overhead red-rubber vision error model (calibrated against measured 0.78 x 0.84 mm Poly2 MAE + glare margins)
 # Expressed in normalized blade units (/ R): [u_lateral, w_depth]
-BN_BIAS_V2 = np.array([0.004, 0.006], dtype=np.float64) / BLADE_RADIUS_M   # ~4-6 mm per-episode calibration bias
-BN_OU_V2 = np.array([0.002, 0.003], dtype=np.float64) / BLADE_RADIUS_M     # ~2-3 mm slow drift
-BN_WHITE_V2 = np.array([0.001, 0.0015], dtype=np.float64) / BLADE_RADIUS_M # ~1-1.5 mm per-frame jitter
+BN_BIAS_V2 = np.array([0.003, 0.0045], dtype=np.float64) / BLADE_RADIUS_M   # ~3-4.5 mm per-episode calibration bias
+BN_OU_V2 = np.array([0.0015, 0.0025], dtype=np.float64) / BLADE_RADIUS_M    # ~1.5-2.5 mm slow drift
+BN_WHITE_V2 = np.array([0.0006, 0.0009], dtype=np.float64) / BLADE_RADIUS_M # ~0.6-0.9 mm per-frame jitter (matches Poly2 MAE)
 BN_A = float(np.exp(-1.0 / 60.0))
 FD_ALPHA = 0.5
 
@@ -128,9 +128,9 @@ class CN2DirectGraspEnv(gym.Env):
         action_scale: float = 0.04,  # rad/step at |a|=1
         domain_rand: bool = True,
         dr_scale: float = 1.0,  # curriculum scalar in [0, 1]
-        min_latency: int = 2,
-        max_latency: int = 5,
-        act_hist: int = 4,  # covers 5-step tail latency -> 14 + 5*4 = 34-D obs
+        min_latency: int = 0,  # pure transport dead-time ON TOP of M2 5V servo lag (~100-133 ms)
+        max_latency: int = 3,  # 0..3 steps (0-100 ms transport -> 100-233 ms total camera-to-blade lag)
+        act_hist: int = 4,  # covers 3-step transport + servo phase lag -> 14 + 5*4 = 34-D obs
         home_penalty: float = 0.04,
         home_deadzone_deg: float = 10.0,  # free zone for +-8 deg grasp-tilt leveling!
         ball_noise: float = 1.0,
@@ -423,13 +423,19 @@ class CN2DirectGraspEnv(gym.Env):
         mujoco.mj_resetData(m, d)
 
         # Sample slight Ready-Pose variation around nominal Q_READY_V2 (matches teleop-to-ready workflow!)
+        # Keep wrist_flex headroom >= 7 deg below +85 deg soft stop AND preserve blade levelness.
         if self.domain_rand and self.ready_pose_rand_deg > 0.0 and self.dr_scale > 0.0:
             rp = math.radians(self.ready_pose_rand_deg * self.dr_scale)
             d_sl = r.uniform(-rp, rp)
+            wf_hi_room = float((self.q_hi[3] - math.radians(7.0)) - self.nominal_home_q[3])
+            wf_lo_room = float((self.q_lo[3] + math.radians(10.0)) - self.nominal_home_q[3])
             d_ef = r.uniform(-rp, rp)
-            # Keep blade approximately level by compensating wrist_flex, plus small tilt noise
-            d_wf = -(d_sl + d_ef) + r.uniform(-0.04, 0.04) * self.dr_scale
-            q_ready = self.nominal_home_q + np.array([r.uniform(-rp, rp), d_sl, d_ef, d_wf, r.uniform(-0.06, 0.06) * self.dr_scale])
+            d_wf_raw = -(d_sl + d_ef)
+            d_wf = float(np.clip(d_wf_raw, wf_lo_room, wf_hi_room))
+            # Adjust d_ef so shoulder_lift + elbow_flex + wrist_flex stays level even when d_wf is clamped
+            d_ef = -(d_sl + d_wf)
+            d_wf = float(np.clip(d_wf + r.uniform(-0.025, 0.025) * self.dr_scale, wf_lo_room, wf_hi_room))
+            q_ready = self.nominal_home_q + np.array([r.uniform(-rp, rp), d_sl, d_ef, d_wf, r.uniform(-0.05, 0.05) * self.dr_scale])
             self.ep_home_q = np.clip(q_ready, self.q_lo + 0.08, self.q_hi - 0.08)
         else:
             self.ep_home_q = self.nominal_home_q.copy()
@@ -581,13 +587,9 @@ class CN2DirectGraspEnv(gym.Env):
         qd = self.d.qvel[self.v_adr] * 0.1
         if ball_obs_override is not None:
             ball = np.asarray(ball_obs_override, dtype=np.float64)
-        elif self.ball_noise > 0.0:
-            ball = self._ball_obs
         else:
-            u, w, _, _ = self.ball_in_blade()
-            vel = self.d.qvel[self.ball_vadr : self.ball_vadr + 3]
-            _, _, uu, ww = self.blade_frame()
-            ball = np.array([u / self.blade_radius, w / self.blade_radius, float(vel @ uu) / 0.5, float(vel @ ww) / 0.5])
+            # Always use FdVelV2 relative blade-frame velocity (identical contract across ball_noise=0, >0, vision, hardware!)
+            ball = self._ball_obs
         return np.concatenate([ball, q_off, qd, self._hist.ravel()]).astype(np.float32)
 
     def _obs(self):

@@ -387,14 +387,14 @@ def main() -> int:
 
             eval_dir.mkdir(parents=True, exist_ok=True)
             eval_jobs = [
-                ("state_nominal_200ep", ["--mode", "state", "--no-dr", "--latency", "2,3,4,5", "--episodes", "50"]),
-                ("state_fulldr_200ep", ["--mode", "state", "--latency", "2,3,4,5", "--episodes", "50"]),
+                ("state_nominal_200ep", ["--mode", "state", "--no-dr", "--latency", "0,1,2,3", "--episodes", "50"]),
+                ("state_fulldr_200ep", ["--mode", "state", "--latency", "0,1,2,3", "--episodes", "50"]),
                 (
                     "vision_poly2_200ep",
                     [
                         "--mode", "vision", "--mapper-type", "poly2",
                         "--mapper-path", str(vis_models_dir / "poly2_mapper.json"),
-                        "--latency", "2,3,4,5", "--episodes", "50",
+                        "--latency", "0,1,2,3", "--episodes", "50",
                         "--render-audit-img", str(eval_dir / "audit_4panel_poly2.jpg"),
                         "--render-audit-mp4", str(eval_dir / "audit_video_poly2.mp4"),
                     ],
@@ -404,7 +404,7 @@ def main() -> int:
                     [
                         "--mode", "vision", "--mapper-type", "mlp",
                         "--mapper-path", str(vis_models_dir / "estimator_v2.pt"),
-                        "--latency", "2,3,4,5", "--episodes", "50",
+                        "--latency", "0,1,2,3", "--episodes", "50",
                         "--render-audit-img", str(eval_dir / "audit_4panel_mlp.jpg"),
                         "--render-audit-mp4", str(eval_dir / "audit_video_mlp.mp4"),
                     ],

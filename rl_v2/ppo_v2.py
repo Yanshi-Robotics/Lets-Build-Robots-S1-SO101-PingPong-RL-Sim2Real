@@ -36,7 +36,7 @@ class ActorCriticV2(nn.Module):
         self.log_std = nn.Parameter(torch.full((act_dim,), float(np.log(init_std))))
 
     def dist(self, obs: torch.Tensor) -> torch.distributions.Normal:
-        return torch.distributions.Normal(self.actor(obs), self.log_std.exp().clamp(0.02, 2.0))
+        return torch.distributions.Normal(self.actor(obs), self.log_std.exp().clamp(0.08, 2.0))
 
     def value(self, obs: torch.Tensor) -> torch.Tensor:
         return self.critic(obs).squeeze(-1)

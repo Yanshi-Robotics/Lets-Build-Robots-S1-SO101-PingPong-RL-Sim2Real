@@ -98,3 +98,16 @@ def test_visual_obs_and_detector_pipeline():
     det = detect_white_ball_on_blade(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
     assert det.blade_found and det.ball_found, f"Detector failed on nominal V2 wrist render: {det}"
     env.close()
+
+
+def test_ball_noise_zero_uses_fdvel_parity():
+    """Verify ball_noise=0.0 uses identical FdVelV2 relative velocity (never raw world-frame velocity)."""
+    env = CN2DirectGraspEnv(obs_mode="controller", domain_rand=False, dr_scale=0.0, ball_noise=0.0, seed=11)
+    obs0, _ = env.reset(seed=11)
+    assert np.allclose(obs0[:4], env._ball_obs), "Reset obs[:4] diverged from _ball_obs!"
+    for _ in range(5):
+        obs, _, te, tr, _ = env.step(np.array([0.0, 0.3, -0.3, 0.2, 0.0], dtype=np.float32))
+        assert np.allclose(obs[:4], env._ball_obs), "Step obs[:4] diverged from FdVelV2 _ball_obs!"
+        if te or tr:
+            break
+    env.close()

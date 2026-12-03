@@ -153,16 +153,16 @@ def render_audit_sheet(
         image_hw=(360, 480),
         domain_rand=True,
         dr_scale=1.0,
-        min_latency=3,
-        max_latency=3,
+        min_latency=2,
+        max_latency=2,
         act_hist=ctrl.act_hist,
         ball_noise=0.0,
         light_model=False,
         seed=seed,
     )
     obs, _ = env.reset(seed=seed)
-    env._action_delay = 3
-    env._delay_buf = [np.zeros(5, dtype=np.float64) for _ in range(3)]
+    env._action_delay = 2
+    env._delay_buf = [np.zeros(5, dtype=np.float64) for _ in range(2)]
     ren3p = mujoco.Renderer(env.m, height=360, width=480)
     cam3p = mujoco.MjvCamera()
     cam3p.lookat[:] = [0.16, 0.0, 0.18]
@@ -197,7 +197,7 @@ def render_audit_sheet(
             dist_mm = float(np.hypot(u_gt, w_gt) * 1000.0)
             left = draw_detection_overlay(bgr, det, f"Wrist t={t/30:.1f}s | dist={dist_mm:.1f}mm | tiltDR={env._grasp_tilt_deg:.1f}deg")
             cv2.rectangle(arm_bgr, (0, 0), (480, 26), (18, 22, 30), -1)
-            cv2.putText(arm_bgr, f"3D Scene (5V cap={env._torque_cap_nm:.2f} Nm, lat=3)", (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (240, 248, 255), 1, cv2.LINE_AA)
+            cv2.putText(arm_bgr, f"3D Scene (5V cap={env._torque_cap_nm:.2f} Nm, lat=2+M2)", (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (240, 248, 255), 1, cv2.LINE_AA)
             pair = np.hstack([left, arm_bgr])
             if vw is not None:
                 vw.write(pair)
@@ -229,7 +229,7 @@ def main() -> None:
     p.add_argument("--mode", choices=["state", "vision"], default="state")
     p.add_argument("--mapper-type", choices=["poly2", "mlp"], default="poly2")
     p.add_argument("--mapper-path", type=Path, default=None)
-    p.add_argument("--latency", default="2,3,4,5")
+    p.add_argument("--latency", default="0,1,2,3")
     p.add_argument("--episodes", type=int, default=50, help="Episodes per latency row (50 x 4 = 200)")
     p.add_argument("--no-dr", action="store_true")
     p.add_argument("--out-json", type=Path, default=None)
