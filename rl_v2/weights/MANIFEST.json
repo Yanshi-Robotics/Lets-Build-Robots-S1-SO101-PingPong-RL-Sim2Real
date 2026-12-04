@@ -1,0 +1,29 @@
+{
+  "model_id": "cn2_direct_grasp_v2_clamped_20261204",
+  "hf_repo": "yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203",
+  "selected_controller": "ppo/cn2_v2_seed1/best.pt (30.72M steps Colab L4; clamped state DR=0.5 100.0%, DR=1.0 93.0%)",
+  "primary_vision_mapper": "poly2_mapper.json (refitted 200k clamped frames; DR=0.0 100.0% @ 1.75mm, DR=0.5 92.0% @ 5.11mm, L3=94%, wrist_clip=0.00%)",
+  "secondary_vision_mapper": "estimator_v2.pt (refitted 200k clamped frames; DR=0.0 100.0% @ 3.61mm, DR=0.5 92.0% @ 4.31mm, wrist_clip=0.00%)",
+  "files": {
+    "controller_v2.pt": {
+      "bytes": 608963,
+      "sha256": "248836f14cc615030718ab104748ec454358d05e674fe9228b81709b71394e5e"
+    },
+    "poly2_mapper.json": {
+      "bytes": 414,
+      "sha256": "9e3ea134dcacd92f272a8015892af71e981027d29335bb6270ed170d5a4af9e3"
+    },
+    "estimator_v2.pt": {
+      "bytes": 166421,
+      "sha256": "10e10a1aef3850927222fe59b815657c1c2af33a903da725db94c4adccd7c868"
+    },
+    "paired_clamped_eval.json": {
+      "bytes": 16529,
+      "sha256": "15ec3ff553c0d4e6fdb3d559f572da4cf738d8d0b230141e23e909f2ba128c82"
+    },
+    "blind_eval_summary.json": {
+      "bytes": 19570,
+      "sha256": "ef04a45aafd50155541785a767aa41c72db965de533bba8cf8712531b2a9dfa4"
+    }
+  }
+}

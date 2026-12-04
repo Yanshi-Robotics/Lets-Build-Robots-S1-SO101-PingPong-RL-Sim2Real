@@ -1,0 +1,95 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "so101-pingpong-rl"
+version = "0.2.0"
+description = "SO-101 5V Ping-Pong Balancing RL Sim2Real stack, Real2Sim calibration, and interactive Web Test Harness (YINHE CN-2 CS direct grasp)."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10,<3.14"
+authors = [
+  { name = "Jeff Liu (Yanshi Robotics)" },
+]
+keywords = [
+  "robotics",
+  "reinforcement-learning",
+  "sim2real",
+  "mujoco",
+  "lerobot",
+  "so101",
+  "pingpong",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Education",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "gymnasium>=1.0",
+  "mujoco>=3.3.7",
+  "numpy>=2.0",
+  "opencv-python-headless>=4.10",
+  "torch>=2.5",
+]
+
+[project.optional-dependencies]
+hardware = [
+  "lerobot[feetech]>=0.6.1,<0.7",
+  "pyserial>=3.5",
+]
+weights = [
+  "huggingface-hub>=0.25",
+]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+all = [
+  "so101-pingpong-rl[hardware,weights,dev]",
+]
+
+[project.scripts]
+so101-balance-harness = "rl_v2.harness.app:main"
+so101-download-weights = "rl_v2.weights_cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real"
+Repository = "https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real"
+Models = "https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203"
+Curriculum = "https://www.yanshirobotics.com/learn/lets-build-robots/season-1"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["rl_v2*"]
+
+[tool.setuptools.package-data]
+"rl_v2.harness" = [
+  "static/*.html",
+  "static/css/*.css",
+  "static/js/*.js",
+]
+"rl_v2" = [
+  "weights/*.pt",
+  "weights/*.json",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["real2sim/tests", "rl_v2/tests"]
+addopts = "-v"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["balance"]
