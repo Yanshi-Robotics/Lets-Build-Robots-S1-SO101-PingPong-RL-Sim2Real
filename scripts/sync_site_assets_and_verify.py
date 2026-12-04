@@ -24,12 +24,8 @@ from pathlib import Path
 
 RL_REPO = Path(__file__).resolve().parents[1]
 SITE = Path(os.environ.get("YANSHI_SITE_ROOT", RL_REPO.parents[3] / "06-Websites/yanshirobotics.com"))
-WS_CHECK = Path(
-    os.environ.get(
-        "BAIGONG_WS_CHECK",
-        RL_REPO.parents[4] / "0000-百工大厦/AGENTS/S00-哈巴狗-规则治理与IT运维/AGENT-RULES/PRIVATE/organization/agent_workspace_check.py",
-    )
-)
+_ws_env = os.environ.get("YANSHI_WS_CHECK", "").strip()
+WS_CHECK = Path(_ws_env) if _ws_env else None
 
 ASSET_COPIES: list[tuple[Path, Path]] = [
     (
@@ -207,8 +203,8 @@ def main() -> int:
     run_step(["npm", "run", "check:docs"], SITE, "check:docs")
     run_step(["npm", "run", "check:release-ledger"], SITE, "check:release-ledger")
     run_step(["npm", "run", "check:all"], SITE, "npm run check:all")
-    if WS_CHECK.is_file():
-        run_step(["python3", "-B", str(WS_CHECK)], SITE, "agent_workspace_check.py")
+    if WS_CHECK is not None and WS_CHECK.is_file():
+        run_step(["python3", "-B", str(WS_CHECK)], SITE, "workspace governance check")
     if args.build:
         run_step(["npm", "run", "build:local", "--", "--", "--webpack"], SITE, "build:local (webpack)")
 

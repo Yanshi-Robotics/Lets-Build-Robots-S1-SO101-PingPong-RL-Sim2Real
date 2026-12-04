@@ -1,7 +1,7 @@
 {
   "datasets": [
-    "/home/jeff/0001-偃师造物/01-一起手搓机器人/S1-SO101/02-开源代码/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real/data/teleop_calibration/cn2_real2sim_20261202",
-    "/home/jeff/0001-偃师造物/01-一起手搓机器人/S1-SO101/02-开源代码/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real/data/teleop_calibration/cn2_real2sim_10ep_120s_20261203"
+    "data/teleop_calibration/cn2_real2sim_20261202",
+    "data/teleop_calibration/cn2_real2sim_10ep_120s_20261203"
   ],
   "total_episodes": 5,
   "total_frames": 8406,
