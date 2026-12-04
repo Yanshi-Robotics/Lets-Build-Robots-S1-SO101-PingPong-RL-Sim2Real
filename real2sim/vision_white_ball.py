@@ -155,19 +155,20 @@ def detect_white_ball_on_blade(bgr: np.ndarray) -> DetectionResult:
 
     for cnt in cnts:
         area = float(cv2.contourArea(cnt))
-        if area < min_area or area > max_area:
+        x, y, bw, bh = cv2.boundingRect(cnt)
+        # Allow top-of-frame cropping (y <= 4*lin_s) when a ball rolls near the far rim
+        top_touch = y <= max(2, int(round(4 * lin_s)))
+        eff_min_area = (0.45 * min_area) if top_touch else min_area
+        if area < eff_min_area or area > max_area:
             continue
         perim = float(cv2.arcLength(cnt, True))
         if perim <= 1e-3:
             continue
         circularity = 4.0 * np.pi * area / (perim * perim)
-        x, y, bw, bh = cv2.boundingRect(cnt)
         aspect = max(bw, bh) / max(1.0, float(min(bw, bh)))
         fill = area / max(1.0, float(bw * bh))
-        # Allow mild top-of-frame cropping (y <= 2) when a ball rolls near the far rim
-        top_touch = y <= 2
         if top_touch:
-            if circularity < 0.40 or aspect > 2.6 or fill < 0.48:
+            if circularity < 0.35 or aspect > 3.8 or fill < 0.50:
                 continue
         else:
             if circularity < 0.50 or aspect > 1.75 or fill < 0.50:
@@ -186,13 +187,13 @@ def detect_white_ball_on_blade(bgr: np.ndarray) -> DetectionResult:
         mean_s = float(hsv[:, :, 1][c_mask > 0].mean())
         mean_v = float(hsv[:, :, 2][c_mask > 0].mean())
         # Reject tan wood, human skin, and dim glare spots
-        if mean_s > 46.0 or mean_v < 195.0:
+        if mean_s > (38.0 if top_touch else 46.0) or mean_v < (200.0 if top_touch else 195.0):
             continue
 
         # Multi-zone red-contact verification:
         # 1) Annular collar (bridges the ~6-10 px under-ball self-shadow) -> catches center & bottom-border balls
         # 2) Lower-arc collar (y >= by) -> catches balls near top/side edges
-        # 3) Direct-below contact strip (y in [y+bh+2 .. y+bh+34]) -> catches far-rim balls clipped at y=0
+        # 3) Direct-below contact strip (y in [y+bh+2 .. y+bh+48]) -> catches far-rim balls sitting above red top edge
         ring = cv2.subtract(cv2.dilate(c_mask, ring_kernel), cv2.dilate(c_mask, inner_kernel))
         ring_px = int(np.sum(ring > 0))
         red_ring_ratio = float(np.sum((ring > 0) & (raw_red > 0))) / max(1, ring_px)
@@ -202,7 +203,7 @@ def detect_white_ball_on_blade(bgr: np.ndarray) -> DetectionResult:
         lower_red_ratio = float(np.sum((lower_ring > 0) & (raw_red > 0))) / max(1, lower_px)
 
         y_strip0 = min(h - 1, y + bh + max(1, int(round(2 * lin_s))))
-        y_strip1 = min(h, y + bh + max(12, int(round(36 * lin_s))))
+        y_strip1 = min(h, y + bh + max(18, int(round(48 * lin_s))))
         x_strip0 = max(0, x + int(round(0.15 * bw)))
         x_strip1 = min(w, x + bw - int(round(0.15 * bw)))
         strip = raw_red[y_strip0:y_strip1, x_strip0:x_strip1]
@@ -212,7 +213,7 @@ def detect_white_ball_on_blade(bgr: np.ndarray) -> DetectionResult:
         r_est = float(np.sqrt(area / np.pi))
         cy_contact = min(h - 1, int(round(y + bh + 6 * lin_s)))
         cx_contact = int(np.clip(round(bx), 0, w - 1))
-        pad = max(6, int(round(14 * lin_s)))
+        pad = max(6, int(round(16 * lin_s)))
         contact_on_hull = bool(
             np.any(hull_mask[max(0, cy_contact - pad) : min(h, cy_contact + pad + 1), max(0, cx_contact - pad) : min(w, cx_contact + pad + 1)] > 0)
             or np.any(hull_mask[max(0, int(round(by)) - pad) : min(h, int(round(by)) + pad + 1), max(0, cx_contact - pad) : min(w, cx_contact + pad + 1)] > 0)
@@ -220,10 +221,11 @@ def detect_white_ball_on_blade(bgr: np.ndarray) -> DetectionResult:
         if not contact_on_hull:
             continue
         if top_touch:
-            if below_red_ratio < 0.35:
+            if below_red_ratio < 0.20:
                 continue
         else:
-            if max(red_ring_ratio, lower_red_ratio) < 0.22 or (red_ring_ratio < 0.14 and below_red_ratio < 0.30):
+            clean_far_sphere = (circularity >= 0.65 and fill >= 0.62 and below_red_ratio >= 0.45)
+            if (not clean_far_sphere) and (max(red_ring_ratio, lower_red_ratio) < 0.22 or (red_ring_ratio < 0.14 and below_red_ratio < 0.30)):
                 continue
 
         # Reject thin edge-glare crescents sitting outside the hull (require ball center or bottom inside red x-bounds)

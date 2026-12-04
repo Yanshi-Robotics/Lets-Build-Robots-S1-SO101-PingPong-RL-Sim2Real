@@ -1,0 +1,842 @@
+{
+  "state_dr05_ablation_hp004_dz10": {
+    "name": "state_dr05_ablation_hp004_dz10",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 0.5,
+    "passed": 200,
+    "total": 200,
+    "rate_pct": 100.0,
+    "elbow_sat_pct": 9.02,
+    "wrist_clip_pct": 0.06,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 11.1,
+    "by_latency": {
+      "0": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 20.41,
+        "wrist_clip_pct": 0.05,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 8.45,
+        "wrist_clip_pct": 0.07,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 4.56,
+        "wrist_clip_pct": 0.07,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 2.65,
+        "wrist_clip_pct": 0.06,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr10_ablation_hp004_dz10": {
+    "name": "state_dr10_ablation_hp004_dz10",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 1.0,
+    "passed": 114,
+    "total": 200,
+    "rate_pct": 57.0,
+    "elbow_sat_pct": 21.87,
+    "wrist_clip_pct": 4.27,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 6.7,
+    "by_latency": {
+      "0": {
+        "passed": 33,
+        "total": 50,
+        "rate_pct": 66.0,
+        "mean_len": 206.8,
+        "elbow_sat_pct": 29.17,
+        "wrist_clip_pct": 5.53,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 33,
+        "total": 50,
+        "rate_pct": 66.0,
+        "mean_len": 208.5,
+        "elbow_sat_pct": 21.83,
+        "wrist_clip_pct": 4.04,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 27,
+        "total": 50,
+        "rate_pct": 54.0,
+        "mean_len": 175.1,
+        "elbow_sat_pct": 19.58,
+        "wrist_clip_pct": 5.3,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 21,
+        "total": 50,
+        "rate_pct": 42.0,
+        "mean_len": 137.7,
+        "elbow_sat_pct": 16.89,
+        "wrist_clip_pct": 2.2,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr05_ablation_hp030_dz00": {
+    "name": "state_dr05_ablation_hp030_dz00",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 0.5,
+    "passed": 189,
+    "total": 200,
+    "rate_pct": 94.5,
+    "elbow_sat_pct": 36.02,
+    "wrist_clip_pct": 0.01,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 10.8,
+    "by_latency": {
+      "0": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 35.59,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 37.36,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 49,
+        "total": 50,
+        "rate_pct": 98.0,
+        "mean_len": 297.7,
+        "elbow_sat_pct": 36.73,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 40,
+        "total": 50,
+        "rate_pct": 80.0,
+        "mean_len": 261.6,
+        "elbow_sat_pct": 34.38,
+        "wrist_clip_pct": 0.02,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr10_ablation_hp030_dz00": {
+    "name": "state_dr10_ablation_hp030_dz00",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 1.0,
+    "passed": 105,
+    "total": 200,
+    "rate_pct": 52.5,
+    "elbow_sat_pct": 47.27,
+    "wrist_clip_pct": 1.01,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 6.5,
+    "by_latency": {
+      "0": {
+        "passed": 38,
+        "total": 50,
+        "rate_pct": 76.0,
+        "mean_len": 232.2,
+        "elbow_sat_pct": 49.98,
+        "wrist_clip_pct": 1.07,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 33,
+        "total": 50,
+        "rate_pct": 66.0,
+        "mean_len": 208.5,
+        "elbow_sat_pct": 49.31,
+        "wrist_clip_pct": 0.8,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 23,
+        "total": 50,
+        "rate_pct": 46.0,
+        "mean_len": 152.1,
+        "elbow_sat_pct": 46.14,
+        "wrist_clip_pct": 1.74,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 11,
+        "total": 50,
+        "rate_pct": 22.0,
+        "mean_len": 102.9,
+        "elbow_sat_pct": 43.64,
+        "wrist_clip_pct": 0.42,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr05_cn2_v2_seed0": {
+    "name": "state_dr05_cn2_v2_seed0",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 0.5,
+    "passed": 196,
+    "total": 200,
+    "rate_pct": 98.0,
+    "elbow_sat_pct": 44.18,
+    "wrist_clip_pct": 0.0,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 11.0,
+    "by_latency": {
+      "0": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 43.63,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 44.97,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 45.28,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 46,
+        "total": 50,
+        "rate_pct": 92.0,
+        "mean_len": 277.9,
+        "elbow_sat_pct": 42.85,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr10_cn2_v2_seed0": {
+    "name": "state_dr10_cn2_v2_seed0",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 1.0,
+    "passed": 117,
+    "total": 200,
+    "rate_pct": 58.5,
+    "elbow_sat_pct": 46.63,
+    "wrist_clip_pct": 1.8,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 6.9,
+    "by_latency": {
+      "0": {
+        "passed": 37,
+        "total": 50,
+        "rate_pct": 74.0,
+        "mean_len": 227.0,
+        "elbow_sat_pct": 51.53,
+        "wrist_clip_pct": 2.71,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 35,
+        "total": 50,
+        "rate_pct": 70.0,
+        "mean_len": 215.4,
+        "elbow_sat_pct": 49.64,
+        "wrist_clip_pct": 0.68,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 25,
+        "total": 50,
+        "rate_pct": 50.0,
+        "mean_len": 158.4,
+        "elbow_sat_pct": 44.95,
+        "wrist_clip_pct": 2.12,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 20,
+        "total": 50,
+        "rate_pct": 40.0,
+        "mean_len": 130.7,
+        "elbow_sat_pct": 40.41,
+        "wrist_clip_pct": 1.7,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr05_cn2_v2_seed1": {
+    "name": "state_dr05_cn2_v2_seed1",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 0.5,
+    "passed": 200,
+    "total": 200,
+    "rate_pct": 100.0,
+    "elbow_sat_pct": 35.77,
+    "wrist_clip_pct": 0.01,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 11.2,
+    "by_latency": {
+      "0": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 35.81,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 36.08,
+        "wrist_clip_pct": 0.01,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 36.38,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 34.82,
+        "wrist_clip_pct": 0.01,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr10_cn2_v2_seed1": {
+    "name": "state_dr10_cn2_v2_seed1",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 1.0,
+    "passed": 158,
+    "total": 200,
+    "rate_pct": 79.0,
+    "elbow_sat_pct": 38.04,
+    "wrist_clip_pct": 2.09,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 9.0,
+    "by_latency": {
+      "0": {
+        "passed": 48,
+        "total": 50,
+        "rate_pct": 96.0,
+        "mean_len": 288.7,
+        "elbow_sat_pct": 41.87,
+        "wrist_clip_pct": 2.3,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 47,
+        "total": 50,
+        "rate_pct": 94.0,
+        "mean_len": 286.8,
+        "elbow_sat_pct": 44.22,
+        "wrist_clip_pct": 1.69,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 39,
+        "total": 50,
+        "rate_pct": 78.0,
+        "mean_len": 237.8,
+        "elbow_sat_pct": 38.86,
+        "wrist_clip_pct": 3.03,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 24,
+        "total": 50,
+        "rate_pct": 48.0,
+        "mean_len": 153.8,
+        "elbow_sat_pct": 27.2,
+        "wrist_clip_pct": 1.34,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "state_dr00_seed1": {
+    "name": "state_dr00_seed1",
+    "mode": "state",
+    "mapper": "state",
+    "dr_scale": 0.0,
+    "passed": 200,
+    "total": 200,
+    "rate_pct": 100.0,
+    "elbow_sat_pct": 28.89,
+    "wrist_clip_pct": 0.0,
+    "vis_err_mm": 0.0,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 11.2,
+    "by_latency": {
+      "0": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 29.82,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 29.61,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 28.03,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 28.1,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 0.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "vis_dr00_poly2": {
+    "name": "vis_dr00_poly2",
+    "mode": "vision",
+    "mapper": "poly2",
+    "dr_scale": 0.0,
+    "passed": 200,
+    "total": 200,
+    "rate_pct": 100.0,
+    "elbow_sat_pct": 28.59,
+    "wrist_clip_pct": 0.0,
+    "vis_err_mm": 3.64,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 112.8,
+    "by_latency": {
+      "0": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 29.68,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 3.15,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 29.69,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 3.19,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 29.0,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 3.98,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 26.01,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 4.25,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "vis_dr00_mlp": {
+    "name": "vis_dr00_mlp",
+    "mode": "vision",
+    "mapper": "mlp",
+    "dr_scale": 0.0,
+    "passed": 200,
+    "total": 200,
+    "rate_pct": 100.0,
+    "elbow_sat_pct": 28.39,
+    "wrist_clip_pct": 0.0,
+    "vis_err_mm": 2.02,
+    "ball_det_pct": 100.0,
+    "elapsed_s": 116.9,
+    "by_latency": {
+      "0": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 29.27,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 2.41,
+        "ball_det_pct": 100.0
+      },
+      "1": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 30.02,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 2.34,
+        "ball_det_pct": 100.0
+      },
+      "2": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 28.56,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 1.34,
+        "ball_det_pct": 100.0
+      },
+      "3": {
+        "passed": 50,
+        "total": 50,
+        "rate_pct": 100.0,
+        "mean_len": 300.0,
+        "elbow_sat_pct": 25.71,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 2.0,
+        "ball_det_pct": 100.0
+      }
+    }
+  },
+  "vis_dr05_poly2": {
+    "name": "vis_dr05_poly2",
+    "mode": "vision",
+    "mapper": "poly2",
+    "dr_scale": 0.5,
+    "passed": 169,
+    "total": 200,
+    "rate_pct": 84.5,
+    "elbow_sat_pct": 33.71,
+    "wrist_clip_pct": 0.15,
+    "vis_err_mm": 5.6,
+    "ball_det_pct": 92.73,
+    "elapsed_s": 254.4,
+    "by_latency": {
+      "0": {
+        "passed": 42,
+        "total": 50,
+        "rate_pct": 84.0,
+        "mean_len": 260.7,
+        "elbow_sat_pct": 34.55,
+        "wrist_clip_pct": 0.07,
+        "vis_err_mm": 5.81,
+        "ball_det_pct": 91.58
+      },
+      "1": {
+        "passed": 44,
+        "total": 50,
+        "rate_pct": 88.0,
+        "mean_len": 274.1,
+        "elbow_sat_pct": 34.81,
+        "wrist_clip_pct": 0.0,
+        "vis_err_mm": 5.0,
+        "ball_det_pct": 93.98
+      },
+      "2": {
+        "passed": 42,
+        "total": 50,
+        "rate_pct": 84.0,
+        "mean_len": 260.6,
+        "elbow_sat_pct": 33.78,
+        "wrist_clip_pct": 0.46,
+        "vis_err_mm": 5.87,
+        "ball_det_pct": 92.85
+      },
+      "3": {
+        "passed": 41,
+        "total": 50,
+        "rate_pct": 82.0,
+        "mean_len": 257.6,
+        "elbow_sat_pct": 31.69,
+        "wrist_clip_pct": 0.07,
+        "vis_err_mm": 5.74,
+        "ball_det_pct": 92.53
+      }
+    }
+  },
+  "vis_dr05_mlp": {
+    "name": "vis_dr05_mlp",
+    "mode": "vision",
+    "mapper": "mlp",
+    "dr_scale": 0.5,
+    "passed": 160,
+    "total": 200,
+    "rate_pct": 80.0,
+    "elbow_sat_pct": 32.77,
+    "wrist_clip_pct": 0.19,
+    "vis_err_mm": 4.26,
+    "ball_det_pct": 92.83,
+    "elapsed_s": 265.0,
+    "by_latency": {
+      "0": {
+        "passed": 42,
+        "total": 50,
+        "rate_pct": 84.0,
+        "mean_len": 260.2,
+        "elbow_sat_pct": 34.34,
+        "wrist_clip_pct": 0.19,
+        "vis_err_mm": 4.8,
+        "ball_det_pct": 92.09
+      },
+      "1": {
+        "passed": 43,
+        "total": 50,
+        "rate_pct": 86.0,
+        "mean_len": 267.4,
+        "elbow_sat_pct": 34.34,
+        "wrist_clip_pct": 0.26,
+        "vis_err_mm": 3.91,
+        "ball_det_pct": 93.8
+      },
+      "2": {
+        "passed": 41,
+        "total": 50,
+        "rate_pct": 82.0,
+        "mean_len": 252.7,
+        "elbow_sat_pct": 33.44,
+        "wrist_clip_pct": 0.29,
+        "vis_err_mm": 3.97,
+        "ball_det_pct": 93.75
+      },
+      "3": {
+        "passed": 34,
+        "total": 50,
+        "rate_pct": 68.0,
+        "mean_len": 224.3,
+        "elbow_sat_pct": 28.98,
+        "wrist_clip_pct": 0.03,
+        "vis_err_mm": 4.38,
+        "ball_det_pct": 91.67
+      }
+    }
+  },
+  "vis_dr10_poly2": {
+    "name": "vis_dr10_poly2",
+    "mode": "vision",
+    "mapper": "poly2",
+    "dr_scale": 1.0,
+    "passed": 70,
+    "total": 200,
+    "rate_pct": 35.0,
+    "elbow_sat_pct": 30.99,
+    "wrist_clip_pct": 0.76,
+    "vis_err_mm": 8.72,
+    "ball_det_pct": 78.2,
+    "elapsed_s": 117.5,
+    "by_latency": {
+      "0": {
+        "passed": 18,
+        "total": 50,
+        "rate_pct": 36.0,
+        "mean_len": 130.0,
+        "elbow_sat_pct": 34.85,
+        "wrist_clip_pct": 0.6,
+        "vis_err_mm": 9.74,
+        "ball_det_pct": 77.33
+      },
+      "1": {
+        "passed": 22,
+        "total": 50,
+        "rate_pct": 44.0,
+        "mean_len": 153.6,
+        "elbow_sat_pct": 34.76,
+        "wrist_clip_pct": 0.91,
+        "vis_err_mm": 7.21,
+        "ball_det_pct": 80.64
+      },
+      "2": {
+        "passed": 17,
+        "total": 50,
+        "rate_pct": 34.0,
+        "mean_len": 117.1,
+        "elbow_sat_pct": 30.96,
+        "wrist_clip_pct": 1.04,
+        "vis_err_mm": 9.31,
+        "ball_det_pct": 82.86
+      },
+      "3": {
+        "passed": 13,
+        "total": 50,
+        "rate_pct": 26.0,
+        "mean_len": 93.9,
+        "elbow_sat_pct": 23.39,
+        "wrist_clip_pct": 0.49,
+        "vis_err_mm": 9.08,
+        "ball_det_pct": 71.97
+      }
+    }
+  },
+  "vis_dr10_mlp": {
+    "name": "vis_dr10_mlp",
+    "mode": "vision",
+    "mapper": "mlp",
+    "dr_scale": 1.0,
+    "passed": 81,
+    "total": 200,
+    "rate_pct": 40.5,
+    "elbow_sat_pct": 31.9,
+    "wrist_clip_pct": 1.04,
+    "vis_err_mm": 6.94,
+    "ball_det_pct": 78.0,
+    "elapsed_s": 144.0,
+    "by_latency": {
+      "0": {
+        "passed": 22,
+        "total": 50,
+        "rate_pct": 44.0,
+        "mean_len": 149.2,
+        "elbow_sat_pct": 34.65,
+        "wrist_clip_pct": 0.75,
+        "vis_err_mm": 7.53,
+        "ball_det_pct": 78.23
+      },
+      "1": {
+        "passed": 26,
+        "total": 50,
+        "rate_pct": 52.0,
+        "mean_len": 169.4,
+        "elbow_sat_pct": 35.05,
+        "wrist_clip_pct": 1.02,
+        "vis_err_mm": 5.64,
+        "ball_det_pct": 80.68
+      },
+      "2": {
+        "passed": 19,
+        "total": 50,
+        "rate_pct": 38.0,
+        "mean_len": 131.7,
+        "elbow_sat_pct": 33.03,
+        "wrist_clip_pct": 1.65,
+        "vis_err_mm": 7.44,
+        "ball_det_pct": 80.75
+      },
+      "3": {
+        "passed": 14,
+        "total": 50,
+        "rate_pct": 28.0,
+        "mean_len": 99.7,
+        "elbow_sat_pct": 24.88,
+        "wrist_clip_pct": 0.73,
+        "vis_err_mm": 7.63,
+        "ball_det_pct": 72.36
+      }
+    }
+  }
+}
