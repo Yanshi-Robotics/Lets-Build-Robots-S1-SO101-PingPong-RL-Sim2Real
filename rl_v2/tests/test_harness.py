@@ -180,6 +180,7 @@ def test_sim_backend_and_http_api_end_to_end():
             port=0,
             weights_dir=wdir,
             session_dir=sess,
+            leader_port="",  # Keep unit test hardware-free even when physical Leader is plugged in
             sag_cal_s=0.25,
             arm_consec_frames=4,
             lost_drop_frames=5,
@@ -423,6 +424,10 @@ def test_preflight_and_session_manager_sim_real_switching():
             code, res = _post("/api/cmd", {"cmd": "teleop"})
             assert code == 400 and not res["ok"] and "距离过远" in res["msg"]
             assert _get("/api/state")["mode"] == "HOLD"
+
+            # Snap sim arm to leader pose -> aligns to 0 deg immediately -> reset back to Ready
+            assert _post("/api/cmd", {"cmd": "sim_snap_to_leader"})[1]["ok"]
+            assert _post("/api/cmd", {"cmd": "sim_reset_ready"})[1]["ok"]
 
             # Align virtual leader -> TELEOP succeeds -> Cartesian is now REFUSED!
             assert _post("/api/cmd", {"cmd": "sim_align_leader"})[1]["ok"]

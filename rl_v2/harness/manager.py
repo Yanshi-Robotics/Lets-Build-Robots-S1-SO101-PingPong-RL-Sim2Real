@@ -124,13 +124,25 @@ class HarnessSessionManager:
                 self.base_cfg.cameras_json = Path(val) if val else None
             return {"ok": True, "config": self.get_hardware_config()}
 
+    def _verified_sim_leader_port(self) -> str | None:
+        if self._active is None or self._active.cfg.mode != "sim":
+            return None
+        snap = self._active.get_snapshot()
+        if snap.get("phys_leader_connected") and snap.get("phys_leader_port"):
+            return str(snap["phys_leader_port"])
+        return None
+
     def run_preflight(self, *, deep_probe: bool = True, updates: dict[str, Any] | None = None) -> dict[str, Any]:
         with self._lock:
             if updates:
                 self.update_hardware_config(updates)
             real_live = bool(self._active is not None and self._active.cfg.mode == "real")
+            sim_l_port = self._verified_sim_leader_port()
             cfg_copy = copy.deepcopy(self.base_cfg)
-        res = self._preflight_fn(cfg_copy, deep_probe=deep_probe, real_currently_active=real_live)
+        kwargs: dict[str, Any] = {"deep_probe": deep_probe, "real_currently_active": real_live}
+        if sim_l_port:
+            kwargs["leader_already_verified_port"] = sim_l_port
+        res = self._preflight_fn(cfg_copy, **kwargs)
         with self._lock:
             self._last_preflight = res
         return res
@@ -160,11 +172,11 @@ class HarnessSessionManager:
             # Gate SIM -> REAL through Alice-style read-only hardware preflight!
             preflight_report: dict[str, Any] | None = None
             if mode == "real" and not skip_preflight:
-                preflight_report = self._preflight_fn(
-                    copy.deepcopy(self.base_cfg),
-                    deep_probe=True,
-                    real_currently_active=(cur_mode == "real"),
-                )
+                sim_l_port = self._verified_sim_leader_port()
+                pf_kw: dict[str, Any] = {"deep_probe": True, "real_currently_active": (cur_mode == "real")}
+                if sim_l_port:
+                    pf_kw["leader_already_verified_port"] = sim_l_port
+                preflight_report = self._preflight_fn(copy.deepcopy(self.base_cfg), **pf_kw)
                 self._last_preflight = preflight_report
                 if not preflight_report.get("can_enter_real"):
                     return {

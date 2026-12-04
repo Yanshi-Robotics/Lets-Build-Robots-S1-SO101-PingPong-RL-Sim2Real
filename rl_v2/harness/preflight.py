@@ -480,6 +480,7 @@ def run_real_hardware_preflight(
     *,
     deep_probe: bool = True,
     real_currently_active: bool = False,
+    leader_already_verified_port: str | None = None,
 ) -> dict[str, Any]:
     """Execute Alice-Harness-grade read-only preflight for switching into SO-101 5V Real mode."""
     items: list[dict[str, Any]] = []
@@ -692,6 +693,8 @@ def run_real_hardware_preflight(
         }
     elif real_currently_active:
         leader_res = {"ok": True, "current_value": f"{l_disp} · 主臂已接入", "fix_hint_zh": ""}
+    elif leader_already_verified_port and l_real and os.path.realpath(leader_already_verified_port) == l_real:
+        leader_res = {"ok": True, "current_value": f"{l_disp} · 实体主臂已在 SIM 中完成标定核验（切真机时自动平滑移交）", "fix_hint_zh": ""}
     elif not l_cal_ok:
         leader_res = {"ok": False, "current_value": f"{l_cal_val}（影响遥操）", "fix_hint_zh": l_cal_hint}
     elif deep_probe:

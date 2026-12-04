@@ -587,7 +587,16 @@
     .align-box.bad { background: var(--crimson-soft); border-color: var(--crimson-border); color: var(--crimson); }
     .align-box.warn { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
     .align-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
-    .align-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .align-sub { font-size: 11px; opacity: 0.9; font-weight: 500; }
+    .align-joints { display: flex; gap: 4px; flex-wrap: wrap; }
+    .align-jchip {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink-secondary);
+    }
+    .align-jchip.over { background: var(--crimson); color: #fff; border-color: var(--crimson); }
+    .align-jchip.ok { background: var(--surface); color: var(--emerald); border-color: var(--emerald-border); }
+    .align-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; width: auto; }
 
     /* Cartesian HOLD-Only Gate Banner */
@@ -877,14 +886,22 @@
           </button>
         </div>
 
-        <!-- Live Leader-Follower Alignment Gate Indicator -->
+        <!-- Live Leader-Follower Alignment Gate Indicator (Supports Physical SO-101 Leader in BOTH Sim & Real!) -->
         <div id="leaderAlignBox" class="align-box">
           <div class="align-top">
             <span id="leaderAlignText">正在读取主从臂对齐偏差...</span>
             <span id="leaderAlignDeg" style="font-family:var(--mono);white-space:nowrap">--° / 15°</span>
           </div>
+          <div id="leaderSrcSub" class="align-sub" style="display:none"></div>
+          <div id="leaderJointPills" class="align-joints" style="display:none"></div>
           <div class="align-actions">
-            <button id="btnCheckLeader" class="btn btn-xs" style="display:none" onclick="sendCmd('check_leader')">🔄 重新检测主臂</button>
+            <div id="simLeaderSrcSeg" class="seg-bar" style="display:none">
+              <button id="btnSrcPhys" class="seg-btn" style="padding:3px 7px;font-size:11px" onclick="sendCmd('set_sim_leader_source',{source:'physical'})">🦾 实体主臂</button>
+              <button id="btnSrcVirt" class="seg-btn active" style="padding:3px 7px;font-size:11px" onclick="sendCmd('set_sim_leader_source',{source:'virtual'})">🎚️ 虚拟滑块</button>
+            </div>
+            <button id="btnCheckLeader" class="btn btn-xs" style="display:none" onclick="sendCmd('check_leader')">🔄 检测实体主臂</button>
+            <button id="btnSimSnapLeader" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_snap_to_leader')" title="把 MuJoCo 仿真臂立刻对齐到你手里实体主臂的当前姿态，方便直接切 TELEOP">🧲 同步仿真臂到主臂</button>
+            <button id="btnSimReady" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_reset_ready')">↺ 回水平 Ready</button>
             <button id="btnSimAlign" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_align_leader')">🎯 对齐虚拟主臂</button>
             <button id="btnSimOffset" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_offset_leader',{offset_deg:24})">⚡ 模拟偏移 +24°</button>
           </div>
@@ -965,7 +982,7 @@
         <div id="tabSim" style="display:none">
           <div class="action-row">
             <button class="btn btn-sm btn-violet" onclick="sendCmd('sim_randomize_grasp',{})">🎲 随机新夹紧抓姿</button>
-            <button class="btn btn-sm" onclick="sendCmd('sim_teleop_pose',{preset:'ready'})">↺ 回标称 Ready 姿</button>
+            <button class="btn btn-sm" onclick="sendCmd('sim_reset_ready',{})">↺ 回标称 Ready 姿</button>
           </div>
           <div style="font-size:11.5px;color:var(--ink-muted);margin:6px 0 4px">
             虚拟遥操滑块（点击「1. 开启遥操」后实时拖动机械臂）：
@@ -1645,28 +1662,64 @@
         document.getElementById("btnHold").classList.toggle("is-active", s.mode === "HOLD");
         document.getElementById("btnTeleop").classList.toggle("is-active", s.mode === "TELEOP");
 
-        // Live Leader-Follower Alignment Gate Bar
+        // Live Leader-Follower Alignment Gate Bar (Physical Leader in BOTH Sim & Real!)
         const alignBox = document.getElementById("leaderAlignBox");
         const alignTxt = document.getElementById("leaderAlignText");
         const alignDeg = document.getElementById("leaderAlignDeg");
+        const srcSub = document.getElementById("leaderSrcSub");
+        const jPills = document.getElementById("leaderJointPills");
         const limDeg = Number(s.teleop_align_limit_deg || 15.0);
+        const isSim = s.backend === "sim";
+        const isPhys = s.leader_source === "physical";
+        const srcTag = isPhys ? "🦾 实体主臂" : "🎚️ 虚拟主臂";
+
         if (!s.leader_connected) {
           alignBox.className = "align-box warn";
           alignTxt.textContent = s.leader_status_msg || "未检测到主臂 (Leader Arm)";
           alignDeg.textContent = "离线";
+          srcSub.style.display = "none";
+          jPills.style.display = "none";
         } else if (s.leader_aligned) {
           alignBox.className = "align-box ok";
-          alignTxt.textContent = `✓ 主从已对齐 · 允许切换 TELEOP`;
+          alignTxt.textContent = `✓ ${srcTag}已对齐 · 允许切换 TELEOP`;
           alignDeg.textContent = `Δ ${Number(s.leader_max_diff_deg || 0).toFixed(1)}° / ${limDeg.toFixed(0)}°`;
+          srcSub.style.display = isSim ? "block" : "none";
+          srcSub.textContent = isPhys
+            ? `${s.phys_leader_msg || "实体主臂在线"} · 切到 TELEOP 后直接扳主臂即可带动仿真臂`
+            : `${s.phys_leader_msg || "使用网页虚拟滑块"}`;
+          jPills.style.display = "none";
         } else {
           alignBox.className = "align-box bad";
-          alignTxt.textContent = `⛔ 距离过远拒绝 TELEOP：${s.leader_worst_joint || "关节"} 偏差过大`;
+          alignTxt.textContent = `⛔ ${srcTag}偏差过大 · 拒绝切 TELEOP`;
           alignDeg.textContent = `Δ ${Number(s.leader_max_diff_deg || 0).toFixed(1)}° > ${limDeg.toFixed(0)}°`;
+          srcSub.style.display = "block";
+          srcSub.textContent = isPhys && isSim
+            ? "请手扳实体主臂对齐下方红色关节，或点击「🧲 同步仿真臂到主臂」一键对齐！"
+            : `最大超差：${s.leader_worst_joint || "关节"}，请先对齐后再切换遥操。`;
+          const diffs = Array.isArray(s.leader_joint_diffs_deg) ? s.leader_joint_diffs_deg : [];
+          if (diffs.length === 5) {
+            const jShort = ["肩转", "肩抬", "肘屈", "腕俯", "腕转"];
+            jPills.style.display = "flex";
+            jPills.innerHTML = diffs.map((d, i) => {
+              const cls = Number(d) > limDeg ? "over" : "ok";
+              return `<span class="align-jchip ${cls}">${jShort[i]} ${Number(d).toFixed(1)}°</span>`;
+            }).join("");
+          } else {
+            jPills.style.display = "none";
+          }
         }
-        document.getElementById("btnCheckLeader").style.display = (s.backend === "real" && !s.leader_connected) ? "inline-flex" : "none";
-        document.getElementById("btnSimAlign").style.display = (s.backend === "sim") ? "inline-flex" : "none";
-        document.getElementById("btnSimOffset").style.display = (s.backend === "sim") ? "inline-flex" : "none";
+
+        document.getElementById("simLeaderSrcSeg").style.display = isSim ? "inline-flex" : "none";
+        document.getElementById("btnSrcPhys").classList.toggle("active", isPhys);
+        document.getElementById("btnSrcVirt").classList.toggle("active", !isPhys);
+        document.getElementById("btnCheckLeader").style.display = (!s.phys_leader_connected) ? "inline-flex" : "none";
+        document.getElementById("btnSimSnapLeader").style.display = (isSim && isPhys) ? "inline-flex" : "none";
+        document.getElementById("btnSimReady").style.display = (isSim && isPhys) ? "inline-flex" : "none";
+        document.getElementById("btnSimAlign").style.display = (isSim && !isPhys) ? "inline-flex" : "none";
+        document.getElementById("btnSimOffset").style.display = (isSim && !isPhys) ? "inline-flex" : "none";
         document.getElementById("btnSimOffset").disabled = (s.mode !== "HOLD");
+        document.getElementById("btnSimSnapLeader").disabled = (s.mode === "RL_ACTIVE");
+        document.getElementById("btnSimReady").disabled = (s.mode === "RL_ACTIVE");
 
         // Strict HOLD-Only Cartesian Control Gate (Cartesian UX Lock!)
         const cartAllowed = !!s.cartesian_allowed;

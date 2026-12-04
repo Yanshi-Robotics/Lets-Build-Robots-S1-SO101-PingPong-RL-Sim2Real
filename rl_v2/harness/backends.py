@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import stat
 import sys
 import threading
 import time
@@ -174,6 +175,10 @@ class BaseHarnessController:
             "torque_enabled": False,
             "cartesian_allowed": False,
             "leader_connected": False,
+            "leader_source": "virtual",  # "physical" | "virtual"
+            "phys_leader_connected": False,
+            "phys_leader_port": "",
+            "phys_leader_msg": "未连接实体主臂",
             "leader_deg": None,
             "leader_max_diff_deg": None,
             "leader_worst_joint": None,
@@ -458,6 +463,52 @@ class SimHarnessBackend(BaseHarnessController):
         self._virtual_leader_deg = q_init_cmd_deg.copy()
         self.fsm.enter_hold(q_init_cmd_deg, self._virtual_grip_pct, reason="仿真就绪 · 已原地定住 (HOLD)")
         self._torque_on_since = time.perf_counter()
+
+        # Optionally attach real physical SO101Leader (strictly read-only, torque OFF!) just like Cartesian Control
+        phys_leader = None
+        phys_leader_port = ""
+        phys_leader_msg = "未接入实体主臂，使用网页虚拟滑块"
+        leader_source = "virtual"
+
+        def _try_connect_phys_leader() -> tuple[Any, str, str]:
+            port = (self.cfg.leader_port or "").strip()
+            if not port or not os.path.exists(port):
+                return None, "", f"未检测到实体主臂串口 ({port or '未配置'})，当前使用虚拟滑块"
+            try:
+                real_p = os.path.realpath(port)
+                if not stat.S_ISCHR(os.stat(real_p).st_mode):
+                    return None, "", "测试虚拟节点，使用网页虚拟滑块"
+            except OSError as exc:
+                return None, "", f"实体主臂串口不可访问 ({exc})"
+            l_cal_dir = self.cfg.leader_calibration_dir or auto_discover_calibration_dir("leader", self.cfg.leader_id)
+            if l_cal_dir is None or not (l_cal_dir / f"{self.cfg.leader_id}.json").is_file():
+                return None, "", f"缺少主臂标定档 {self.cfg.leader_id}.json，使用网页虚拟滑块"
+            try:
+                from lerobot.teleoperators.so_leader.config_so_leader import SO101LeaderConfig
+                from lerobot.teleoperators.so_leader.so_leader import SO101Leader
+
+                ld = SO101Leader(
+                    SO101LeaderConfig(
+                        port=port,
+                        id=self.cfg.leader_id,
+                        calibration_dir=l_cal_dir,
+                        use_degrees=True,
+                    )
+                )
+                ld.bus.connect()
+                if not ld.bus.is_calibrated:
+                    ld.bus.disconnect(disable_torque=False)
+                    return None, "", f"串口 {os.path.basename(real_p)} 与 {self.cfg.leader_id}.json 标定不匹配（可能主从接反）"
+                ld.configure()  # Torque OFF so operator moves Leader freely by hand
+                return ld, real_p, f"实体主臂在线 ({os.path.basename(real_p)} · 零力矩只读)"
+            except Exception as exc:
+                return None, "", f"实体主臂未连接 ({exc})"
+
+        phys_leader, phys_leader_port, phys_leader_msg = _try_connect_phys_leader()
+        if phys_leader is not None:
+            leader_source = "physical"
+            self.fsm._last_event = f"仿真就绪 · 已定住 (HOLD) · {phys_leader_msg}（对齐或点同步后即可用实体主臂遥操）"
+
         with self._state_lock:
             self._snapshot.update(
                 {
@@ -465,8 +516,12 @@ class SimHarnessBackend(BaseHarnessController):
                     "torque_enabled": True,
                     "cartesian_allowed": True,
                     "leader_connected": True,
-                    "leader_aligned": True,
-                    "leader_max_diff_deg": 0.0,
+                    "leader_source": leader_source,
+                    "phys_leader_connected": phys_leader is not None,
+                    "phys_leader_port": phys_leader_port,
+                    "phys_leader_msg": phys_leader_msg,
+                    "leader_aligned": phys_leader is None,
+                    "leader_max_diff_deg": 0.0 if phys_leader is None else None,
                     "event_msg": self.fsm._last_event,
                 }
             )
@@ -486,6 +541,29 @@ class SimHarnessBackend(BaseHarnessController):
         tick = 0
         hz_ema = self.cfg.fps
 
+        def _snap_sim_pose_to(q_target_deg: np.ndarray, reason_txt: str) -> None:
+            nonlocal q_cmd_prev_deg
+            q_clamped = np.asarray(q_target_deg, dtype=np.float64).copy()
+            q_clamped[3] = float(np.clip(q_clamped[3], -90.0, 85.0))
+            q_rad = np.deg2rad(q_clamped)
+            # Clamp to MuJoCo actuator control range
+            lo = env.m.actuator_ctrlrange[env.act_ids, 0]
+            hi = env.m.actuator_ctrlrange[env.act_ids, 1]
+            q_rad = np.clip(q_rad, lo, hi)
+            q_clamped = np.rad2deg(q_rad)
+            self._park_ball(env)
+            env.d.qpos[env.q_adr] = q_rad
+            env.d.qvel[env.v_adr] = 0.0
+            env.d.ctrl[env.act_ids] = q_rad
+            env.d.ctrl[env.grip_act] = GRIPPER_CLAMPED_RAD
+            mujoco.mj_forward(env.m, env.d)
+            q_cmd_prev_deg = q_clamped.copy()
+            delay_q.clear()
+            for _ in range(max(1, self.cfg.sim_latency + 1)):
+                delay_q.append(q_clamped.copy())
+            self._ramp_queue.clear()
+            self.fsm.enter_hold(q_clamped, self._virtual_grip_pct, reason=reason_txt)
+
         try:
             while not self._stop_evt.is_set():
                 t0 = time.perf_counter()
@@ -497,20 +575,100 @@ class SimHarnessBackend(BaseHarnessController):
                 q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
                 qd_meas_deg = np.rad2deg(env.d.qvel[env.v_adr])
 
+                # Read live physical Leader arm angles at 30 Hz (zero torque, completely passive!)
+                phys_leader_deg: np.ndarray | None = None
+                phys_leader_grip: float | None = None
+                if phys_leader is not None:
+                    try:
+                        l_dict = phys_leader.bus.sync_read("Present_Position")
+                        phys_leader_deg = np.array([float(l_dict[j]) for j in ARM_JOINTS], dtype=np.float64)
+                        phys_leader_grip = float(l_dict["gripper"])
+                    except Exception as exc:
+                        phys_leader_msg = f"实体主臂通信中断（已切回虚拟滑块）：{exc}"
+                        try:
+                            phys_leader.bus.disconnect(disable_torque=False)
+                        except Exception:
+                            pass
+                        phys_leader = None
+                        phys_leader_port = ""
+                        leader_source = "virtual"
+                        if self.fsm.mode == HarnessMode.TELEOP:
+                            self.fsm.enter_hold(q_cmd_prev_deg, self._virtual_grip_pct, reason="实体主臂断开 · 自动定住 (HOLD)")
+
+                active_leader_deg = (
+                    phys_leader_deg if (leader_source == "physical" and phys_leader_deg is not None) else self._virtual_leader_deg
+                )
+                active_leader_grip = (
+                    phys_leader_grip if (leader_source == "physical" and phys_leader_grip is not None) else self._virtual_grip_pct
+                )
+
                 # Drain queued operator commands
                 while self._cmd_queue:
                     cmd, item = self._cmd_queue.popleft()
                     pl = item["payload"]
-                    if cmd == "sim_teleop_pose":
+                    if cmd == "check_leader":
+                        if phys_leader is not None:
+                            leader_source = "physical"
+                            ok, msg = True, f"{phys_leader_msg}（已选为当前主臂输入）"
+                        else:
+                            phys_leader, phys_leader_port, phys_leader_msg = _try_connect_phys_leader()
+                            if phys_leader is not None:
+                                leader_source = "physical"
+                                ok, msg = True, f"实体主臂连接成功：{phys_leader_msg}"
+                            else:
+                                ok, msg = False, phys_leader_msg
+                    elif cmd == "set_sim_leader_source":
+                        want = str(pl.get("source", "virtual")).strip().lower()
+                        if want == "physical":
+                            if phys_leader is None:
+                                phys_leader, phys_leader_port, phys_leader_msg = _try_connect_phys_leader()
+                            if phys_leader is not None:
+                                leader_source = "physical"
+                                if self.fsm.mode == HarnessMode.TELEOP:
+                                    self.fsm.enter_hold(q_cmd_prev_deg, self._virtual_grip_pct, reason="切换实体主臂 · 先定住 (HOLD)")
+                                ok, msg = True, f"已切换为实体主臂控制：{phys_leader_msg}"
+                            else:
+                                ok, msg = False, phys_leader_msg
+                        else:
+                            leader_source = "virtual"
+                            self._virtual_leader_deg = q_meas_deg.copy()
+                            ok, msg = True, "已切换为网页虚拟主臂滑块（已同步当前仿真姿态）。"
+                    elif cmd == "sim_snap_to_leader":
+                        if self.fsm.mode == HarnessMode.RL_ACTIVE:
+                            ok, msg = False, "RL 运行中不可重置姿态，请先切回 HOLD。"
+                        else:
+                            _snap_sim_pose_to(active_leader_deg, "仿真臂已同步到主臂当前姿态（偏差 0.0°，可直接切 TELEOP）")
+                            q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
+                            ok, msg = True, "仿真臂已同步到主臂当前姿态（偏差 0.0°），现在点击「切换遥操 TELEOP」即可直接用主臂带动仿真！"
+                    elif cmd == "sim_reset_ready":
+                        if self.fsm.mode == HarnessMode.RL_ACTIVE:
+                            ok, msg = False, "RL 运行中不可重置姿态，请先切回 HOLD。"
+                        else:
+                            q_ready = np.rad2deg(load_nominal_ready_q_rad(self.cfg.cn2_config))
+                            self._virtual_leader_deg = q_ready.copy()
+                            _snap_sim_pose_to(q_ready, "仿真臂已回标称水平 Ready 姿态 (HOLD)")
+                            q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
+                            ok, msg = True, "仿真臂已回到水平 Ready 姿态 (HOLD)。"
+                    elif cmd == "sim_teleop_pose":
                         if "q_deg" in pl and len(pl["q_deg"]) == 5:
                             self._virtual_leader_deg = np.asarray(pl["q_deg"], dtype=np.float64)
+                            leader_source = "virtual"
                         elif pl.get("preset") == "ready":
-                            self._virtual_leader_deg = np.rad2deg(load_nominal_ready_q_rad(self.cfg.cn2_config))
-                        ok, msg = True, "虚拟主臂目标姿态已更新。"
+                            q_ready = np.rad2deg(load_nominal_ready_q_rad(self.cfg.cn2_config))
+                            self._virtual_leader_deg = q_ready.copy()
+                            if leader_source == "physical":
+                                _snap_sim_pose_to(q_ready, "仿真臂已回标称水平 Ready 姿态 (HOLD)")
+                        ok, msg = True, "主臂目标姿态已更新。"
                     elif cmd == "sim_align_leader":
-                        self._virtual_leader_deg = q_meas_deg.copy()
-                        ok, msg = True, "已将虚拟主臂对齐到从臂当前姿态（偏差 0.0°），可随时切入 TELEOP。"
+                        if leader_source == "physical" and phys_leader_deg is not None:
+                            _snap_sim_pose_to(phys_leader_deg, "仿真臂已同步对齐实体主臂姿态（偏差 0.0°）")
+                            q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
+                            ok, msg = True, "已将仿真臂同步对齐到实体主臂当前姿态（偏差 0.0°），可直接切换 TELEOP！"
+                        else:
+                            self._virtual_leader_deg = q_meas_deg.copy()
+                            ok, msg = True, "已将虚拟主臂对齐到从臂当前姿态（偏差 0.0°），可随时切入 TELEOP。"
                     elif cmd == "sim_offset_leader":
+                        leader_source = "virtual"
                         off = float(pl.get("offset_deg", 24.0))
                         self._virtual_leader_deg = q_meas_deg.copy()
                         self._virtual_leader_deg[2] = float(np.clip(self._virtual_leader_deg[2] + off, -90.0, 90.0))
@@ -564,12 +722,21 @@ class SimHarnessBackend(BaseHarnessController):
                     else:
                         if cmd == "hold" and self.fsm.torque_enabled:
                             pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
+                        cur_l = phys_leader_deg if (leader_source == "physical" and phys_leader_deg is not None) else self._virtual_leader_deg
                         ok, msg = self._apply_common_command(
-                            cmd, pl, q_meas_deg, self._virtual_grip_pct, self._virtual_leader_deg, t0, wall_s
+                            cmd, pl, q_meas_deg, self._virtual_grip_pct, cur_l, t0, wall_s
                         )
                     item["res"]["ok"] = ok
                     item["res"]["msg"] = msg
                     item["evt"].set()
+
+                # Re-sync active_leader_deg in case command switched leader_source or updated virtual leader
+                active_leader_deg = (
+                    phys_leader_deg if (leader_source == "physical" and phys_leader_deg is not None) else self._virtual_leader_deg
+                )
+                active_leader_grip = (
+                    phys_leader_grip if (leader_source == "physical" and phys_leader_grip is not None) else self._virtual_grip_pct
+                )
 
                 # Pop next cosine-ramped HOLD target if Cartesian nudge is active
                 if self.fsm.mode == HarnessMode.HOLD and self._ramp_queue:
@@ -610,8 +777,8 @@ class SimHarnessBackend(BaseHarnessController):
                     current_ma=cur_6,
                     load_pct=load_6,
                     temp_c=temp_6,
-                    leader_deg=self._virtual_leader_deg,
-                    leader_grip_pct=self._virtual_grip_pct,
+                    leader_deg=active_leader_deg,
+                    leader_grip_pct=active_leader_grip,
                 )
                 out = self.fsm.step(step_in, wall_s=wall_s)
 
@@ -685,9 +852,13 @@ class SimHarnessBackend(BaseHarnessController):
                 if vis_ok:
                     self._trail_mm.append(uw_mm)
                 duty_s = (t0 - self._torque_on_since) if self._torque_on_since is not None else 0.0
-                l_aligned, l_max_diff, l_worst, l_diffs = compute_leader_alignment(
-                    q_meas_deg, self._virtual_leader_deg, max_align_deg=self.cfg.teleop_max_align_deg
+                active_leader_now = (
+                    phys_leader_deg if (leader_source == "physical" and phys_leader_deg is not None) else self._virtual_leader_deg
                 )
+                l_aligned, l_max_diff, l_worst, l_diffs = compute_leader_alignment(
+                    q_meas_deg, active_leader_now, max_align_deg=self.cfg.teleop_max_align_deg
+                )
+                src_label = "实体主臂" if leader_source == "physical" else "虚拟主臂"
                 with self._state_lock:
                     self._snapshot.update(
                         {
@@ -697,16 +868,20 @@ class SimHarnessBackend(BaseHarnessController):
                             "torque_enabled": out.torque_enabled,
                             "cartesian_allowed": out.mode == HarnessMode.HOLD,
                             "leader_connected": True,
-                            "leader_deg": [round(float(x), 2) for x in self._virtual_leader_deg],
+                            "leader_source": leader_source,
+                            "phys_leader_connected": phys_leader is not None,
+                            "phys_leader_port": phys_leader_port,
+                            "phys_leader_msg": phys_leader_msg,
+                            "leader_deg": [round(float(x), 2) for x in active_leader_now],
                             "leader_max_diff_deg": l_max_diff,
                             "leader_worst_joint": l_worst,
                             "leader_joint_diffs_deg": l_diffs,
                             "leader_aligned": bool(l_aligned),
                             "teleop_align_limit_deg": float(self.cfg.teleop_max_align_deg),
                             "leader_status_msg": (
-                                f"虚拟主臂已对齐 (最大差 {l_max_diff:.1f}°)"
+                                f"{src_label}已对齐 (最大差 {l_max_diff:.1f}°)"
                                 if l_aligned
-                                else f"虚拟主臂偏移过大：{l_worst} 差 {l_max_diff:.1f}° > {self.cfg.teleop_max_align_deg:.0f}°"
+                                else f"{src_label}偏移过大：{l_worst} 差 {l_max_diff:.1f}° > {self.cfg.teleop_max_align_deg:.0f}°"
                             ),
                             "event_msg": out.event_msg,
                             "q_deg": [round(float(x), 2) for x in q_meas_deg],
@@ -748,6 +923,11 @@ class SimHarnessBackend(BaseHarnessController):
                 if sleep_s > 0:
                     time.sleep(sleep_s)
         finally:
+            if phys_leader is not None:
+                try:
+                    phys_leader.bus.disconnect(disable_torque=False)
+                except Exception:
+                    pass
             ren3p.close()
             env.close()
 
@@ -1164,6 +1344,10 @@ class RealHarnessBackend(BaseHarnessController):
                             "torque_enabled": out.torque_enabled and (not self.cfg.dry_run),
                             "cartesian_allowed": (out.mode == HarnessMode.HOLD) and (not self.cfg.dry_run),
                             "leader_connected": leader_deg is not None,
+                            "leader_source": "physical",
+                            "phys_leader_connected": leader_deg is not None,
+                            "phys_leader_port": self.cfg.leader_port if leader_deg is not None else "",
+                            "phys_leader_msg": leader_status_msg,
                             "leader_deg": [round(float(x), 2) for x in leader_deg] if leader_deg is not None else None,
                             "leader_max_diff_deg": l_max_diff,
                             "leader_worst_joint": l_worst,
