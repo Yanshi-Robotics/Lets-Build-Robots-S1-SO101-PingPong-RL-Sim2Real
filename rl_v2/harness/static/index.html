@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SO-101 5V RL Ping-Pong Test Harness</title>
+  <link rel="stylesheet" href="/static/css/studio.css" />
+</head>
+<body>
+  <!-- Floating Drag Ghost Ball, Coordinate Tooltip & Non-Blocking Toast Stack -->
+  <div id="dragGhost"></div>
+  <div id="dragTooltip">u=0mm, w=0mm</div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <circle cx="11" cy="10" r="7.5" fill="#D9381E"/>
+          <rect x="9.3" y="16.5" width="3.4" height="5.5" rx="1.4" fill="#C49A6C"/>
+          <circle cx="17.5" cy="7.5" r="3.6" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">SO-101 5V RL Balance Harness</div>
+        <div class="brand-sub" data-i18n="brandSub">CN-2 Direct-Grasp · 开源 Ping-Pong 控制工作台</div>
+      </div>
+      <span id="backendPill" class="badge badge-idle"><span class="dot"></span>STANDBY 待机</span>
+      <span id="modePill" class="badge badge-idle"><span class="dot"></span>STANDBY</span>
+    </div>
+
+    <div class="stepper" aria-label="Workflow steps">
+      <span id="st0" class="step-chip active" data-i18n="st0">0 选模式&amp;检测</span>
+      <span class="step-sep">›</span>
+      <span id="st1" class="step-chip" data-i18n="st1">1 定住/笛卡尔</span>
+      <span class="step-sep">›</span>
+      <span id="st2" class="step-chip" data-i18n="st2">2 遥操定位</span>
+      <span class="step-sep">›</span>
+      <span id="st3" class="step-chip" data-i18n="st3">3 RL 平衡</span>
+    </div>
+
+    <div class="top-right">
+      <div id="timerBox" class="stopwatch">00.0 s</div>
+      <span id="hzBadge" class="hz-chip">0.0 Hz</span>
+      <button id="btnEstop" class="btn-estop" disabled title="Space / H (连接后可用)" data-i18n="estop">■ SPACE 急停定住</button>
+      <button id="langBtn" class="btn-icon btn-lang" title="Switch Chinese / English (L)">EN</button>
+      <button id="btnShortcuts" class="btn-icon" title="Keyboard Shortcuts (?)">?</button>
+      <button id="themeBtn" class="btn-icon" title="Toggle Light / Dark Theme (T)">🌙</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ==================== LEFT MONITOR STAGE ==================== -->
+    <div class="col">
+      <div id="alertBar" class="alert-strip"></div>
+      <div class="status-strip">
+        <div class="msg">
+          <span id="statusDot" class="status-dot standby"></span>
+          <span id="eventMsg">系统待机中 — 请在右侧选择 SIM 或 REAL 并完成系统检测...</span>
+        </div>
+        <div id="armedInfo" class="phase-note"></div>
+      </div>
+
+      <!-- Dual Camera & MuJoCo 3D Viewport Card -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title" data-i18n="dualViewTitle">双路实时视图（腕部红胶皮检测 · MuJoCo 3D 孪生）</h2>
+          <div class="card-head-right">
+            <span id="simDrMeta" class="card-meta">待机未连接</span>
+            <div id="camPresetBar" class="seg-bar seg-bar-xs" role="group" aria-label="3D camera presets">
+              <button class="seg-btn active" data-cam-preset="default" disabled data-i18n="camDefault">标准</button>
+              <button class="seg-btn" data-cam-preset="top" disabled data-i18n="camTop">俯视</button>
+              <button class="seg-btn" data-cam-preset="side" disabled data-i18n="camSide">侧视</button>
+              <button class="seg-btn" data-cam-preset="front" disabled data-i18n="camFront">正面</button>
+            </div>
+            <button id="btnToggleVisionDiag" class="btn btn-xs" disabled title="展开/收起腕部视觉体检面板" data-i18n="visionDiagBtn">🔬 视觉体检</button>
+          </div>
+        </div>
+        <div class="viewport-grid">
+          <div id="vpWrist" class="viewport">
+            <img id="imgWrist" src="/stream/wrist" alt="Wrist Camera Stream" />
+            <span id="wristPill" class="vp-pill"><span class="dot" style="background:var(--brand)"></span>WRIST CAM</span>
+            <span id="wristDistPill" class="vp-pill vp-pill-right">STANDBY</span>
+          </div>
+          <div id="vpMujoco" class="viewport orbitable">
+            <img id="imgMujoco" src="/stream/mujoco" alt="MuJoCo 3D Twin" />
+            <span class="vp-pill"><span class="dot" style="background:var(--cobalt)"></span>MUJOCO 3D TWIN</span>
+            <span id="orbitHint" class="vp-hint">连接后可拖拽旋转 · 滚轮缩放</span>
+          </div>
+        </div>
+
+        <!-- FK Footer: Explicit Blade vs Ungrasped Gripper Semantics -->
+        <div class="fk-footer">
+          <div class="fk-pills">
+            <span id="fkFrameTag" class="fk-frame-tag">系统待机中</span>
+            <span id="fkXyz" class="fk-chip">XYZ: --</span>
+            <span id="fkPitch" class="fk-chip">Pitch: --</span>
+            <span id="fkRoll" class="fk-chip">Roll: --</span>
+          </div>
+          <span id="fkLevelPill" class="badge badge-idle">未连接</span>
+        </div>
+
+        <!-- Real-time Wrist Vision Diagnostics Panel -->
+        <div id="visionDiagBox" class="vision-diag" style="display:none">
+          <div class="vision-diag-top">
+            <span class="vision-diag-title" data-i18n="visionDiagTitle">🔬 腕部视觉实时体检（光照 · 红胶皮 · 白球 HSV）</span>
+            <span id="vdStatusBadge" class="badge badge-idle">待机</span>
+          </div>
+          <div class="vision-diag-grid">
+            <div class="vd-cell"><span class="vd-lbl" data-i18n="vdRedLbl">红胶皮占比</span><span id="vdRedPct" class="vd-val">--</span></div>
+            <div class="vd-cell"><span class="vd-lbl" data-i18n="vdBallLbl">白球半径 / 分数</span><span id="vdBallStat" class="vd-val">--</span></div>
+            <div class="vd-cell"><span class="vd-lbl" data-i18n="vdHsvLbl">白球 HSV 均值</span><span id="vdBallHsv" class="vd-val">--</span></div>
+            <div class="vd-cell"><span class="vd-lbl" data-i18n="vdExpLbl">均亮 / 过曝 / 暗部</span><span id="vdExposure" class="vd-val">--</span></div>
+          </div>
+          <div id="vdHint" class="vision-diag-hint">等待连接后开启腕部视觉体检...</div>
+        </div>
+
+        <!-- Sim Grasp Coaching Strip (Shown only when SIM is connected) -->
+        <div id="simGraspBar" class="grasp-coach" style="display:none">
+          <span id="simGraspHint">正在加载桌面自由球拍与 REST 姿态...</span>
+          <div class="grasp-coach-btns">
+            <button id="btnSimRestDesk" class="btn btn-xs" title="机械臂回 REST 姿态，自由球拍归位桌面支架" data-i18n="btnRestDesk">↺ REST 放回桌面</button>
+            <button id="btnSimQuickReady" class="btn btn-xs btn-violet" title="跳过抓取步骤，直接持拍水平 Ready 定住" data-i18n="btnQuickReady">🏓 快捷持拍到 Ready</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Context-Aware Arena Card: STANDBY Onboarding Canvas / Sim Drag-Drop Stage / Real Top Cam -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title" id="arenaTitle" data-i18n="arenaStandbyTitle">快速上手引导 · STANDBY 待机画布</h2>
+          <span id="ballReadout" class="card-meta">待机中</span>
+        </div>
+
+        <!-- Full-width Crisp STANDBY Onboarding Canvas -->
+        <div id="standbyArenaPanel" class="standby-onboarding">
+          <div class="standby-arena-badge" data-i18n="obBadge">⏸ STANDBY 待机态（零串口 / 零相机 / 零力矩）</div>
+          <div class="ob-steps-grid">
+            <div class="ob-step-card">
+              <div class="ob-step-title" data-i18n="ob1Title">Step 1 · 选择模式并自检</div>
+              <p class="ob-step-body" data-i18n="ob1Body">在右侧顶部选择 SIM 仿真或 REAL 真机，系统自动执行只读系统检测（零硬件写入）。</p>
+            </div>
+            <div class="ob-step-card">
+              <div class="ob-step-title" data-i18n="ob2Title">Step 2 · 持拍与 5 项准入</div>
+              <p class="ob-step-body" data-i18n="ob2Body">遥操抓拍或点「快捷持拍」后，5 项 RL 实时准入全绿即解锁平衡模式与一键调平。</p>
+            </div>
+            <div class="ob-step-card">
+              <div class="ob-step-title" data-i18n="ob3Title">Step 3 · 放球稳球 &amp; 回放</div>
+              <p class="ob-step-body" data-i18n="ob3Body">点击或拖球至红胶皮触发 30 Hz RL 平衡，落球即定住并自动归档 H.264 视频与 5V 曲线。</p>
+            </div>
+          </div>
+          <div class="ob-safety-bar">
+            <span data-i18n="obSafetyNote">🔒 跨模式安全锁：连接后禁止直切 SIM ↔ REAL，必须先点击「断开连接」释放资源。</span>
+            <span class="ob-shortcuts-pill">Space = HOLD · L = 中/EN · ? = Help</span>
+          </div>
+        </div>
+
+        <div id="activeArenaGrid" class="arena-grid" style="display:none">
+          <div class="paddle-stage-wrap">
+            <svg id="paddleStage" class="stage-standby" viewBox="-100 -100 200 218" aria-label="Interactive Ping-Pong Paddle Stage">
+              <defs>
+                <radialGradient id="rubberGrad" cx="42%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#ef4444"/>
+                  <stop offset="68%" stop-color="#dc2626"/>
+                  <stop offset="100%" stop-color="#b91c1c"/>
+                </radialGradient>
+                <linearGradient id="woodGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#d6b488"/>
+                  <stop offset="50%" stop-color="#e9cfa7"/>
+                  <stop offset="100%" stop-color="#caa274"/>
+                </linearGradient>
+                <radialGradient id="ball3d" cx="35%" cy="30%" r="65%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="65%" stop-color="#f1f5f9"/>
+                  <stop offset="100%" stop-color="#cbd5e1"/>
+                </radialGradient>
+              </defs>
+              <path d="M -14,66 L -12,110 Q 0,114 12,110 L 14,66 Z" fill="url(#woodGrad)" stroke="#a98255" stroke-width="1.4"/>
+              <rect x="-15" y="58" width="30" height="12" rx="3" fill="#e5c89f" stroke="#a98255" stroke-width="1"/>
+              <circle cx="0" cy="0" r="76.5" fill="#e7cfa8" stroke="#b59265" stroke-width="1.2"/>
+              <circle cx="0" cy="0" r="74" fill="url(#rubberGrad)"/>
+              <circle cx="0" cy="0" r="60" fill="none" stroke="rgba(255,255,255,0.58)" stroke-dasharray="4,4" stroke-width="1.3"/>
+              <circle cx="0" cy="0" r="30" fill="none" stroke="rgba(255,255,255,0.28)" stroke-dasharray="2,3" stroke-width="1"/>
+              <line x1="-70" y1="0" x2="70" y2="0" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+              <line x1="0" y1="-70" x2="0" y2="70" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+              <text x="0" y="-82" text-anchor="middle" fill="#667085" font-size="8.5" font-weight="700">拍尖 FAR TIP (+w)</text>
+              <text x="-90" y="104" text-anchor="start" fill="#667085" font-size="7.8" font-weight="600">虚线 R=60mm</text>
+              <text x="90" y="104" text-anchor="end" fill="#667085" font-size="7.8" font-weight="600">拍面 R=74mm</text>
+              <polyline id="radarTrail" fill="none" stroke="#fef08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.85" points=""/>
+              <g id="dropPreview" visibility="hidden">
+                <circle id="dropRing" cx="0" cy="0" r="14" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="1.8" stroke-dasharray="3,2"/>
+                <circle id="dropDot" cx="0" cy="0" r="2.5" fill="#10b981"/>
+              </g>
+              <line id="flickLine" x1="0" y1="0" x2="0" y2="0" stroke="#fde047" stroke-width="2.6" stroke-linecap="round" visibility="hidden"/>
+              <g id="radarBallGroup" visibility="hidden" style="cursor:grab">
+                <ellipse id="radarBallShadow" cx="2" cy="4" rx="12" ry="9" fill="rgba(0,0,0,0.26)"/>
+                <circle id="radarBall" cx="0" cy="0" r="13" fill="url(#ball3d)" stroke="#94a3b8" stroke-width="1"/>
+                <circle cx="-4" cy="-4" r="3" fill="rgba(255,255,255,0.85)"/>
+              </g>
+            </svg>
+          </div>
+
+          <div id="simDockPanel" class="sim-dock-panel" style="display:none">
+            <div id="ballTray" class="ball-tray">
+              <div class="ball-cradle">
+                <div id="dockBall" class="draggable-ball" title="按住拖到左侧红色拍面上松手放球">40mm</div>
+              </div>
+              <div>
+                <div style="font-weight:700;font-size:14px;color:var(--ink)" id="dockTitle" data-i18n="dockTitle">按住白球拖到左侧拍面放球</div>
+                <div style="font-size:12px;color:var(--ink-secondary);margin-top:3px" id="dockDesc" data-i18n="dockDesc">
+                  支持拖到或点击红胶皮任意坐标放球；开启 RUN RL 后放球自动触发 5 帧平衡。
+                </div>
+              </div>
+            </div>
+
+            <div class="gesture-list">
+              <div class="gesture-item">
+                <strong>🎯 拖拽 / 点击红胶皮</strong>
+                在任意 (u, w) 精确位置释放物理白球
+              </div>
+              <div class="gesture-item">
+                <strong>💨 拖住球弹拨 / 拖出边缘</strong>
+                拍面内拖拽施加扰动；拖出红边外立刻测「落球定住」
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <label style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink-secondary)">
+                <span style="white-space:nowrap;font-weight:600" data-i18n="dropHeightLbl">放球高度</span>
+                <input id="dropHeightSlider" type="range" min="4" max="35" step="1" value="6" />
+                <span id="dropHeightVal" style="font-family:var(--mono);font-weight:700;color:var(--ink);white-space:nowrap;min-width:44px;text-align:right">6 mm</span>
+              </label>
+              <div class="arena-btn-row">
+                <button id="btnQuickDrop" class="btn btn-sm" data-i18n="btnQuickDrop">⚪ 居中放球</button>
+                <button id="btnEdgeDrop" class="btn btn-sm" data-i18n="btnEdgeDrop">🎯 边缘挑战</button>
+                <button id="btnRandomNudge" class="btn btn-sm" data-i18n="btnRandomNudge">💨 随机扰动</button>
+                <button id="btnRemoveBall" class="btn btn-sm btn-danger-soft" data-i18n="btnRemoveBall">✕ 移走球</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="realTopPanel" style="display:none">
+            <div class="viewport" style="aspect-ratio:16/10">
+              <img id="imgTop" src="/stream/top" alt="Real Top Camera" />
+              <span class="vp-pill"><span class="dot" style="background:var(--emerald)"></span>REAL TOP CAM</span>
+            </div>
+            <div style="margin-top:8px;font-size:12px;color:var(--ink-secondary)" data-i18n="realTopNote">
+              真机模式：先遥操夹紧球拍 → 原地定住调平 → 5 项 RL 准入全绿 → 点「开启 RL 模式」→ 人工轻放白球。
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== RIGHT UNIFIED COMMAND DOCK ==================== -->
+    <div class="col">
+      <!-- STEP 0: Mode Selection, Inline System Check & Collapsible Connected Lock Bar -->
+      <section id="sessionGateCard" class="card session-gate-card">
+        <div class="card-head" style="margin-bottom:8px">
+          <h2 class="card-title"><span class="step-num step-num-accent">0</span> <span data-i18n="step0Title">运行模式与系统检测</span></h2>
+          <span id="connStatusBadge" class="badge badge-idle"><span class="dot"></span>未连接 · 待机</span>
+        </div>
+
+        <!-- Exclusive SIM / REAL Mode Selector (Collapses smoothly once connected; buttons remain locked!) -->
+        <div id="modePickerWrap" class="mode-picker-grid" role="group" aria-label="选择 SIM 或 REAL 运行模式">
+          <button id="btnPickSim" class="mode-pick-btn" title="选择 MuJoCo 物理仿真沙盒并执行系统检测">
+            <span class="pick-icon">🧊</span>
+            <span class="pick-body">
+              <strong data-i18n="simPickTitle">SIM 仿真沙盒</strong>
+              <small data-i18n="simPickSub">MuJoCo 物理 + 可选实体主臂</small>
+            </span>
+          </button>
+          <button id="btnPickReal" class="mode-pick-btn" title="选择 SO-101 5V 真机并执行只读硬件预检">
+            <span class="pick-icon">🦾</span>
+            <span class="pick-body">
+              <strong data-i18n="realPickTitle">REAL 真机</strong>
+              <small data-i18n="realPickSub">5V 从臂 + 双摄只读门禁</small>
+            </span>
+          </button>
+        </div>
+
+        <!-- Compact Single-Row Connected Lock Banner (Saves ~280px vertical height!) -->
+        <div id="connectedBanner" class="connected-banner connected-banner-compact" style="display:none">
+          <div class="connected-banner-row">
+            <div class="connected-banner-info">
+              <span id="connectedModeText" class="connected-mode-txt">✓ SIM 已连接</span>
+              <span class="lock-pill" data-i18n="lockSwitchPill">🔒 切换须先断开</span>
+            </div>
+            <button id="btnDisconnect" class="btn btn-xs btn-danger-inline" data-i18n="btnDisconnectShort">⏏ 断开连接</button>
+          </div>
+          <div id="connectedSubText" class="connected-banner-sub">运行期间禁止直切模式，点击右侧「断开连接」释放资源返回待机态。</div>
+        </div>
+
+        <!-- Inline System Preflight Panel (Active in STANDBY after picking SIM or REAL) -->
+        <div id="sysCheckIdleHint" class="syscheck-idle" data-i18n="syscheckIdle">
+          请点击上方 SIM 仿真沙盒 或 REAL 真机 开始只读系统检测；检测全部 PASS 并连接后，下方控制按钮才会点亮。
+        </div>
+
+        <div id="sysCheckPanel" class="syscheck-panel" style="display:none">
+          <div class="syscheck-head">
+            <span id="pfTargetLabel" class="syscheck-title">系统检测项</span>
+            <span id="pfVerdictBadge" class="badge badge-idle">等待检测</span>
+          </div>
+          <div id="pfSummary" class="pf-summary">正在执行只读系统检测...</div>
+
+          <!-- Collapsible Hardware Config (Shown when REAL is selected) -->
+          <details id="hwConfigBox" class="pf-cfg" style="display:none">
+            <summary>⚙️ 串口、标定目录与 cameras.json 配置（已自动发现，点此修改）</summary>
+            <datalist id="serialPortList"></datalist>
+            <div class="pf-cfg-grid">
+              <div class="pf-field">
+                <label for="cfgFollowerPort">从臂串口 (Follower Port)</label>
+                <input id="cfgFollowerPort" list="serialPortList" placeholder="/dev/ttyACM0" />
+              </div>
+              <div class="pf-field">
+                <label for="cfgLeaderPort">主臂串口 (Leader Port)</label>
+                <input id="cfgLeaderPort" list="serialPortList" placeholder="/dev/ttyACM1（留空跳过）" />
+              </div>
+              <div class="pf-field">
+                <label for="cfgFollowerCal">从臂标定目录</label>
+                <input id="cfgFollowerCal" placeholder="自动发现" />
+              </div>
+              <div class="pf-field">
+                <label for="cfgLeaderCal">主臂标定目录</label>
+                <input id="cfgLeaderCal" placeholder="自动发现" />
+              </div>
+              <div class="pf-field" style="grid-column:1/-1">
+                <label for="cfgCamerasJson">双摄配置文件 (cameras.json)</label>
+                <input id="cfgCamerasJson" placeholder="自动发现" />
+              </div>
+            </div>
+          </details>
+
+          <div id="pfList" class="pf-list pf-list-compact"></div>
+
+          <div class="syscheck-actions">
+            <button id="btnReprobe" class="btn btn-sm" data-i18n="btnReprobe">🔄 重新检测</button>
+            <button id="btnConnectDryRun" class="btn btn-sm" style="display:none" disabled data-i18n="btnDryRun">👁️ 只读体检</button>
+            <button id="btnConnectPrimary" class="btn btn-primary-rl" style="flex:1;padding:9px 12px;font-size:13px" disabled>
+              ▶ 检测 PASS 后连接启动
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DOWNSTREAM CONTROL CARDS (Greyed out & fully disabled until connected!) -->
+      <div id="downstreamControls" class="downstream-controls standby-locked">
+        <!-- Primary Operator Deck -->
+        <section class="card">
+          <div class="card-head" style="margin-bottom:10px">
+            <h2 class="card-title" data-i18n="deckTitle">控制模式（非遥操即定住 · 前后端双校验）</h2>
+          </div>
+
+          <div class="action-row">
+            <button id="btnHold" class="btn btn-hold" disabled title="连接后可用">
+              <span class="step-num">1</span> <span data-i18n="btnHoldTxt">原地定住 HOLD</span>
+            </button>
+            <button id="btnTeleop" class="btn btn-teleop" disabled title="需连接且主从偏差 ≤ 15°">
+              <span class="step-num">2</span> <span data-i18n="btnTeleopTxt">切换遥操 TELEOP</span>
+            </button>
+          </div>
+
+          <!-- Live Leader-Follower Alignment Gate Indicator + Visual 0-15 deg Meter -->
+          <div id="leaderAlignBox" class="align-box">
+            <div class="align-top">
+              <span id="leaderAlignText">待机未连接（零串口占用）</span>
+              <span id="leaderAlignDeg" style="font-family:var(--mono);white-space:nowrap">--° / 15°</span>
+            </div>
+            <div class="align-meter-track" aria-hidden="true">
+              <div id="leaderAlignMeterFill" class="align-meter-fill" style="width:0%"></div>
+            </div>
+            <div id="leaderSrcSub" class="align-sub" style="display:none"></div>
+            <div id="leaderJointPills" class="align-joints" style="display:none"></div>
+            <div class="align-actions">
+              <div id="simLeaderSrcSeg" class="seg-bar" style="display:none">
+                <button id="btnSrcPhys" class="seg-btn" style="padding:3px 7px;font-size:11px">🦾 实体主臂</button>
+                <button id="btnSrcVirt" class="seg-btn active" style="padding:3px 7px;font-size:11px">🎚️ 虚拟滑块</button>
+              </div>
+              <button id="btnCheckLeader" class="btn btn-xs" style="display:none">🔄 检测实体主臂</button>
+              <button id="btnSimSnapLeader" class="btn btn-xs" style="display:none">🧲 同步仿真臂到主臂</button>
+              <button id="btnSimReady" class="btn btn-xs btn-violet" style="display:none">🏓 快捷持拍</button>
+              <button id="btnSimAlign" class="btn btn-xs" style="display:none">🎯 对齐虚拟主臂</button>
+              <button id="btnSimOffset" class="btn btn-xs" style="display:none">⚡ 模拟偏移 +24°</button>
+            </div>
+          </div>
+
+          <!-- Strict RUN RL Real-time Admission Checklist -->
+          <div id="rlReadinessBox" class="rl-gate-box">
+            <div class="rl-gate-head">
+              <span class="rl-gate-title" data-i18n="rlGateTitle">RL 平衡实时准入清单</span>
+              <span id="rlGateCount" class="rl-gate-count">0/5 就绪</span>
+            </div>
+            <div id="rlReadinessList" class="rl-gate-list"></div>
+            <div id="rlBlockerHint" class="rl-blocker-hint" style="display:none"></div>
+          </div>
+
+          <button id="btnRunRl" class="btn btn-primary-rl" disabled>
+            <span class="step-num">3</span> <span id="btnRunRlLabel">开启 RL 平衡模式（等待连接）</span>
+          </button>
+
+          <div id="rlProgressWrap" class="rl-progress-wrap">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--violet)">
+              <span id="rlProgressLabel">重力下垂自校准中...</span>
+              <span id="rlProgressPct" style="font-family:var(--mono)">0%</span>
+            </div>
+            <div class="rl-progress-bar"><div id="rlProgressFill" class="rl-progress-fill"></div></div>
+          </div>
+
+          <div style="margin-top:10px">
+            <div class="opt-row">
+              <span data-i18n="mapperLbl">视觉映射器</span>
+              <div class="seg-bar">
+                <button id="segPoly2" class="seg-btn active" disabled>Poly2 零延迟</button>
+                <button id="segMlp" class="seg-btn" disabled>MLP 3帧</button>
+              </div>
+            </div>
+            <div class="opt-row">
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer">
+                <input id="chkAuto10" type="checkbox" disabled />
+                <span data-i18n="auto10Lbl">满 10.0 s 达标后自动定住（取消则最久稳到 30 s）</span>
+              </label>
+            </div>
+          </div>
+
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+            <button id="btnTorqueOff" class="btn btn-danger-soft" disabled>
+              <span class="step-num">4</span> <span data-i18n="btnTorqueOffTxt">手托球拍后安全卸力（Torque OFF）</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Consolidated 3-Tab Engineering Toolbox Card with ALWAYS-VISIBLE 5V Health Mini-Strip -->
+        <section class="card">
+          <!-- Always-Visible 5V Mini Health Bar -->
+          <div id="miniHealthStrip" class="mini-health-strip">
+            <div class="mini-health-items">
+              <span class="mini-h-tag">5V</span>
+              <span id="miniVolt" class="mini-h-val">-- V</span>
+              <span class="mini-h-sep">·</span>
+              <span id="miniTemp" class="mini-h-val">-- °C</span>
+              <span class="mini-h-sep">·</span>
+              <span id="miniLoad" class="mini-h-val">Load --%</span>
+              <span class="mini-h-sep">·</span>
+              <span id="miniDuty" class="mini-h-val">00:00</span>
+            </div>
+            <span id="gripLockBadge" class="badge badge-idle">F6 --</span>
+          </div>
+
+          <div class="card-head" style="margin-bottom:10px">
+            <div class="seg-bar">
+              <button id="tabCartBtn" class="seg-btn active" disabled data-i18n="tabCart">笛卡尔微调</button>
+              <button id="tabTelemBtn" class="seg-btn" disabled data-i18n="tabTelem">5V 舵机遥测</button>
+              <button id="tabSimBtn" class="seg-btn" style="display:none" disabled data-i18n="tabSim">虚拟主臂</button>
+            </div>
+            <button id="btnLevelPaddle" class="btn btn-sm btn-violet" disabled data-i18n="btnLevel">⚖️ 一键调平</button>
+          </div>
+
+          <!-- Tab 1: Cartesian Nudge & Leveling -->
+          <div id="tabCart">
+            <div id="cartGateBar" class="cart-gate locked">
+              <span id="cartGateText">🔒 待机未连接 · 笛卡尔控制已锁定</span>
+            </div>
+            <div class="level-bar">
+              <span id="levelLabel" style="color:var(--ink-secondary);font-weight:600">当前拍面水平度</span>
+              <span id="levelReadout" style="font-family:var(--mono);font-weight:700">--</span>
+            </div>
+            <div id="cartNudgePad" class="nudge-pad">
+              <button class="btn" disabled data-cart-kind="xyz" data-nudge='{"dx_mm":5}'>X +5mm 前</button>
+              <button class="btn" disabled data-cart-kind="xyz" data-nudge='{"dy_mm":5}'>Y +5mm 左</button>
+              <button class="btn" disabled data-cart-kind="xyz" data-nudge='{"dz_mm":5}'>Z +5mm 上</button>
+              <button class="btn" disabled data-cart-kind="xyz" data-nudge='{"dx_mm":-5}'>X -5mm 后</button>
+              <button class="btn" disabled data-cart-kind="xyz" data-nudge='{"dy_mm":-5}'>Y -5mm 右</button>
+              <button class="btn" disabled data-cart-kind="xyz" data-nudge='{"dz_mm":-5}'>Z -5mm 下</button>
+              <button class="btn" disabled data-cart-kind="tilt" data-nudge='{"dpitch_deg":1}'>Pitch +1°</button>
+              <button class="btn" disabled data-cart-kind="tilt" data-nudge='{"droll_deg":1}'>Roll +1°</button>
+              <button class="btn" disabled data-cart-kind="tilt" data-nudge='{"dpitch_deg":-1}'>Pitch -1°</button>
+              <button class="btn" disabled data-cart-kind="tilt" data-nudge='{"droll_deg":-1}'>Roll -1°</button>
+              <button class="btn" disabled data-cart-kind="tilt" data-nudge='{"dpitch_deg":2}'>Pitch +2°</button>
+              <button class="btn" disabled data-cart-kind="tilt" data-nudge='{"droll_deg":2}'>Roll +2°</button>
+            </div>
+            <div style="margin-top:8px;font-size:11.5px;color:var(--ink-muted)" data-i18n="cartFootHint">
+              HOLD 态解锁 XYZ（未持拍控制夹爪末端）；持拍后解锁 Pitch/Roll 与「一键调平」，严守 wrist_flex ≤ +85°。
+            </div>
+          </div>
+
+          <!-- Tab 2: Detailed 5V Servo Telemetry & Per-Joint Load Bars -->
+          <div id="tabTelem" style="display:none">
+            <div class="kpi-grid">
+              <div class="kpi"><div class="lbl" data-i18n="kpiVoltLbl">5V 最低电压</div><div id="kpiVolt" class="val">-- V</div></div>
+              <div class="kpi"><div class="lbl" data-i18n="kpiTempLbl">最高舵机温度</div><div id="kpiTemp" class="val">-- °C</div></div>
+              <div class="kpi"><div class="lbl" data-i18n="kpiLoadLbl">肘部实时负载</div><div id="kpiLoad" class="val">-- %</div></div>
+              <div class="kpi"><div class="lbl" data-i18n="kpiDutyLbl">连续通电（3-5分冷）</div><div id="kpiDuty" class="val">00:00</div></div>
+            </div>
+            <div id="jointList" class="joint-list"></div>
+          </div>
+
+          <!-- Tab 3: Sim Virtual Leader Sliders -->
+          <div id="tabSim" style="display:none">
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px">
+              <button id="btnSimTabRest" class="btn btn-sm" disabled>↺ 回 REST 抓拍</button>
+              <button id="btnSimTabReady" class="btn btn-sm btn-violet" disabled>🏓 快捷持拍 Ready</button>
+              <button id="btnSimTabRand" class="btn btn-sm" disabled>🎲 随机抓姿</button>
+            </div>
+            <div style="font-size:11.5px;color:var(--ink-muted);margin:6px 0 4px">
+              虚拟主臂 6 轴滑块（切入「2 切换遥操 TELEOP」后拖动可抓取桌面球拍）：
+            </div>
+            <div id="simSliders"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== FULL-WIDTH RUN HISTORY LEDGER ==================== -->
+    <section class="card ledger-card">
+      <div class="card-head">
+        <div class="ledger-head-left">
+          <h2 class="card-title" data-i18n="ledgerTitle">实验 Run 记录台账（点击任意行回看 H.264 视频 &amp; 5V 遥测曲线）</h2>
+          <div id="ledgerSummaryBar" class="ledger-summary-bar">
+            <span class="summary-chip">Runs: <strong id="sumTotalRuns">0</strong></span>
+            <span class="summary-chip">PASS ≥10s: <strong id="sumPassRate">--</strong></span>
+            <span class="summary-chip">Best: <strong id="sumBestSec">--</strong></span>
+          </div>
+        </div>
+        <div class="ledger-head-right">
+          <div id="ledgerFilterBar" class="seg-bar seg-bar-xs" role="group" aria-label="Filter runs">
+            <button class="seg-btn active" data-run-filter="all">All</button>
+            <button class="seg-btn" data-run-filter="pass">PASS ≥10s</button>
+            <button class="seg-btn" data-run-filter="drop">DROP</button>
+            <button class="seg-btn" data-run-filter="sim">SIM</button>
+            <button class="seg-btn" data-run-filter="real">REAL</button>
+          </div>
+          <span id="sessionPath" class="card-meta" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+          <a href="/api/runs/csv" class="btn btn-sm" style="text-decoration:none" data-i18n="exportCsv">⬇ 导出 CSV</a>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="runs">
+          <thead>
+            <tr>
+              <th>Run</th><th>时间</th><th>模式 / 视觉</th><th>稳球时长</th><th>判定</th>
+              <th>终距</th><th>最低电压</th><th>峰值电流</th><th>肘负载</th><th>最高温</th><th>备注</th><th>回放</th>
+            </tr>
+          </thead>
+          <tbody id="runsBody">
+            <tr><td colspan="12" style="text-align:center;color:var(--ink-muted);padding:18px">尚无测试记录 — 在右侧连接 SIM 或 REAL 后，持拍且 5 项准入全绿即可开启 RL 自动建档。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Run Video & Synchronized Telemetry Curves Replay Modal -->
+  <div id="runReplayModal" class="modal-bg">
+    <div class="modal-replay">
+      <div class="pf-head">
+        <h3>
+          <span data-i18n="replayTitle">🎬 实验 Run 回放与调参曲线对比</span>
+          <select id="replayRunSelect" class="replay-select" aria-label="选择回放的 Run"></select>
+        </h3>
+        <button id="btnCloseReplay" class="btn-icon" title="关闭">✕</button>
+      </div>
+
+      <div id="replayKpis" class="replay-kpi-row"></div>
+
+      <div class="replay-body">
+        <div class="replay-video-col">
+          <div class="replay-stream-bar">
+            <div class="seg-bar">
+              <button id="btnReplayWrist" class="seg-btn active" data-i18n="replayWrist">腕部检测视频</button>
+              <button id="btnReplayTop" class="seg-btn" style="display:none" data-i18n="replayTop">顶摄视频</button>
+            </div>
+            <div id="replaySpeedBar" class="seg-bar seg-bar-xs" role="group" aria-label="Playback speed">
+              <button class="seg-btn" data-speed="0.25">0.25×</button>
+              <button class="seg-btn" data-speed="0.5">0.5×</button>
+              <button class="seg-btn active" data-speed="1">1×</button>
+            </div>
+            <span id="replayTimeCursor" class="card-meta">t = 0.00 s</span>
+          </div>
+          <div class="replay-video-wrap">
+            <video id="replayVideo" controls playsinline preload="metadata"></video>
+            <div id="replayNoVideo" class="replay-no-video" style="display:none">该 Run 未录制视频文件</div>
+          </div>
+          <div id="replayReason" class="replay-reason"></div>
+        </div>
+
+        <div class="replay-charts-col">
+          <div class="replay-cursor-strip" id="replayCursorReadout">点击下方任意曲线位置可直接跳转对应视频帧</div>
+          <div id="replayCharts" class="replay-charts-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Overlay -->
+  <div id="shortcutsModal" class="modal-bg">
+    <div class="modal modal-neutral">
+      <div class="pf-head" style="margin-bottom:12px">
+        <h3 style="color:var(--ink)" data-i18n="scTitle">⌨️ 快捷键速查</h3>
+        <button id="btnCloseShortcuts" class="btn-icon" title="Close">✕</button>
+      </div>
+      <div class="shortcut-list">
+        <div class="shortcut-row"><span data-i18n="scHold">紧急原地定住（HOLD）</span><kbd>Space</kbd> / <kbd>H</kbd></div>
+        <div class="shortcut-row"><span data-i18n="scLang">切换 中文 / English 界面</span><kbd>L</kbd></div>
+        <div class="shortcut-row"><span data-i18n="scTheme">切换浅色 / 深色主题</span><kbd>T</kbd></div>
+        <div class="shortcut-row"><span data-i18n="scHelp">打开 / 关闭快捷键面板</span><kbd>?</kbd></div>
+        <div class="shortcut-row"><span data-i18n="scEsc">关闭当前弹窗</span><kbd>Esc</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safe Disconnect Confirmation Modal (Shown in REAL when torque is ON) -->
+  <div id="disconnectModal" class="modal-bg">
+    <div class="modal">
+      <h3 data-i18n="disModalTitle">⚠️ 断开真机连接安全提示</h3>
+      <p data-i18n="disModalBody">当前真机舵机处于上电定住状态。断开返回待机页时系统会保持舵机当前力矩不掉电以防悬空球拍坠落；如需彻底卸力，请先单手托稳球拍再点击「4 安全卸力」。</p>
+      <div class="action-row" style="margin-bottom:0">
+        <button id="btnCancelDisconnect" class="btn" data-i18n="btnKeepConn">取消（保持连接）</button>
+        <button id="btnConfirmDisconnect" class="btn btn-estop" style="justify-content:center" data-i18n="btnConfirmDis">确认断开并返回待机</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Two-Step Safety Torque-OFF Confirmation Modal -->
+  <div id="torqueModal" class="modal-bg">
+    <div class="modal">
+      <h3 data-i18n="tqModalTitle">⚠️ 安全确认：即将关闭舵机力矩</h3>
+      <p data-i18n="tqModalBody">当前机械臂可能处于悬空持拍状态。请确认你已单手稳稳托住机械臂与球拍（或已平稳放回桌面），否则关闭力矩会导致 118 g 球拍自由下坠。</p>
+      <div class="action-row" style="margin-bottom:0">
+        <button id="btnCancelTorque" class="btn" data-i18n="btnCancelTq">取消（继续 HOLD）</button>
+        <button id="btnConfirmTorque" class="btn btn-estop" style="justify-content:center" data-i18n="btnConfirmTq">我已手托稳，确认卸力</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

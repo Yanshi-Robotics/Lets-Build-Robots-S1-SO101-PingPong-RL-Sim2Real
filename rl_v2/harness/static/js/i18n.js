@@ -1,0 +1,211 @@
+/** Zero-dependency bilingual (zh / en) UI translator persisted in localStorage. */
+
+const STORAGE_KEY = "so101_harness_lang";
+
+const DICT = {
+  zh: {
+    brandSub: "CN-2 Direct-Grasp · 开源 Ping-Pong 控制工作台",
+    st0: "0 选模式&检测",
+    st1: "1 定住/笛卡尔",
+    st2: "2 遥操定位",
+    st3: "3 RL 平衡",
+    estop: "■ SPACE 急停定住",
+    dualViewTitle: "双路实时视图（腕部红胶皮检测 · MuJoCo 3D 孪生）",
+    camDefault: "标准",
+    camTop: "俯视",
+    camSide: "侧视",
+    camFront: "正面",
+    visionDiagBtn: "🔬 视觉体检",
+    visionDiagTitle: "🔬 腕部视觉实时体检（光照 · 红胶皮 · 白球 HSV）",
+    vdRedLbl: "红胶皮占比",
+    vdBallLbl: "白球半径 / 分数",
+    vdHsvLbl: "白球 HSV 均值",
+    vdExpLbl: "均亮 / 过曝 / 暗部",
+    btnRestDesk: "↺ REST 放回桌面",
+    btnQuickReady: "🏓 快捷持拍到 Ready",
+    arenaStandbyTitle: "快速上手引导 · STANDBY 待机画布",
+    arenaSimTitle: "交互放球台 & 拍面实时雷达",
+    arenaRealTitle: "拍面 2D 实时球轨雷达 & 顶摄视角",
+    obBadge: "⏸ STANDBY 待机态（零串口 / 零相机 / 零力矩）",
+    ob1Title: "Step 1 · 选择模式并自检",
+    ob1Body: "在右侧顶部选择 SIM 仿真或 REAL 真机，系统自动执行只读系统检测（零硬件写入）。",
+    ob2Title: "Step 2 · 持拍与 5 项准入",
+    ob2Body: "遥操抓拍或点「快捷持拍」后，5 项 RL 实时准入全绿即解锁平衡模式与一键调平。",
+    ob3Title: "Step 3 · 放球稳球 & 回放",
+    ob3Body: "点击或拖球至红胶皮触发 30 Hz RL 平衡，落球即定住并自动归档 H.264 视频与 5V 曲线。",
+    obSafetyNote: "🔒 跨模式安全锁：连接后禁止直切 SIM ↔ REAL，必须先点击「断开连接」释放资源。",
+    dockTitle: "按住白球拖到左侧拍面放球",
+    dockDesc: "支持拖到或点击红胶皮任意坐标放球；开启 RUN RL 后放球自动触发 5 帧平衡。",
+    dropHeightLbl: "放球高度",
+    btnQuickDrop: "⚪ 居中放球",
+    btnEdgeDrop: "🎯 边缘挑战",
+    btnRandomNudge: "💨 随机扰动",
+    btnRemoveBall: "✕ 移走球",
+    realTopNote: "真机模式：先遥操夹紧球拍 → 原地定住调平 → 5 项 RL 准入全绿 → 点「开启 RL 模式」→ 人工轻放白球。",
+    step0Title: "运行模式与系统检测",
+    simPickTitle: "SIM 仿真沙盒",
+    simPickSub: "MuJoCo 物理 + 可选实体主臂",
+    realPickTitle: "REAL 真机",
+    realPickSub: "5V 从臂 + 双摄只读门禁",
+    syscheckIdle: "请点击上方 SIM 仿真沙盒 或 REAL 真机 开始只读系统检测；检测全部 PASS 并连接后，下方控制按钮才会点亮。",
+    btnReprobe: "🔄 重新检测",
+    btnDryRun: "👁️ 只读体检",
+    btnDisconnectShort: "⏏ 断开连接",
+    lockSwitchPill: "🔒 切换须先断开",
+    deckTitle: "控制模式（非遥操即定住 · 前后端双校验）",
+    btnHoldTxt: "原地定住 HOLD",
+    btnTeleopTxt: "切换遥操 TELEOP",
+    rlGateTitle: "RL 平衡实时准入清单",
+    mapperLbl: "视觉映射器",
+    auto10Lbl: "满 10.0 s 达标后自动定住（取消则最久稳到 30 s）",
+    btnTorqueOffTxt: "手托球拍后安全卸力（Torque OFF）",
+    tabCart: "笛卡尔微调",
+    tabTelem: "5V 舵机遥测",
+    tabSim: "虚拟主臂",
+    btnLevel: "⚖️ 一键调平",
+    cartFootHint: "HOLD 态解锁 XYZ（未持拍控制夹爪末端）；持拍后解锁 Pitch/Roll 与「一键调平」，严守 wrist_flex ≤ +85°。",
+    kpiVoltLbl: "5V 最低电压",
+    kpiTempLbl: "最高舵机温度",
+    kpiLoadLbl: "肘部实时负载",
+    kpiDutyLbl: "连续通电（3-5分冷）",
+    ledgerTitle: "实验 Run 记录台账（点击任意行回看 H.264 视频 & 5V 遥测曲线）",
+    exportCsv: "⬇ 导出 CSV",
+    replayTitle: "🎬 实验 Run 回放与调参曲线对比",
+    replayWrist: "腕部检测视频",
+    replayTop: "顶摄视频",
+    replaySpeed: "倍速",
+    scTitle: "⌨️ 快捷键速查",
+    scHold: "紧急原地定住（HOLD）",
+    scLang: "切换 中文 / English 界面",
+    scTheme: "切换浅色 / 深色主题",
+    scHelp: "打开 / 关闭快捷键面板",
+    scEsc: "关闭当前弹窗",
+    disModalTitle: "⚠️ 断开真机连接安全提示",
+    disModalBody: "当前真机舵机处于上电定住状态。断开返回待机页时系统会保持舵机当前力矩不掉电以防悬空球拍坠落；如需彻底卸力，请先单手托稳球拍再点击「4 安全卸力」。",
+    btnKeepConn: "取消（保持连接）",
+    btnConfirmDis: "确认断开并返回待机",
+    tqModalTitle: "⚠️ 安全确认：即将关闭舵机力矩",
+    tqModalBody: "当前机械臂可能处于悬空持拍状态。请确认你已单手稳稳托住机械臂与球拍（或已平稳放回桌面），否则关闭力矩会导致 118 g 球拍自由下坠。",
+    btnCancelTq: "取消（继续 HOLD）",
+    btnConfirmTq: "我已手托稳，确认卸力",
+  },
+  en: {
+    brandSub: "CN-2 Direct-Grasp · Open-Source Ping-Pong Test Studio",
+    st0: "0 Mode & Check",
+    st1: "1 HOLD / Cart",
+    st2: "2 Teleop",
+    st3: "3 RL Balance",
+    estop: "■ SPACE HOLD",
+    dualViewTitle: "Dual Live Viewports (Wrist Vision · MuJoCo 3D Twin)",
+    camDefault: "Std",
+    camTop: "Top",
+    camSide: "Side",
+    camFront: "Front",
+    visionDiagBtn: "🔬 Vision Diag",
+    visionDiagTitle: "🔬 Live Wrist Vision Diagnostics (Exposure · Red Rubber · Ball HSV)",
+    vdRedLbl: "Red Rubber %",
+    vdBallLbl: "Ball R / Score",
+    vdHsvLbl: "Ball HSV Mean",
+    vdExpLbl: "Luma / Over / Dark",
+    btnRestDesk: "↺ Rest on Desk",
+    btnQuickReady: "🏓 Quick Grasp Ready",
+    arenaStandbyTitle: "Quick-Start Guide · STANDBY Canvas",
+    arenaSimTitle: "Interactive Drop Arena & 2D Paddle Radar",
+    arenaRealTitle: "2D Ball Radar & Real Top Camera",
+    obBadge: "⏸ STANDBY (Zero Serial Ports · Zero Cameras · Zero Torque)",
+    ob1Title: "Step 1 · Pick Mode & Preflight",
+    ob1Body: "Choose SIM or REAL on the right; read-only preflight validates weights, runtime, and safety gates.",
+    ob2Title: "Step 2 · Grasp & 5-Item RL Gate",
+    ob2Body: "Grasp via Teleop or click Quick Grasp; all 5 RL readiness checks turn green to unlock RL & Leveling.",
+    ob3Title: "Step 3 · Drop Ball & Replay",
+    ob3Body: "Drop a 40 mm ball on the red rubber for 30 Hz RL balancing with H.264 video & 5V telemetry replay.",
+    obSafetyNote: "🔒 Exclusive Mode Lock: Disconnect first to return to STANDBY before switching SIM ↔ REAL.",
+    dockTitle: "Drag the 40 mm ball onto the red paddle",
+    dockDesc: "Drag or click anywhere on the red rubber to release the ball; arm RUN RL first for 5-frame auto balance.",
+    dropHeightLbl: "Drop Height",
+    btnQuickDrop: "⚪ Center",
+    btnEdgeDrop: "🎯 Edge Test",
+    btnRandomNudge: "💨 Perturb",
+    btnRemoveBall: "✕ Remove",
+    realTopNote: "Real mode: Teleop grasp paddle → HOLD & level → 5/5 RL gates green → Start RL → gently place white ball.",
+    step0Title: "Runtime Mode & System Check",
+    simPickTitle: "SIM Sandbox",
+    simPickSub: "MuJoCo physics + optional Leader",
+    realPickTitle: "REAL 5V Robot",
+    realPickSub: "5V Follower + read-only gate",
+    syscheckIdle: "Select SIM Sandbox or REAL Robot above to run read-only preflight. Downstream controls unlock after PASS + Connect.",
+    btnReprobe: "🔄 Re-check",
+    btnDryRun: "👁️ Dry-Run",
+    btnDisconnectShort: "⏏ Disconnect",
+    lockSwitchPill: "🔒 Disconnect to Switch",
+    deckTitle: "Control State Machine (Dual-Validated)",
+    btnHoldTxt: "HOLD Position",
+    btnTeleopTxt: "TELEOP Mode",
+    rlGateTitle: "Live RL Admission Checklist",
+    mapperLbl: "Vision Mapper",
+    auto10Lbl: "Auto-HOLD at 10.0 s PASS (unchecked runs up to 30 s)",
+    btnTorqueOffTxt: "Hand-Supported Safe Torque OFF",
+    tabCart: "Cartesian",
+    tabTelem: "5V Servos",
+    tabSim: "Virtual Leader",
+    btnLevel: "⚖️ Auto-Level",
+    cartFootHint: "HOLD unlocks XYZ (gripper tip if ungrasped); grasping unlocks Pitch/Roll & Auto-Level (wrist_flex ≤ +85°).",
+    kpiVoltLbl: "Min 5V Bus",
+    kpiTempLbl: "Max Servo Temp",
+    kpiLoadLbl: "Elbow Load",
+    kpiDutyLbl: "Duty (Cool 3-5m)",
+    ledgerTitle: "Experiment Run Ledger (Click any row for H.264 video & 5V telemetry replay)",
+    exportCsv: "⬇ Export CSV",
+    replayTitle: "🎬 Run Replay & Telemetry Curve Comparison",
+    replayWrist: "Wrist Video",
+    replayTop: "Top Video",
+    replaySpeed: "Speed",
+    scTitle: "⌨️ Keyboard Shortcuts",
+    scHold: "Emergency Hold (HOLD)",
+    scLang: "Toggle Chinese / English UI",
+    scTheme: "Toggle Light / Dark Theme",
+    scHelp: "Open / Close Shortcuts Overlay",
+    scEsc: "Close Active Modal",
+    disModalTitle: "⚠️ Disconnect Real Robot Safely",
+    disModalBody: "Follower servos currently have torque ON. Disconnecting to STANDBY preserves holding torque so the suspended paddle will not drop. Support the paddle by hand and click Safe Torque OFF to relax motors.",
+    btnKeepConn: "Cancel (Stay Connected)",
+    btnConfirmDis: "Disconnect to STANDBY",
+    tqModalTitle: "⚠️ Confirm Safe Torque OFF",
+    tqModalBody: "Support the robot arm and 118 g paddle firmly with one hand (or rest it on the desk) before disabling torque.",
+    btnCancelTq: "Cancel (Keep HOLD)",
+    btnConfirmTq: "Hand Supported — Torque OFF",
+  },
+};
+
+let currentLang = "zh";
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved === "zh" || saved === "en") currentLang = saved;
+} catch (_) {}
+
+export function getLang() {
+  return currentLang;
+}
+
+export function t(key) {
+  return (DICT[currentLang] && DICT[currentLang][key]) || DICT.zh[key] || key;
+}
+
+export function applyStaticTranslations() {
+  document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.getAttribute("data-i18n");
+    if (k) el.textContent = t(k);
+  });
+  const langBtn = document.getElementById("langBtn");
+  if (langBtn) langBtn.textContent = currentLang === "zh" ? "EN" : "中文";
+}
+
+export function toggleLang() {
+  currentLang = currentLang === "zh" ? "en" : "zh";
+  try {
+    localStorage.setItem(STORAGE_KEY, currentLang);
+  } catch (_) {}
+  applyStaticTranslations();
+  return currentLang;
+}
