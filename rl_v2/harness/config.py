@@ -59,6 +59,7 @@ class HarnessConfig:
     gripper_torque_limit: int = 300
 
     # RL Trigger & Safety Guardrails
+    teleop_max_align_deg: float = 15.0  # Refuse TELEOP whenever max|leader - follower| > 15 deg
     action_scale_rad: float = 0.04
     sag_cal_s: float = 1.5  # Static gravity-sag feed-forward calibration inside RL_ARMED
     arm_consec_frames: int = 5  # 5 consecutive white-ball detections -> RL_ACTIVE

@@ -87,6 +87,12 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/state":
             self._send_json(srv.controller.get_snapshot())
             return
+        if path == "/api/hardware_config":
+            if hasattr(srv.controller, "get_hardware_config"):
+                self._send_json(srv.controller.get_hardware_config())
+            else:
+                self._send_json({"discovered_ports": []})
+            return
         if path == "/api/runs":
             self._send_json({"session_dir": str(srv.controller.session_dir), "runs": srv.controller.list_runs()})
             return
@@ -124,6 +130,37 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
             body = self._read_json()
         except Exception as exc:
             self._send_json({"ok": False, "msg": f"Invalid JSON: {exc}"}, status=400)
+            return
+
+        if path == "/api/preflight":
+            if hasattr(srv.controller, "run_preflight"):
+                res = srv.controller.run_preflight(
+                    deep_probe=bool(body.get("deep_probe", True)),
+                    updates=body.get("config") if isinstance(body.get("config"), dict) else None,
+                )
+                self._send_json(res, status=200)
+            else:
+                self._send_json({"verdict": "SHALL_NOT_PASS", "can_enter_real": False, "summary": "当前实例未启用模式切换管理器。", "items": []}, status=400)
+            return
+
+        if path == "/api/switch_mode":
+            if hasattr(srv.controller, "switch_mode"):
+                res = srv.controller.switch_mode(
+                    str(body.get("mode", "")),
+                    dry_run=bool(body.get("dry_run", False)),
+                    updates=body.get("config") if isinstance(body.get("config"), dict) else None,
+                )
+                self._send_json(res, status=200 if res.get("ok") else 400)
+            else:
+                self._send_json({"ok": False, "msg": "当前实例不支持热切 SIM/REAL 模式。"}, status=400)
+            return
+
+        if path == "/api/hardware_config":
+            if hasattr(srv.controller, "update_hardware_config"):
+                res = srv.controller.update_hardware_config(body)
+                self._send_json(res, status=200)
+            else:
+                self._send_json({"ok": False, "msg": "当前实例不支持动态修改硬件配置。"}, status=400)
             return
 
         if path == "/api/cmd":

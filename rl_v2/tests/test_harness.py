@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -18,9 +19,11 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from rl_v2.env_cn2 import load_nominal_ready_q_rad
-from rl_v2.harness.backends import SimHarnessBackend
+from rl_v2.harness.backends import BaseHarnessController, SimHarnessBackend
 from rl_v2.harness.cartesian_ik import CartesianLeveler
 from rl_v2.harness.config import HarnessConfig, resolve_default_weights_dir
+from rl_v2.harness.manager import HarnessSessionManager
+from rl_v2.harness.preflight import run_real_hardware_preflight
 from rl_v2.harness.server import HarnessHTTPServer
 from rl_v2.harness.state_machine import BalanceHarnessFSM, HarnessMode, StepInput
 
@@ -263,3 +266,205 @@ def test_sim_backend_and_http_api_end_to_end():
             srv.server_close()
             t_http.join(timeout=2.0)
             backend.stop()
+
+
+def test_fsm_refuses_teleop_from_hold_when_leader_misaligned_or_missing():
+    """Verify strict workflow rules:
+    1) Coming from HOLD (torque already ON!), TELEOP MUST still be refused when Leader is missing or > 15 deg away.
+    2) Cartesian set_hold_target MUST be refused in TELEOP and allowed ONLY in HOLD.
+    """
+    cfg = HarnessConfig(teleop_max_align_deg=15.0)
+    fsm = BalanceHarnessFSM(cfg, policy_fn=lambda obs: np.zeros(5, dtype=np.float32))
+    q0 = np.array([0.0, -64.0, 16.0, 72.0, -85.0])
+
+    ok, _ = fsm.enter_hold(q0, 15.0)
+    assert ok and fsm.mode == HarnessMode.HOLD and fsm.torque_enabled
+
+    # Leader missing -> refused, stays in HOLD
+    ok, msg = fsm.enter_teleop(q0, 15.0, leader_deg=None)
+    assert not ok and fsm.mode == HarnessMode.HOLD and "主臂" in msg
+
+    # Leader > 15 deg away EVEN WHILE torque_enabled=True in HOLD -> refused, stays in HOLD!
+    ok, msg = fsm.enter_teleop(q0, 15.0, leader_deg=q0 + np.array([0.0, 0.0, 22.0, 0.0, 0.0]))
+    assert not ok and fsm.mode == HarnessMode.HOLD and "22.0" in msg and "elbow_flex" in msg
+
+    # Aligned Leader (<= 15 deg) -> TELEOP succeeds
+    ok, _ = fsm.enter_teleop(q0, 15.0, leader_deg=q0 + np.array([2.0, -3.0, 4.0, 1.0, -2.0]))
+    assert ok and fsm.mode == HarnessMode.TELEOP
+
+    # Cartesian update refused in TELEOP!
+    ok, _ = fsm.set_hold_target(q0 + 1.0)
+    assert not ok
+
+    # Returning to HOLD re-enables Cartesian target updates
+    ok, _ = fsm.enter_hold(q0, 15.0)
+    assert ok and fsm.mode == HarnessMode.HOLD
+    ok, _ = fsm.set_hold_target(q0 + 1.0)
+    assert ok
+
+
+def test_preflight_and_session_manager_sim_real_switching():
+    """Verify Alice-style read-only preflight gating & live SIM <-> REAL switching via HTTP API (zero physical hardware touched)."""
+    wdir = resolve_default_weights_dir()
+    if not (wdir / "controller_v2.pt").exists():
+        pytest.skip("Frozen controller_v2.pt not present")
+
+    class _MockRealBackend(BaseHarnessController):
+        """Synthetic Real backend that starts straight into HOLD without touching serial buses."""
+
+        def start(self) -> None:
+            q0 = np.array([0.0, -64.0, 16.0, 72.0, -85.0])
+            self.fsm.enter_hold(q0, 15.0, reason="Mock real connected in HOLD")
+            with self._state_lock:
+                self._snapshot.update(
+                    {
+                        "mode": HarnessMode.HOLD.value,
+                        "backend": "real",
+                        "dry_run": self.cfg.dry_run,
+                        "torque_enabled": not self.cfg.dry_run,
+                        "cartesian_allowed": not self.cfg.dry_run,
+                        "leader_connected": True,
+                        "leader_aligned": True,
+                        "leader_max_diff_deg": 0.0,
+                    }
+                )
+            self.ready_evt.set()
+
+        def stop(self) -> None:
+            self._stop_evt.set()
+            self.recorder.close()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_p = Path(tmp)
+        # 1. Missing devices -> SHALL_NOT_PASS
+        bad_cfg = HarnessConfig(
+            mode="sim",
+            weights_dir=wdir,
+            session_dir=tmp_p / "sess_bad",
+            follower_port=str(tmp_p / "missing_ttyACM0"),
+            leader_port=str(tmp_p / "missing_ttyACM1"),
+            follower_calibration_dir=tmp_p / "missing_cal_f",
+            leader_calibration_dir=tmp_p / "missing_cal_l",
+            cameras_json=tmp_p / "missing_cams.json",
+            sim_dr_scale=0.0,
+        )
+        pf_bad = run_real_hardware_preflight(bad_cfg, deep_probe=True)
+        assert pf_bad["verdict"] == "SHALL_NOT_PASS" and not pf_bad["can_enter_real"]
+
+        # 2. Synthetic temp nodes + valid calibration JSON + cameras.json -> PASS (zero physical bus access)
+        fake_f_port = tmp_p / "fake_follower_tty"
+        fake_l_port = tmp_p / "fake_leader_tty"
+        fake_w_cam = tmp_p / "fake_wrist_cam"
+        fake_f_port.write_text("", encoding="utf-8")
+        fake_l_port.write_text("", encoding="utf-8")
+        fake_w_cam.write_text("", encoding="utf-8")
+        cal_payload = json.dumps({j: {"id": i + 1, "homing_offset": 0} for i, j in enumerate(["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"])})
+        cal_f_dir = tmp_p / "cal_f"
+        cal_l_dir = tmp_p / "cal_l"
+        cal_f_dir.mkdir()
+        cal_l_dir.mkdir()
+        (cal_f_dir / "so101-follower.json").write_text(cal_payload, encoding="utf-8")
+        (cal_l_dir / "so101-leader.json").write_text(cal_payload, encoding="utf-8")
+        cams_json = tmp_p / "cams.json"
+        cams_json.write_text(json.dumps({"wrist": {"index_or_path": str(fake_w_cam)}}), encoding="utf-8")
+
+        good_cfg = HarnessConfig(
+            mode="sim",
+            weights_dir=wdir,
+            session_dir=tmp_p / "sess_good",
+            follower_port=str(fake_f_port),
+            leader_port=str(fake_l_port),
+            follower_calibration_dir=cal_f_dir,
+            leader_calibration_dir=cal_l_dir,
+            cameras_json=cams_json,
+            sim_dr_scale=0.0,
+        )
+        pf_good = run_real_hardware_preflight(good_cfg, deep_probe=True)
+        if any(it["key"] == "lerobot_runtime" and not it["ok"] for it in pf_good["items"]):
+            # Inside balance/.venv (without lerobot), mock preflight PASS for SessionManager test
+            def _pf_fn(cfg_in, **kw):
+                ok = Path(cfg_in.follower_port).exists()
+                return {"verdict": "PASS" if ok else "SHALL_NOT_PASS", "can_enter_real": ok, "summary": "mock", "items": []}
+        else:
+            assert pf_good["verdict"] == "PASS" and pf_good["can_enter_real"]
+            _pf_fn = run_real_hardware_preflight
+
+        mgr = HarnessSessionManager(bad_cfg, real_factory=_MockRealBackend, preflight_fn=_pf_fn)
+        mgr.start()
+        srv = HarnessHTTPServer(("127.0.0.1", 0), mgr)
+        port = srv.server_address[1]
+        t_http = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        t_http.start()
+
+        def _post(path: str, payload: dict) -> tuple[int, dict]:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}{path}",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=5.0) as resp:
+                    return resp.status, json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as err:
+                return err.code, json.loads(err.read().decode("utf-8"))
+
+        def _get(path: str) -> dict:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=3.0) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        try:
+            # Sim starts in HOLD with cartesian_allowed=True
+            st = _get("/api/state")
+            assert st["backend"] == "sim" and st["mode"] == "HOLD" and st["cartesian_allowed"] is True
+
+            # Offset virtual leader > 15 deg -> TELEOP refused, stays in HOLD!
+            assert _post("/api/cmd", {"cmd": "sim_offset_leader", "offset_deg": 24.0})[1]["ok"]
+            code, res = _post("/api/cmd", {"cmd": "teleop"})
+            assert code == 400 and not res["ok"] and "距离过远" in res["msg"]
+            assert _get("/api/state")["mode"] == "HOLD"
+
+            # Align virtual leader -> TELEOP succeeds -> Cartesian is now REFUSED!
+            assert _post("/api/cmd", {"cmd": "sim_align_leader"})[1]["ok"]
+            assert _post("/api/cmd", {"cmd": "teleop"})[1]["ok"]
+            assert _get("/api/state")["mode"] == "TELEOP"
+            assert _get("/api/state")["cartesian_allowed"] is False
+            code, res = _post("/api/cmd", {"cmd": "cartesian_nudge", "dz_mm": 5.0})
+            assert code == 400 and not res["ok"]
+
+            # Back to HOLD -> Cartesian unlocked again!
+            assert _post("/api/cmd", {"cmd": "hold"})[1]["ok"]
+            assert _get("/api/state")["cartesian_allowed"] is True
+
+            # Attempt switch SIM -> REAL with broken hardware paths -> REFUSED, stays in SIM!
+            code, res = _post("/api/switch_mode", {"mode": "real"})
+            assert code == 400 and not res["ok"]
+            assert _get("/api/state")["backend"] == "sim"
+
+            # Update hardware config to valid synthetic paths -> switch SIM -> REAL succeeds directly into HOLD!
+            code, res = _post(
+                "/api/switch_mode",
+                {
+                    "mode": "real",
+                    "config": {
+                        "follower_port": str(fake_f_port),
+                        "leader_port": str(fake_l_port),
+                        "follower_calibration_dir": str(cal_f_dir),
+                        "leader_calibration_dir": str(cal_l_dir),
+                        "cameras_json": str(cams_json),
+                    },
+                },
+            )
+            assert code == 200 and res["ok"]
+            st_real = _get("/api/state")
+            assert st_real["backend"] == "real" and st_real["mode"] == "HOLD" and st_real["cartesian_allowed"] is True
+
+            # Switch cleanly back REAL -> SIM!
+            code, res = _post("/api/switch_mode", {"mode": "sim"})
+            assert code == 200 and res["ok"]
+            assert _get("/api/state")["backend"] == "sim" and _get("/api/state")["mode"] == "HOLD"
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            t_http.join(timeout=2.0)
+            mgr.stop()

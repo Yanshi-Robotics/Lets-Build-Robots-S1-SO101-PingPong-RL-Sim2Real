@@ -50,8 +50,9 @@ from rl_v2.env_cn2 import (
 from rl_v2.estimator_v2 import EstV2Runner, Poly2Mapper, extract_vis_feature, load_estimator_v2
 from rl_v2.harness.cartesian_ik import CartesianLeveler
 from rl_v2.harness.config import HarnessConfig
+from rl_v2.harness.preflight import auto_discover_calibration_dir, auto_discover_cameras_json
 from rl_v2.harness.recorder import AsyncRunRecorder
-from rl_v2.harness.state_machine import BalanceHarnessFSM, HarnessMode, StepInput
+from rl_v2.harness.state_machine import BalanceHarnessFSM, HarnessMode, StepInput, compute_leader_alignment
 from rl_v2.ppo_v2 import controller_action_v2, load_controller_v2
 
 
@@ -151,6 +152,8 @@ class BaseHarnessController:
         self._cmd_queue: deque[tuple[str, dict[str, Any]]] = deque()
         self._ramp_queue: deque[np.ndarray] = deque()
         self._stop_evt = threading.Event()
+        self.ready_evt = threading.Event()
+        self.startup_error: str | None = None
 
         # Latest encoded JPEG streams (read by HTTP MJPEG endpoints without blocking 30 Hz loop)
         self._jpg_lock = threading.Lock()
@@ -169,6 +172,15 @@ class BaseHarnessController:
             "mapper_type": cfg.mapper_type,
             "auto_stop_at_10s": cfg.auto_stop_at_10s,
             "torque_enabled": False,
+            "cartesian_allowed": False,
+            "leader_connected": False,
+            "leader_deg": None,
+            "leader_max_diff_deg": None,
+            "leader_worst_joint": None,
+            "leader_joint_diffs_deg": [],
+            "leader_aligned": False,
+            "teleop_align_limit_deg": float(cfg.teleop_max_align_deg),
+            "leader_status_msg": "未连接主臂",
             "session_dir": str(self.session_dir),
             "event_msg": "Initializing...",
             "q_deg": [0.0] * 5,
@@ -259,10 +271,15 @@ class BaseHarnessController:
                 q_cur_deg,
                 grip_cur_pct,
                 leader_deg=leader_deg,
-                allow_align_bypass=(self.cfg.mode == "sim" or self.cfg.dry_run),
+                allow_align_bypass=bool(self.cfg.dry_run),
             )
-            if ok and self._torque_on_since is None:
-                self._torque_on_since = now_s
+            if ok:
+                if self._torque_on_since is None:
+                    self._torque_on_since = now_s
+                with self._state_lock:
+                    self._snapshot["mode"] = self.fsm.mode.value
+                    self._snapshot["cartesian_allowed"] = False
+                    self._snapshot["event_msg"] = msg
             return ok, msg
 
         if cmd == "hold":
@@ -270,8 +287,13 @@ class BaseHarnessController:
             # Keep last commanded Goal_Position when torque was already ON -> ZERO gravity-sag dip on TELEOP/RL -> HOLD!
             q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
             ok, msg = self.fsm.enter_hold(q_lock, grip_cur_pct, now_s=now_s, wall_s=wall_s, reason="Operator HOLD")
-            if ok and self._torque_on_since is None:
-                self._torque_on_since = now_s
+            if ok:
+                if self._torque_on_since is None:
+                    self._torque_on_since = now_s
+                with self._state_lock:
+                    self._snapshot["mode"] = self.fsm.mode.value
+                    self._snapshot["cartesian_allowed"] = not self.cfg.dry_run
+                    self._snapshot["event_msg"] = msg
             return ok, msg
 
         if cmd == "run_rl":
@@ -281,6 +303,11 @@ class BaseHarnessController:
             self._trail_mm.clear()
             # Preserve exact q_hold_deg (which already includes gravity-sag feed-forward!) during RL_ARMED!
             ok, msg = self.fsm.start_rl(self.fsm.q_hold_deg, now_s=now_s)
+            if ok:
+                with self._state_lock:
+                    self._snapshot["mode"] = self.fsm.mode.value
+                    self._snapshot["cartesian_allowed"] = False
+                    self._snapshot["event_msg"] = msg
             return ok, msg
 
         if cmd == "torque_off":
@@ -289,11 +316,16 @@ class BaseHarnessController:
             ok, msg = self.fsm.request_torque_off(hand_supported=hand_ok)
             if ok:
                 self._torque_on_since = None
+                with self._state_lock:
+                    self._snapshot["mode"] = self.fsm.mode.value
+                    self._snapshot["cartesian_allowed"] = False
+                    self._snapshot["torque_enabled"] = False
+                    self._snapshot["event_msg"] = msg
             return ok, msg
 
         if cmd == "cartesian_nudge":
             if self.fsm.mode != HarnessMode.HOLD:
-                return False, f"Cartesian nudge requires HOLD mode (currently {self.fsm.mode.value})."
+                return False, f"仅在原地定住 (HOLD) 模式下允许笛卡尔控制（当前为 {self.fsm.mode.value}）。"
             q_start = self._ramp_queue[-1] if self._ramp_queue else self.fsm.q_hold_deg.copy()
             ok, q_end, msg = self.leveler.solve_nudge(
                 q_start,
@@ -310,7 +342,7 @@ class BaseHarnessController:
 
         if cmd == "level_paddle":
             if self.fsm.mode != HarnessMode.HOLD:
-                return False, "Auto-level requires HOLD mode."
+                return False, f"仅在原地定住 (HOLD) 模式下允许一键调平（当前为 {self.fsm.mode.value}）。"
             q_start = self._ramp_queue[-1] if self._ramp_queue else self.fsm.q_hold_deg.copy()
             fk = self.leveler.blade_fk(q_start)
             ok, q_end, msg = self.leveler.solve_nudge(
@@ -424,8 +456,21 @@ class SimHarnessBackend(BaseHarnessController):
         # Use env.d.ctrl (includes static gravity-sag feed-forward!) so paddle holds dead-level in Sim Sandbox
         q_init_cmd_deg = np.rad2deg(env.d.ctrl[env.act_ids])
         self._virtual_leader_deg = q_init_cmd_deg.copy()
-        self.fsm.enter_hold(q_init_cmd_deg, self._virtual_grip_pct, reason="Sim Sandbox Ready (Q_READY_V2 level)")
+        self.fsm.enter_hold(q_init_cmd_deg, self._virtual_grip_pct, reason="仿真就绪 · 已原地定住 (HOLD)")
         self._torque_on_since = time.perf_counter()
+        with self._state_lock:
+            self._snapshot.update(
+                {
+                    "mode": HarnessMode.HOLD.value,
+                    "torque_enabled": True,
+                    "cartesian_allowed": True,
+                    "leader_connected": True,
+                    "leader_aligned": True,
+                    "leader_max_diff_deg": 0.0,
+                    "event_msg": self.fsm._last_event,
+                }
+            )
+        self.ready_evt.set()
 
         ren3p = mujoco.Renderer(env.m, height=360, width=480)
         cam3p = mujoco.MjvCamera()
@@ -461,7 +506,15 @@ class SimHarnessBackend(BaseHarnessController):
                             self._virtual_leader_deg = np.asarray(pl["q_deg"], dtype=np.float64)
                         elif pl.get("preset") == "ready":
                             self._virtual_leader_deg = np.rad2deg(load_nominal_ready_q_rad(self.cfg.cn2_config))
-                        ok, msg = True, "Virtual teleop target updated."
+                        ok, msg = True, "虚拟主臂目标姿态已更新。"
+                    elif cmd == "sim_align_leader":
+                        self._virtual_leader_deg = q_meas_deg.copy()
+                        ok, msg = True, "已将虚拟主臂对齐到从臂当前姿态（偏差 0.0°），可随时切入 TELEOP。"
+                    elif cmd == "sim_offset_leader":
+                        off = float(pl.get("offset_deg", 24.0))
+                        self._virtual_leader_deg = q_meas_deg.copy()
+                        self._virtual_leader_deg[2] = float(np.clip(self._virtual_leader_deg[2] + off, -90.0, 90.0))
+                        ok, msg = True, f"已将虚拟主臂肘关节偏移 {off:+.0f}°（可测试主从距离过远拒绝切换 TELEOP）。"
                     elif cmd == "sim_drop_ball":
                         u_mm = float(pl.get("u_mm", env.rng.uniform(-16.0, 16.0)))
                         w_mm = float(pl.get("w_mm", env.rng.uniform(-16.0, 16.0)))
@@ -632,6 +685,9 @@ class SimHarnessBackend(BaseHarnessController):
                 if vis_ok:
                     self._trail_mm.append(uw_mm)
                 duty_s = (t0 - self._torque_on_since) if self._torque_on_since is not None else 0.0
+                l_aligned, l_max_diff, l_worst, l_diffs = compute_leader_alignment(
+                    q_meas_deg, self._virtual_leader_deg, max_align_deg=self.cfg.teleop_max_align_deg
+                )
                 with self._state_lock:
                     self._snapshot.update(
                         {
@@ -639,6 +695,19 @@ class SimHarnessBackend(BaseHarnessController):
                             "mapper_type": self.cfg.mapper_type,
                             "auto_stop_at_10s": self.cfg.auto_stop_at_10s,
                             "torque_enabled": out.torque_enabled,
+                            "cartesian_allowed": out.mode == HarnessMode.HOLD,
+                            "leader_connected": True,
+                            "leader_deg": [round(float(x), 2) for x in self._virtual_leader_deg],
+                            "leader_max_diff_deg": l_max_diff,
+                            "leader_worst_joint": l_worst,
+                            "leader_joint_diffs_deg": l_diffs,
+                            "leader_aligned": bool(l_aligned),
+                            "teleop_align_limit_deg": float(self.cfg.teleop_max_align_deg),
+                            "leader_status_msg": (
+                                f"虚拟主臂已对齐 (最大差 {l_max_diff:.1f}°)"
+                                if l_aligned
+                                else f"虚拟主臂偏移过大：{l_worst} 差 {l_max_diff:.1f}° > {self.cfg.teleop_max_align_deg:.0f}°"
+                            ),
                             "event_msg": out.event_msg,
                             "q_deg": [round(float(x), 2) for x in q_meas_deg],
                             "q_target_deg": [round(float(x), 2) for x in q_cmd_now_deg],
@@ -769,53 +838,115 @@ class RealHarnessBackend(BaseHarnessController):
             ren.close()
 
     def _control_loop(self) -> None:
-        # Lazy import so `--mode sim` and unit tests never require LeRobot hardware packages
-        from lerobot.robots.so_follower.config_so_follower import SO101FollowerConfig
-        from lerobot.robots.so_follower.so_follower import SO101Follower
-        from lerobot.teleoperators.so_leader.config_so_leader import SO101LeaderConfig
-        from lerobot.teleoperators.so_leader.so_leader import SO101Leader
-
         cams: dict[str, _CamGrabber] = {}
-        if self.cfg.cameras_json and self.cfg.cameras_json.exists():
-            cam_specs = json.loads(self.cfg.cameras_json.read_text(encoding="utf-8"))
-            for cname in ("wrist", "top"):
-                if cname in cam_specs:
-                    cams[cname] = _CamGrabber(cam_specs[cname])
-        if "wrist" not in cams:
-            raise RuntimeError("Real mode requires a valid `wrist` camera in --cameras JSON.")
-
-        follower = SO101Follower(
-            SO101FollowerConfig(
-                port=self.cfg.follower_port,
-                id=self.cfg.follower_id,
-                calibration_dir=self.cfg.follower_calibration_dir,
-                use_degrees=True,
-                disable_torque_on_disconnect=False,
-                position_p_coefficient=self.cfg.arm_kp,
-                position_d_coefficient=self.cfg.arm_kd,
-            )
-        )
+        follower = None
         leader = None
-        if self.cfg.leader_port:
-            leader = SO101Leader(
-                SO101LeaderConfig(
-                    port=self.cfg.leader_port,
-                    id=self.cfg.leader_id,
-                    calibration_dir=self.cfg.leader_calibration_dir,
-                    use_degrees=True,
-                )
-            )
-
-        dt_target = 1.0 / self.cfg.fps
+        leader_status_msg = "未配置主臂端口"
         torque_hw_on = False
         try:
-            follower.bus.connect()
-            if leader is not None:
-                leader.bus.connect()
+            # Lazy import so `--mode sim` and unit tests never require LeRobot hardware packages
+            from lerobot.robots.so_follower.config_so_follower import SO101FollowerConfig
+            from lerobot.robots.so_follower.so_follower import SO101Follower
+            from lerobot.teleoperators.so_leader.config_so_leader import SO101LeaderConfig
+            from lerobot.teleoperators.so_leader.so_leader import SO101Leader
 
+            cam_path = self.cfg.cameras_json or auto_discover_cameras_json()
+            if cam_path and cam_path.exists():
+                cam_specs = json.loads(cam_path.read_text(encoding="utf-8"))
+                for cname in ("wrist", "top"):
+                    if cname in cam_specs and cam_specs[cname].get("index_or_path"):
+                        try:
+                            cams[cname] = _CamGrabber(cam_specs[cname])
+                        except Exception as exc:
+                            if cname == "wrist":
+                                raise RuntimeError(f"无法打开腕部摄像头 (wrist): {exc}") from exc
+            if "wrist" not in cams:
+                raise RuntimeError("真机模式需要有效的腕部摄像头 (wrist)，请检查 cameras.json。")
+
+            f_cal_dir = self.cfg.follower_calibration_dir or auto_discover_calibration_dir("follower", self.cfg.follower_id)
+            l_cal_dir = self.cfg.leader_calibration_dir or auto_discover_calibration_dir("leader", self.cfg.leader_id)
+
+            follower = SO101Follower(
+                SO101FollowerConfig(
+                    port=self.cfg.follower_port,
+                    id=self.cfg.follower_id,
+                    calibration_dir=f_cal_dir,
+                    use_degrees=True,
+                    disable_torque_on_disconnect=False,
+                    position_p_coefficient=self.cfg.arm_kp,
+                    position_d_coefficient=self.cfg.arm_kd,
+                )
+            )
+            follower.bus.connect()
+            if not follower.bus.is_calibrated:
+                raise RuntimeError(
+                    f"从臂 {self.cfg.follower_port} 的舵机 EEPROM 与标定档 {self.cfg.follower_id}.json 不一致（可能主从臂串口接反）。"
+                )
+
+            def _try_connect_leader() -> tuple[Any, str]:
+                if not (self.cfg.leader_port or "").strip():
+                    return None, "未配置主臂端口（HOLD / 笛卡尔 / RL 仍可用）"
+                try:
+                    ld = SO101Leader(
+                        SO101LeaderConfig(
+                            port=self.cfg.leader_port,
+                            id=self.cfg.leader_id,
+                            calibration_dir=l_cal_dir,
+                            use_degrees=True,
+                        )
+                    )
+                    ld.bus.connect()
+                    if not ld.bus.is_calibrated:
+                        ld.bus.disconnect(disable_torque=False)
+                        return None, f"主臂 {self.cfg.leader_port} 标定不匹配（可能串口接反）"
+                    ld.configure()  # torque OFF so Leader moves freely by hand
+                    return ld, "主臂已连接（请对齐后切换遥操）"
+                except Exception as exc:
+                    return None, f"主臂未就绪：{exc}"
+
+            leader, leader_status_msg = _try_connect_leader()
+
+            dt_target = 1.0 / self.cfg.fps
             f_pos = follower.bus.sync_read("Present_Position")
             q_prev_deg = np.array([float(f_pos[j]) for j in ARM_JOINTS], dtype=np.float64)
+            grip_init_pct = float(f_pos["gripper"])
             q_cmd_prev_deg = q_prev_deg.copy()
+
+            # Real hardware workflow: immediately lock in HOLD with zero jump upon passing preflight!
+            if not self.cfg.dry_run:
+                configure_safe_follower_registers(
+                    follower.bus,
+                    arm_kp=self.cfg.arm_kp,
+                    arm_kd=self.cfg.arm_kd,
+                    gripper_kp=self.cfg.gripper_kp,
+                    gripper_kd=self.cfg.arm_kd,
+                    gripper_torque_limit=self.cfg.gripper_torque_limit,
+                )
+                follower.bus.sync_write("Goal_Position", {m: float(f_pos[m]) for m in ALL_JOINTS})
+                follower.bus.enable_torque()
+                torque_hw_on = True
+                self.fsm.enter_hold(
+                    q_prev_deg,
+                    grip_init_pct,
+                    reason="真机体检通过 · 已原地定住 (HOLD)，可笛卡尔微调或对齐后切 TELEOP",
+                )
+                self._torque_on_since = time.perf_counter()
+                with self._state_lock:
+                    self._snapshot.update(
+                        {
+                            "mode": HarnessMode.HOLD.value,
+                            "torque_enabled": True,
+                            "cartesian_allowed": True,
+                            "event_msg": self.fsm._last_event,
+                        }
+                    )
+            else:
+                self.fsm._last_event = "真机只读体检模式 (Dry-Run)：零力矩写入，仅读取姿态与双摄画面。"
+                with self._state_lock:
+                    self._snapshot.update({"mode": HarnessMode.IDLE.value, "event_msg": self.fsm._last_event})
+
+            self.ready_evt.set()
+
             last_v = np.full(6, 5.0, dtype=np.float64)
             last_temp = np.full(6, 30.0, dtype=np.float64)
             t_prev = time.perf_counter()
@@ -835,7 +966,19 @@ class RealHarnessBackend(BaseHarnessController):
                 qd_meas_deg = (q_meas_deg - q_prev_deg) / dt
                 q_prev_deg = q_meas_deg.copy()
 
-                l_dict = leader.bus.sync_read("Present_Position") if leader is not None else None
+                l_dict = None
+                if leader is not None:
+                    try:
+                        l_dict = leader.bus.sync_read("Present_Position")
+                    except Exception as exc:
+                        leader_status_msg = f"主臂通信中断：{exc}"
+                        try:
+                            leader.bus.disconnect(disable_torque=False)
+                        except Exception:
+                            pass
+                        leader = None
+                        if self.fsm.mode == HarnessMode.TELEOP:
+                            self.fsm.enter_hold(q_cmd_prev_deg, grip_meas_pct, reason="主臂断开 · 自动原地定住 (HOLD)")
                 leader_deg = np.array([float(l_dict[j]) for j in ARM_JOINTS], dtype=np.float64) if l_dict else None
                 leader_grip = float(l_dict["gripper"]) if l_dict else None
 
@@ -865,6 +1008,12 @@ class RealHarnessBackend(BaseHarnessController):
                                 self._twin_cam_el = float(np.clip(self._twin_cam_el + float(pl.get("d_elevation", 0.0)), -80.0, -5.0))
                                 self._twin_cam_dist = float(np.clip(self._twin_cam_dist + float(pl.get("d_distance", 0.0)), 0.32, 1.15))
                         ok, msg = True, "3D digital-twin camera updated."
+                    elif cmd == "check_leader":
+                        if leader is not None:
+                            ok, msg = True, "主臂已在线，可随时检查偏差并切入遥操。"
+                        else:
+                            leader, leader_status_msg = _try_connect_leader()
+                            ok, msg = (leader is not None), leader_status_msg
                     else:
                         if cmd == "hold" and self.fsm.torque_enabled:
                             pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
@@ -996,6 +1145,16 @@ class RealHarnessBackend(BaseHarnessController):
                 if vis_ok:
                     self._trail_mm.append(uw_mm)
                 duty_s = (t0 - self._torque_on_since) if self._torque_on_since is not None else 0.0
+                l_aligned, l_max_diff, l_worst, l_diffs = compute_leader_alignment(
+                    q_meas_deg, leader_deg, max_align_deg=self.cfg.teleop_max_align_deg
+                )
+                l_msg = leader_status_msg
+                if leader_deg is not None and l_max_diff is not None:
+                    l_msg = (
+                        f"主从已对齐（最大差 {l_max_diff:.1f}° ≤ {self.cfg.teleop_max_align_deg:.0f}°），可切入 TELEOP"
+                        if l_aligned
+                        else f"主从偏差过大：{l_worst} 差 {l_max_diff:.1f}° > {self.cfg.teleop_max_align_deg:.0f}°，拒绝切入 TELEOP"
+                    )
                 with self._state_lock:
                     self._snapshot.update(
                         {
@@ -1003,6 +1162,15 @@ class RealHarnessBackend(BaseHarnessController):
                             "mapper_type": self.cfg.mapper_type,
                             "auto_stop_at_10s": self.cfg.auto_stop_at_10s,
                             "torque_enabled": out.torque_enabled and (not self.cfg.dry_run),
+                            "cartesian_allowed": (out.mode == HarnessMode.HOLD) and (not self.cfg.dry_run),
+                            "leader_connected": leader_deg is not None,
+                            "leader_deg": [round(float(x), 2) for x in leader_deg] if leader_deg is not None else None,
+                            "leader_max_diff_deg": l_max_diff,
+                            "leader_worst_joint": l_worst,
+                            "leader_joint_diffs_deg": l_diffs,
+                            "leader_aligned": bool(l_aligned),
+                            "teleop_align_limit_deg": float(self.cfg.teleop_max_align_deg),
+                            "leader_status_msg": l_msg,
                             "event_msg": out.event_msg,
                             "q_deg": [round(float(x), 2) for x in q_meas_deg],
                             "q_target_deg": [round(float(x), 2) for x in q_safe_deg],
@@ -1038,22 +1206,29 @@ class RealHarnessBackend(BaseHarnessController):
                 sleep_s = dt_target - (time.perf_counter() - t0)
                 if sleep_s > 0:
                     time.sleep(sleep_s)
+        except Exception as exc:
+            self.startup_error = str(exc)
+            with self._state_lock:
+                self._snapshot["event_msg"] = f"真机启动失败：{exc}"
+            self.ready_evt.set()
         finally:
+            self.ready_evt.set()
             for g in cams.values():
                 g.close()
             if leader is not None:
                 try:
-                    leader.bus.disconnect()
+                    leader.bus.disconnect(disable_torque=False)
                 except Exception:
                     pass
-            try:
-                # DROP-PROOF TEARDOWN: never disable torque mid-air on unexpected exit!
-                if torque_hw_on:
-                    print(
-                        "\n[SAFETY NOTICE] Exiting while torque is ON in HOLD — leaving servo torque enabled so paddle does NOT drop! "
-                        "Support paddle firmly by hand before switching off 5 V power.",
-                        flush=True,
-                    )
-                follower.bus.disconnect(False)
-            except Exception:
-                pass
+            if follower is not None:
+                try:
+                    # DROP-PROOF TEARDOWN: never disable torque mid-air on unexpected exit!
+                    if torque_hw_on:
+                        print(
+                            "\n[SAFETY NOTICE] Exiting while torque is ON in HOLD — leaving servo torque enabled so paddle does NOT drop! "
+                            "Support paddle firmly by hand before switching off 5 V power.",
+                            flush=True,
+                        )
+                    follower.bus.disconnect(False)
+                except Exception:
+                    pass

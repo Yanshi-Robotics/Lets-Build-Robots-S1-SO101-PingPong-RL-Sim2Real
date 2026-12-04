@@ -20,8 +20,8 @@ import sys
 import threading
 from pathlib import Path
 
-from rl_v2.harness.backends import RealHarnessBackend, SimHarnessBackend
 from rl_v2.harness.config import HarnessConfig, resolve_default_weights_dir
+from rl_v2.harness.manager import HarnessSessionManager
 from rl_v2.harness.server import HarnessHTTPServer
 
 
@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> None:
         sim_seed=int(a.sim_seed),
     )
 
-    backend = SimHarnessBackend(cfg) if cfg.mode == "sim" else RealHarnessBackend(cfg)
+    backend = HarnessSessionManager(cfg)
     backend.start()
     server = HarnessHTTPServer((cfg.host, cfg.port), backend)
 

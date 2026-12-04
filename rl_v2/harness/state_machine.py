@@ -19,6 +19,31 @@ import numpy as np
 from rl_v2.env_cn2 import BLADE_RADIUS_M, FdVelV2
 from rl_v2.harness.config import HarnessConfig
 
+ARM_JOINT_LABELS_ZH: tuple[str, ...] = (
+    "肩转 (shoulder_pan)",
+    "肩抬 (shoulder_lift)",
+    "肘屈 (elbow_flex)",
+    "腕俯 (wrist_flex)",
+    "腕转 (wrist_roll)",
+)
+
+
+def compute_leader_alignment(
+    q_cur_deg: np.ndarray,
+    leader_deg: np.ndarray | None,
+    max_align_deg: float = 15.0,
+) -> tuple[bool, float | None, str | None, list[float]]:
+    """Compute wrapped per-joint Leader-Follower mismatch. Returns `(aligned, max_diff, worst_joint_zh, diffs)`."""
+    if leader_deg is None:
+        return False, None, None, []
+    q_f = np.asarray(q_cur_deg, dtype=np.float64)
+    q_l = np.asarray(leader_deg, dtype=np.float64)
+    diffs = np.abs(q_l - q_f)
+    diffs[4] = np.abs((diffs[4] + 180.0) % 360.0 - 180.0)
+    worst_idx = int(np.argmax(diffs))
+    max_diff = float(diffs[worst_idx])
+    return max_diff <= float(max_align_deg), round(max_diff, 1), ARM_JOINT_LABELS_ZH[worst_idx], [round(float(x), 1) for x in diffs]
+
 
 class HarnessMode(str, Enum):
     IDLE = "IDLE"
@@ -144,17 +169,23 @@ class BalanceHarnessFSM:
         allow_align_bypass: bool = False,
     ) -> tuple[bool, str]:
         if self.mode == HarnessMode.RL_ACTIVE:
-            return False, "Cannot jump straight from RL_ACTIVE to TELEOP; press HOLD first."
-        if (not allow_align_bypass) and (leader_deg is not None) and (not self.torque_enabled):
-            diffs = np.abs(np.asarray(leader_deg, dtype=np.float64) - np.asarray(q_cur_deg, dtype=np.float64))
-            diffs[4] = np.abs((diffs[4] + 180.0) % 360.0 - 180.0)
-            if float(np.max(diffs)) > 15.0:
-                return False, f"Leader-Follower mismatch {np.max(diffs):.1f} deg > 15 deg! Align Leader first."
+            return False, "当前正在 RL 平衡运行中，请先切回原地定住 (HOLD) 再切换遥操。"
+        if not allow_align_bypass:
+            if leader_deg is None:
+                return False, "无法切换到遥操 (TELEOP)：未检测到主臂 (Leader Arm)，请先接入主臂并点击重新检测。"
+            aligned, max_diff, worst_zh, _ = compute_leader_alignment(
+                q_cur_deg, leader_deg, max_align_deg=self.cfg.teleop_max_align_deg
+            )
+            if not aligned and max_diff is not None:
+                return (
+                    False,
+                    f"无法切换到遥操 (TELEOP)：主从臂距离过远（最大偏差 {worst_zh} {max_diff:.1f}° > {self.cfg.teleop_max_align_deg:.0f}°），请先对齐主臂后再切换！",
+                )
         self.mode = HarnessMode.TELEOP
         self.torque_enabled = True
         self.q_hold_deg = np.asarray(q_cur_deg, dtype=np.float64).copy()
         self.grip_hold_pct = float(grip_cur_pct)
-        self._last_event = "TELEOP active: position paddle to Ready pose and clamp handle firmly."
+        self._last_event = "已进入 TELEOP 遥操模式：主臂实时跟随，到位后点击「原地定住 HOLD」解锁笛卡尔微调或 RL。"
         return True, self._last_event
 
     def enter_hold(

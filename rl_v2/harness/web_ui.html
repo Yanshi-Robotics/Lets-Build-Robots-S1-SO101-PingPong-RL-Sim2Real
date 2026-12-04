@@ -531,6 +531,132 @@
     }
     .modal h3 { margin: 0 0 8px; font-size: 16px; color: var(--crimson); }
     .modal p { margin: 0 0 16px; color: var(--ink-secondary); font-size: 13.5px; line-height: 1.55; }
+
+    /* ---- Topbar SIM / REAL Mode Switcher (Cartesian UX Style) ---- */
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2.5px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .mode-switch-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      border: none; background: transparent; color: var(--ink-secondary);
+      border-radius: 8px; padding: 4.5px 10px; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s;
+    }
+    .mode-switch-btn:hover { color: var(--ink); }
+    .mode-switch-btn .dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: currentColor; opacity: 0.55; }
+    .mode-switch-btn.active-sim {
+      background: var(--surface); color: var(--cobalt);
+      box-shadow: var(--shadow-sm); border: 1px solid var(--cobalt-border);
+    }
+    .mode-switch-btn.active-sim .dot { opacity: 1; }
+    .mode-switch-btn.active-real {
+      background: var(--crimson); color: #ffffff;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
+    }
+    .mode-switch-btn.active-real .dot { opacity: 1; }
+    .mode-switch-btn.active-dry {
+      background: var(--amber); color: #ffffff;
+    }
+    .mode-switch-btn.active-dry .dot { opacity: 1; }
+
+    /* Active State Ring on HOLD / TELEOP Buttons */
+    .btn-hold.is-active {
+      background: var(--amber); color: #ffffff; border-color: var(--amber);
+      box-shadow: 0 2px 10px rgba(217, 119, 6, 0.26);
+    }
+    .btn-hold.is-active .step-num { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    .btn-teleop.is-active {
+      background: var(--cobalt); color: #ffffff; border-color: var(--cobalt);
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.26);
+    }
+    .btn-teleop.is-active .step-num { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+    /* Leader-Follower Alignment Status Bar */
+    .align-box {
+      margin: 0 0 10px; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-soft);
+      font-size: 12px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .align-box.ok { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
+    .align-box.bad { background: var(--crimson-soft); border-color: var(--crimson-border); color: var(--crimson); }
+    .align-box.warn { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+    .align-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+    .align-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; width: auto; }
+
+    /* Cartesian HOLD-Only Gate Banner */
+    .cart-gate {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: 9px; margin-bottom: 8px; font-size: 12px; font-weight: 600;
+    }
+    .cart-gate.unlocked { background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: var(--emerald); }
+    .cart-gate.locked { background: var(--amber-soft); border: 1px solid var(--amber-border); color: var(--amber); }
+
+    /* Alice-Style Real Hardware Preflight Modal (Pinned Header & Footer) */
+    .modal-wide {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px 20px; max-width: 700px; width: 94%;
+      max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+    .pf-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 11px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .pf-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-right: 4px; }
+    .pf-head h3 { margin: 0; font-size: 15.5px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+    .pf-summary {
+      padding: 9px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 600;
+      margin-bottom: 10px; border: 1px solid var(--border); background: var(--surface-soft);
+      flex-shrink: 0;
+    }
+    .pf-summary.pass { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
+    .pf-summary.fail { background: var(--crimson-soft); border-color: var(--crimson-border); color: var(--crimson); }
+    .pf-cfg {
+      margin-bottom: 12px; border: 1px solid var(--border); border-radius: 11px;
+      background: var(--surface-soft); padding: 8px 12px;
+    }
+    .pf-cfg summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--ink-secondary); user-select: none; }
+    .pf-cfg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    @media (max-width: 600px) { .pf-cfg-grid { grid-template-columns: 1fr; } }
+    .pf-field label { display: block; font-size: 11px; font-weight: 600; color: var(--ink-muted); margin-bottom: 3px; }
+    .pf-field input {
+      width: 100%; padding: 6px 9px; border-radius: 8px; font-family: var(--mono); font-size: 11.5px;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
+    }
+    .pf-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+    .pf-item {
+      display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px;
+      border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+    }
+    .pf-item.fail { border-color: var(--crimson-border); background: var(--crimson-soft); }
+    .pf-item.ok { border-color: var(--emerald-border); background: color-mix(in srgb, var(--emerald-soft) 55%, var(--surface)); }
+    .pf-icon {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 12px; font-weight: 800; margin-top: 1px;
+    }
+    .pf-icon.ok { background: var(--emerald); color: #fff; }
+    .pf-icon.fail { background: var(--crimson); color: #fff; }
+    .pf-icon.opt { background: var(--amber); color: #fff; }
+    .pf-body { flex: 1; min-width: 0; }
+    .pf-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .pf-label { font-weight: 700; font-size: 12.5px; color: var(--ink); }
+    .pf-tag { font-size: 10px; font-weight: 700; padding: 1.5px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink-muted); background: var(--surface); }
+    .pf-val { font-family: var(--mono); font-size: 11.5px; color: var(--ink-secondary); margin-top: 2px; overflow-wrap: anywhere; word-break: normal; }
+    .pf-hint { font-size: 11.5px; color: var(--crimson); font-weight: 600; margin-top: 3px; }
+    .pf-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 11px; margin-top: 8px; border-top: 1px solid var(--border); flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .pf-footer-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -549,16 +675,23 @@
       </div>
       <div>
         <div class="brand-title">SO-101 5V RL Balance Harness</div>
-        <div class="brand-sub">CN-2 CS Direct-Grasp · Real2Sim Workbench</div>
+        <div class="brand-sub">CN-2 Direct-Grasp · Sim / Real Studio</div>
       </div>
-      <span id="backendPill" class="badge badge-sim"><span class="dot"></span>SIM 仿真沙盒</span>
+      <div class="mode-switch" role="group" aria-label="SIM / REAL 运行模式切换">
+        <button id="btnModeSim" class="mode-switch-btn active-sim" onclick="requestModeSwitch('sim')" title="切换到 MuJoCo 物理仿真沙盒">
+          <span class="dot"></span>SIM 仿真
+        </button>
+        <button id="btnModeReal" class="mode-switch-btn" onclick="requestModeSwitch('real')" title="运行 Alice 式真机硬件体检并切入真机定住 (HOLD)">
+          <span class="dot"></span>REAL 真机
+        </button>
+      </div>
       <span id="modePill" class="badge badge-idle"><span class="dot"></span>IDLE</span>
     </div>
 
     <div class="stepper" aria-label="Workflow steps">
-      <span id="st1" class="step-chip">1 遥操定位</span>
+      <span id="st1" class="step-chip">1 定住/笛卡尔</span>
       <span class="step-sep">›</span>
-      <span id="st2" class="step-chip">2 原地定住</span>
+      <span id="st2" class="step-chip">2 遥操定位</span>
       <span class="step-sep">›</span>
       <span id="st3" class="step-chip">3 RL 平衡</span>
       <span class="step-sep">›</span>
@@ -729,19 +862,32 @@
 
     <!-- ==================== RIGHT CONTROL CONSOLE ==================== -->
     <div class="col">
-      <!-- Primary 4-Step Operator Deck -->
+      <!-- Primary Operator Deck (Non-Teleop = HOLD -> Cartesian/RL; Aligned -> TELEOP) -->
       <section class="card">
         <div class="card-head">
-          <h2 class="card-title">主控流程（Teleop → 定住 → RL → 落球定住）</h2>
+          <h2 class="card-title">控制模式（非遥操即定住 · 定住态解锁笛卡尔与 RL）</h2>
         </div>
 
         <div class="action-row">
-          <button id="btnTeleop" class="btn btn-teleop" onclick="sendCmd('teleop')">
-            <span class="step-num">1</span> 开启遥操 TELEOP
+          <button id="btnHold" class="btn btn-hold" onclick="sendCmd('hold')" title="默认安全定住态：允许笛卡尔微调、一键调平与开启 RL">
+            <span class="step-num">1</span> 原地定住 HOLD
           </button>
-          <button id="btnHold" class="btn btn-hold" onclick="sendCmd('hold')">
-            <span class="step-num">2</span> 原地定住 HOLD
+          <button id="btnTeleop" class="btn btn-teleop" onclick="sendCmd('teleop')" title="需主从臂偏差 ≤ 15° 方可切入遥操">
+            <span class="step-num">2</span> 切换遥操 TELEOP
           </button>
+        </div>
+
+        <!-- Live Leader-Follower Alignment Gate Indicator -->
+        <div id="leaderAlignBox" class="align-box">
+          <div class="align-top">
+            <span id="leaderAlignText">正在读取主从臂对齐偏差...</span>
+            <span id="leaderAlignDeg" style="font-family:var(--mono);white-space:nowrap">--° / 15°</span>
+          </div>
+          <div class="align-actions">
+            <button id="btnCheckLeader" class="btn btn-xs" style="display:none" onclick="sendCmd('check_leader')">🔄 重新检测主臂</button>
+            <button id="btnSimAlign" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_align_leader')">🎯 对齐虚拟主臂</button>
+            <button id="btnSimOffset" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_offset_leader',{offset_deg:24})">⚡ 模拟偏移 +24°</button>
+          </div>
         </div>
 
         <button id="btnRunRl" class="btn btn-primary-rl" onclick="sendCmd('run_rl')">
@@ -779,22 +925,25 @@
         </div>
       </section>
 
-      <!-- Tabbed Fine Control Card: Cartesian Leveling / Sim Virtual Teleop -->
+      <!-- Tabbed Fine Control Card: Cartesian Leveling (HOLD-only!) / Sim Virtual Teleop -->
       <section class="card">
         <div class="card-head" style="margin-bottom:10px">
           <div class="seg-bar">
             <button id="tabCartBtn" class="seg-btn active" onclick="switchTab('cart')">笛卡尔微调 &amp; 调平</button>
-            <button id="tabSimBtn" class="seg-btn" style="display:none" onclick="switchTab('sim')">仿真抓姿 &amp; 遥操</button>
+            <button id="tabSimBtn" class="seg-btn" style="display:none" onclick="switchTab('sim')">仿真抓姿 &amp; 虚拟主臂</button>
           </div>
-          <button class="btn btn-sm btn-violet" onclick="sendCmd('level_paddle')">⚖️ 一键调平</button>
+          <button id="btnLevelPaddle" class="btn btn-sm btn-violet" onclick="sendCmd('level_paddle')">⚖️ 一键调平</button>
         </div>
 
         <div id="tabCart">
+          <div id="cartGateBar" class="cart-gate unlocked">
+            <span id="cartGateText">✓ 当前为 HOLD 定住态 · 笛卡尔控制已解锁</span>
+          </div>
           <div class="level-bar">
             <span style="color:var(--ink-secondary);font-weight:600">当前拍面水平度</span>
             <span id="levelReadout" style="font-family:var(--mono);font-weight:700">--</span>
           </div>
-          <div class="nudge-pad">
+          <div id="cartNudgePad" class="nudge-pad">
             <button class="btn" onclick="nudge({dx_mm:5})">X +5mm 前</button>
             <button class="btn" onclick="nudge({dy_mm:5})">Y +5mm 左</button>
             <button class="btn" onclick="nudge({dz_mm:5})">Z +5mm 上</button>
@@ -866,6 +1015,67 @@
     </section>
   </main>
 
+  <!-- Alice-Style Real Hardware Preflight Gate Modal -->
+  <div id="realPreflightModal" class="modal-bg">
+    <div class="modal-wide">
+      <div class="pf-head">
+        <h3>
+          <span>🔌 REAL 真机硬件预检门禁</span>
+          <span id="pfVerdictBadge" class="badge badge-idle">检测中...</span>
+        </h3>
+        <button class="btn-icon" onclick="closePreflightModal()" title="关闭">✕</button>
+      </div>
+
+      <div id="pfSummary" class="pf-summary">正在执行只读硬件检测（零力矩写入 · 被动探测 6 舵机 5V 总线 + 标定匹配 + V4L2 双摄）...</div>
+
+      <div class="pf-scroll">
+        <details id="hwConfigBox" class="pf-cfg">
+          <summary>⚙️ 硬件串口、标定目录与 cameras.json 配置（已自动发现，点此展开修改）</summary>
+          <datalist id="serialPortList"></datalist>
+          <div class="pf-cfg-grid">
+            <div class="pf-field">
+              <label for="cfgFollowerPort">从臂串口 (Follower Port)</label>
+              <input id="cfgFollowerPort" list="serialPortList" placeholder="/dev/ttyACM0" />
+            </div>
+            <div class="pf-field">
+              <label for="cfgLeaderPort">主臂串口 (Leader Port · 遥操用)</label>
+              <input id="cfgLeaderPort" list="serialPortList" placeholder="/dev/ttyACM1（留空跳过主臂）" />
+            </div>
+            <div class="pf-field">
+              <label for="cfgFollowerCal">从臂标定目录 (Follower Calibration Dir)</label>
+              <input id="cfgFollowerCal" placeholder="自动发现" />
+            </div>
+            <div class="pf-field">
+              <label for="cfgLeaderCal">主臂标定目录 (Leader Calibration Dir)</label>
+              <input id="cfgLeaderCal" placeholder="自动发现" />
+            </div>
+            <div class="pf-field" style="grid-column:1/-1">
+              <label for="cfgCamerasJson">双摄配置文件 (cameras.json)</label>
+              <input id="cfgCamerasJson" placeholder="自动发现" />
+            </div>
+          </div>
+        </details>
+
+        <div id="pfList" class="pf-list"></div>
+      </div>
+
+      <div class="pf-footer">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-secondary);cursor:pointer">
+          <input id="chkAutoEnterReal" type="checkbox" />
+          <span>下次全部 PASS 自动直接定住</span>
+        </label>
+        <div class="pf-footer-btns">
+          <button class="btn btn-sm" onclick="closePreflightModal()">取消（留在 SIM）</button>
+          <button id="btnReprobeReal" class="btn btn-sm" onclick="runRealPreflight(true)">🔄 重新检测</button>
+          <button id="btnEnterDryRun" class="btn btn-sm" disabled onclick="confirmEnterReal(true)">👁️ 只读体检</button>
+          <button id="btnEnterRealHold" class="btn btn-sm btn-primary-rl" style="width:auto;margin:0;padding:7px 14px" disabled onclick="confirmEnterReal(false)">
+            ✅ 检测通过 · 连接真机并原地定住 (HOLD)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Two-Step Safety Torque-OFF Confirmation Modal -->
   <div id="torqueModal" class="modal-bg">
     <div class="modal">
@@ -924,6 +1134,199 @@
     async function confirmTorqueOff() { closeTorqueModal(); await sendCmd("torque_off", { hand_supported: true }); }
     function showAlert(msg) { const b = document.getElementById("alertBar"); b.textContent = "⚠️ " + msg; b.style.display = "block"; }
     function hideAlert() { document.getElementById("alertBar").style.display = "none"; }
+
+    // =========================================================================
+    // SIM / REAL MODE SWITCHER & ALICE-STYLE PREFLIGHT GATE
+    // =========================================================================
+    let preflightInFlight = false;
+    let lastPreflight = null;
+    let hwCfgLoaded = false;
+
+    function escHtml(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function closePreflightModal() {
+      document.getElementById("realPreflightModal").style.display = "none";
+    }
+
+    function readHardwareConfigInputs() {
+      return {
+        follower_port: document.getElementById("cfgFollowerPort").value.trim(),
+        leader_port: document.getElementById("cfgLeaderPort").value.trim(),
+        follower_calibration_dir: document.getElementById("cfgFollowerCal").value.trim(),
+        leader_calibration_dir: document.getElementById("cfgLeaderCal").value.trim(),
+        cameras_json: document.getElementById("cfgCamerasJson").value.trim(),
+      };
+    }
+
+    function fillHardwareConfigInputs(cfg, ports) {
+      if (cfg) {
+        if (!hwCfgLoaded || !document.getElementById("cfgFollowerPort").value)
+          document.getElementById("cfgFollowerPort").value = cfg.follower_port || "";
+        if (!hwCfgLoaded || !document.getElementById("cfgLeaderPort").value)
+          document.getElementById("cfgLeaderPort").value = cfg.leader_port || "";
+        if (!hwCfgLoaded || !document.getElementById("cfgFollowerCal").value)
+          document.getElementById("cfgFollowerCal").value = cfg.follower_calibration_dir || "";
+        if (!hwCfgLoaded || !document.getElementById("cfgLeaderCal").value)
+          document.getElementById("cfgLeaderCal").value = cfg.leader_calibration_dir || "";
+        if (!hwCfgLoaded || !document.getElementById("cfgCamerasJson").value)
+          document.getElementById("cfgCamerasJson").value = cfg.cameras_json || "";
+        hwCfgLoaded = true;
+      }
+      if (Array.isArray(ports)) {
+        document.getElementById("serialPortList").innerHTML = ports
+          .map(p => `<option value="${escHtml(p.path)}">${escHtml(p.label)}</option>`)
+          .join("");
+      }
+    }
+
+    function renderPreflightReport(pf) {
+      lastPreflight = pf;
+      const pass = !!pf.can_enter_real;
+      const badge = document.getElementById("pfVerdictBadge");
+      badge.className = "badge " + (pass ? "badge-active" : "badge-real");
+      badge.innerHTML = pass ? '<span class="dot"></span>PASS · 可连接真机' : '<span class="dot"></span>SHALL NOT PASS';
+
+      const sum = document.getElementById("pfSummary");
+      sum.className = "pf-summary " + (pass ? "pass" : "fail");
+      sum.textContent = (pf.summary || "") + (pf.checked_at ? `（检测时间 ${pf.checked_at}）` : "");
+
+      fillHardwareConfigInputs(pf.resolved_config, pf.discovered_ports);
+
+      const list = document.getElementById("pfList");
+      list.innerHTML = (pf.items || []).map(it => {
+        const isOk = !!it.ok;
+        const isReq = !!it.required;
+        const rowCls = isOk ? "ok" : (isReq ? "fail" : "");
+        const iconCls = isOk ? "ok" : (isReq ? "fail" : "opt");
+        const iconTxt = isOk ? "✓" : (isReq ? "✕" : "!");
+        const tagTxt = isReq ? "真机必检" : "可选 / 遥操用";
+        return `<div class="pf-item ${rowCls}">
+          <div class="pf-icon ${iconCls}">${iconTxt}</div>
+          <div class="pf-body">
+            <div class="pf-row-top">
+              <span class="pf-label">${escHtml(it.label)}</span>
+              <span class="pf-tag">${tagTxt}</span>
+            </div>
+            <div class="pf-val">${escHtml(it.current_value || "")}</div>
+            ${!isOk && it.fix_hint_zh ? `<div class="pf-hint">修复建议：${escHtml(it.fix_hint_zh)}</div>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+
+      document.getElementById("btnEnterRealHold").disabled = !pass;
+      document.getElementById("btnEnterDryRun").disabled = !pass;
+    }
+
+    async function runRealPreflight(useEditedInputs = false) {
+      if (preflightInFlight) return;
+      preflightInFlight = true;
+      const badge = document.getElementById("pfVerdictBadge");
+      badge.className = "badge badge-armed";
+      badge.innerHTML = '<span class="dot"></span>正在只读检测...';
+      document.getElementById("pfSummary").className = "pf-summary";
+      document.getElementById("pfSummary").textContent = "正在执行 Alice 式只读硬件预检（被动探测 6 舵机 5V 总线 + EEPROM 标定匹配 + V4L2 双摄活流）...";
+      document.getElementById("btnEnterRealHold").disabled = true;
+      document.getElementById("btnEnterDryRun").disabled = true;
+      document.getElementById("btnReprobeReal").disabled = true;
+
+      try {
+        const body = { deep_probe: true };
+        if (useEditedInputs) body.config = readHardwareConfigInputs();
+        const res = await fetch("/api/preflight", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const pf = await res.json();
+        renderPreflightReport(pf);
+        if (pf.can_enter_real && document.getElementById("chkAutoEnterReal").checked && (!lastState || lastState.backend !== "real")) {
+          await confirmEnterReal(false);
+        }
+      } catch (e) {
+        document.getElementById("pfSummary").className = "pf-summary fail";
+        document.getElementById("pfSummary").textContent = "硬件预检请求失败：" + e;
+      } finally {
+        preflightInFlight = false;
+        document.getElementById("btnReprobeReal").disabled = false;
+      }
+    }
+
+    function reconnectStreams() {
+      const ts = Date.now();
+      document.getElementById("imgWrist").src = "/stream/wrist?t=" + ts;
+      document.getElementById("imgMujoco").src = "/stream/mujoco?t=" + ts;
+      document.getElementById("imgTop").src = "/stream/top?t=" + ts;
+    }
+
+    async function confirmEnterReal(dryRun = false) {
+      const btn = dryRun ? document.getElementById("btnEnterDryRun") : document.getElementById("btnEnterRealHold");
+      const origTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = dryRun ? "正在进入只读体检..." : "正在连接真机并上电定住 (HOLD)...";
+      try {
+        const res = await fetch("/api/switch_mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "real", dry_run: dryRun, config: readHardwareConfigInputs() }),
+        });
+        const data = await res.json();
+        if (data.preflight) renderPreflightReport(data.preflight);
+        if (data.ok) {
+          hideAlert();
+          closePreflightModal();
+          simInitialized = false;
+          lastRunsCount = -1;
+          reconnectStreams();
+          await pollState();
+          await pollRuns();
+        } else {
+          showAlert(data.msg || "切入真机模式失败");
+        }
+      } catch (e) {
+        showAlert("切入真机模式通信异常：" + e);
+      } finally {
+        btn.textContent = origTxt;
+        btn.disabled = !(lastPreflight && lastPreflight.can_enter_real);
+      }
+    }
+
+    async function switchToSim() {
+      try {
+        const res = await fetch("/api/switch_mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "sim" }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          hideAlert();
+          simInitialized = false;
+          document.getElementById("simSliders").innerHTML = "";
+          lastRunsCount = -1;
+          reconnectStreams();
+          await pollState();
+          await pollRuns();
+        } else {
+          showAlert(data.msg || "切回 SIM 模式失败");
+        }
+      } catch (e) {
+        showAlert("切换 SIM 通信异常：" + e);
+      }
+    }
+
+    async function requestModeSwitch(target) {
+      if (target === "sim") {
+        if (lastState && lastState.backend === "sim") return;
+        await switchToSim();
+        return;
+      }
+      // Target is "real": open Alice-style Preflight Gate modal and run live hardware check!
+      document.getElementById("realPreflightModal").style.display = "flex";
+      await runRealPreflight(hwCfgLoaded);
+    }
 
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
@@ -1198,28 +1601,39 @@
         const s = await (await fetch("/api/state")).json();
         lastState = s;
 
-        // Mode & backend badges
-        const bp = document.getElementById("backendPill");
+        // Mode switcher buttons & backend panels
+        const btnSim = document.getElementById("btnModeSim");
+        const btnReal = document.getElementById("btnModeReal");
         if (s.backend === "sim") {
-          bp.className = "badge badge-sim"; bp.innerHTML = '<span class="dot"></span>SIM 仿真沙盒';
+          btnSim.className = "mode-switch-btn active-sim";
+          btnReal.className = "mode-switch-btn";
+          btnReal.innerHTML = '<span class="dot"></span>REAL 真机';
           document.getElementById("simDockPanel").style.display = "flex";
           document.getElementById("realTopPanel").style.display = "none";
           document.getElementById("tabSimBtn").style.display = "inline-block";
-          document.getElementById("vpMujoco").classList.add("orbitable");
-          document.getElementById("orbitHint").style.display = "block";
+          document.getElementById("arenaTitle").textContent = "交互放球台 & 拍面实时雷达";
           document.getElementById("simDrMeta").textContent =
             `物理夹紧 · 5V限幅 ${s.sim_torque_cap_nm} Nm · 抓歪 ${s.sim_grasp_tilt_deg}°`;
           initSimSliders(s.q_deg);
+          if (Array.isArray(s.leader_deg)) {
+            for (let i = 0; i < 5; i++) {
+              const sl = document.getElementById("sl_" + i);
+              if (sl && document.activeElement !== sl) {
+                sl.value = Number(s.leader_deg[i]).toFixed(1);
+                document.getElementById("slv_" + i).textContent = Number(s.leader_deg[i]).toFixed(1) + "°";
+              }
+            }
+          }
         } else {
+          btnSim.className = "mode-switch-btn";
+          btnReal.className = "mode-switch-btn " + (s.dry_run ? "active-dry" : "active-real");
+          btnReal.innerHTML = s.dry_run ? '<span class="dot"></span>REAL 体检' : '<span class="dot"></span>REAL 真机';
           document.getElementById("simDockPanel").style.display = "none";
           document.getElementById("realTopPanel").style.display = "block";
           document.getElementById("tabSimBtn").style.display = "none";
+          switchTab("cart");
           document.getElementById("arenaTitle").textContent = "拍面 2D 实时球轨雷达 & 顶摄视角";
-          if (s.dry_run) {
-            bp.className = "badge badge-dry"; bp.innerHTML = '<span class="dot"></span>REAL 只读体检';
-          } else {
-            bp.className = "badge badge-real"; bp.innerHTML = '<span class="dot"></span>REAL 5V 真机';
-          }
+          document.getElementById("simDrMeta").textContent = s.dry_run ? "只读体检（零力矩写入）" : "5V 真机实时闭环 · 4 层护机激活";
         }
 
         const mp = document.getElementById("modePill");
@@ -1227,9 +1641,47 @@
         mp.className = "badge " + modeCls;
         mp.innerHTML = `<span class="dot"></span>${s.mode}`;
 
+        // Active mode highlight on HOLD / TELEOP buttons
+        document.getElementById("btnHold").classList.toggle("is-active", s.mode === "HOLD");
+        document.getElementById("btnTeleop").classList.toggle("is-active", s.mode === "TELEOP");
+
+        // Live Leader-Follower Alignment Gate Bar
+        const alignBox = document.getElementById("leaderAlignBox");
+        const alignTxt = document.getElementById("leaderAlignText");
+        const alignDeg = document.getElementById("leaderAlignDeg");
+        const limDeg = Number(s.teleop_align_limit_deg || 15.0);
+        if (!s.leader_connected) {
+          alignBox.className = "align-box warn";
+          alignTxt.textContent = s.leader_status_msg || "未检测到主臂 (Leader Arm)";
+          alignDeg.textContent = "离线";
+        } else if (s.leader_aligned) {
+          alignBox.className = "align-box ok";
+          alignTxt.textContent = `✓ 主从已对齐 · 允许切换 TELEOP`;
+          alignDeg.textContent = `Δ ${Number(s.leader_max_diff_deg || 0).toFixed(1)}° / ${limDeg.toFixed(0)}°`;
+        } else {
+          alignBox.className = "align-box bad";
+          alignTxt.textContent = `⛔ 距离过远拒绝 TELEOP：${s.leader_worst_joint || "关节"} 偏差过大`;
+          alignDeg.textContent = `Δ ${Number(s.leader_max_diff_deg || 0).toFixed(1)}° > ${limDeg.toFixed(0)}°`;
+        }
+        document.getElementById("btnCheckLeader").style.display = (s.backend === "real" && !s.leader_connected) ? "inline-flex" : "none";
+        document.getElementById("btnSimAlign").style.display = (s.backend === "sim") ? "inline-flex" : "none";
+        document.getElementById("btnSimOffset").style.display = (s.backend === "sim") ? "inline-flex" : "none";
+        document.getElementById("btnSimOffset").disabled = (s.mode !== "HOLD");
+
+        // Strict HOLD-Only Cartesian Control Gate (Cartesian UX Lock!)
+        const cartAllowed = !!s.cartesian_allowed;
+        const gateBar = document.getElementById("cartGateBar");
+        const gateTxt = document.getElementById("cartGateText");
+        gateBar.className = "cart-gate " + (cartAllowed ? "unlocked" : "locked");
+        gateTxt.textContent = cartAllowed
+          ? "✓ 当前为 HOLD 定住态 · 笛卡尔控制与一键调平已解锁"
+          : `🔒 当前为 ${s.mode}${s.dry_run ? " (只读体检)" : ""} · 笛卡尔控制仅在「原地定住 HOLD」模式下可用`;
+        document.getElementById("btnLevelPaddle").disabled = !cartAllowed;
+        document.querySelectorAll("#cartNudgePad button").forEach(b => { b.disabled = !cartAllowed; });
+
         // Header Stepper Highlight
-        document.getElementById("st1").className = "step-chip" + (s.mode === "TELEOP" ? " active" : "");
-        document.getElementById("st2").className = "step-chip" + (s.mode === "HOLD" ? " active" : "");
+        document.getElementById("st1").className = "step-chip" + (s.mode === "HOLD" ? " active" : "");
+        document.getElementById("st2").className = "step-chip" + (s.mode === "TELEOP" ? " active" : "");
         document.getElementById("st3").className = "step-chip" + ((s.mode === "RL_ARMED" || s.mode === "RL_ACTIVE") ? " active-rl" : "");
         document.getElementById("st4").className = "step-chip" + (s.mode === "HOLD" && lastRunsCount > 0 ? " active" : "");
 
