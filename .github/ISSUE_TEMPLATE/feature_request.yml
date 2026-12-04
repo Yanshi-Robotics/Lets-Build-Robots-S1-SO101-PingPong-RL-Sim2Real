@@ -1,0 +1,18 @@
+name: Feature Request
+description: Propose an improvement to the SO-101 5V RL Sim2Real stack or Dashboard UI
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation & Use Case
+      placeholder: "What robotics workflow or open-source usability problem does this solve?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      placeholder: "Describe the proposed API, UI, or configuration change."
+    validations:
+      required: true

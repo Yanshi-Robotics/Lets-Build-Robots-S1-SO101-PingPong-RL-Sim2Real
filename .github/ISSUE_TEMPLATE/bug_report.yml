@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a bug in simulation, RL training, or the Web Test Harness
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Web Test Harness (SIM)
+        - Web Test Harness (REAL 5V SO-101)
+        - Real2Sim Calibration / Vision
+        - RL Training / Evaluation
+        - Packaging / Installation
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS & Python Environment
+      placeholder: "e.g. Ubuntu 24.04 / macOS 15 / Windows 11, Python 3.12, MUJOCO_GL=egl"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce & Expected vs. Actual Behavior
+      placeholder: "Include exact commands, terminal output, and browser console errors (scrub local tokens/paths)."
+    validations:
+      required: true

@@ -1,0 +1,126 @@
+# SO-101 · 5V Ping-Pong Balancing Sim2Real & RL Studio (EP29–36)
+
+<p align="left">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache-2.0" /></a>
+  <img src="https://img.shields.io/badge/Python-3.10%20--%203.13-3776AB.svg" alt="Python 3.10-3.13" />
+  <img src="https://img.shields.io/badge/OS-Linux%20%7C%20macOS%20%7C%20Windows_(SIM)-2EA44F.svg" alt="Cross-Platform" />
+  <a href="https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203"><img src="https://img.shields.io/badge/HuggingFace-Weights_v2-FFD21E.svg" alt="HF Weights" /></a>
+  <a href="README.md"><img src="https://img.shields.io/badge/文档-简体中文-D9381E.svg" alt="Chinese README" /></a>
+</p>
+
+**[简体中文](README.md)** · **English Documentation** · **[RL & Harness Manual](rl_v2/README.md)** · **[Contributing](CONTRIBUTING.md)** · **[Changelog](CHANGELOG.md)**
+
+Open-source **Real2Sim calibration (`real2sim/`) + grasp-robust PPO & monocular vision estimation (`rl_v2/`) + zero-CDN interactive Sim & Real Web Test Harness (`rl_v2/harness/`)** for balancing a 40 mm ping-pong ball on a stock **5V SO-101 robot arm** holding an off-the-shelf **`118.0 g` YINHE CN-2 CS** paddle (zero gripper disassembly, zero 3D-printed task props).
+
+**Frozen V2 weights (`760 KB`, SHA-256 verified) are bundled out-of-the-box** — anyone on **Linux, macOS, or Windows** can clone and launch the interactive 3D MuJoCo balancing studio in under 3 minutes with zero hardware.
+
+> **Evidence-Layer Transparency**:
+> - **Real2Sim hardware calibration (`real2sim/` + `reports/real2sim_v2/`)**: Measured `118.0 g` paddle (`L_com = 138.0 mm`), 5 × 30 Hz calibrated teleop datasets (`8,406` frames, zero drops), 5V STS3215 SysID holdout **`0.517°` RMSE** (`3.46×` better than upstream `1.789°`), pinhole wrist-camera alignment **`IoU = 0.8965`**, and `0.21%` empty-blade glare false positive rate on 882 real video frames.
+> - **Offline RL training & 2,600-episode closed-loop blind eval (`rl_v2/` + `reports/rl_v2/`)**: 30.72M-step Colab L4 PPO policy ([HuggingFace Hub](https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203)); clamped-grasp blind tests achieve **`100.0%`** oracle @ `DR=0.5`, **`93.0%`** oracle @ `DR=1.0`, **`100.0%`** vision @ `DR=0.0` (`1.75 mm` `Poly2` error), and **`92.0%` (`184/200`)** realistic vision @ `DR=0.5` with **`0.00%`** wrist-limit clipping.
+> - **Interactive Test Harness (`rl_v2/harness/`)**: Verified with full automated unit/integration tests and browser end-to-end QA (`STANDBY` default landing, read-only system preflight, disconnect-first mode lock, 5-gate single-source-of-truth `RUN RL` admission, H.264 synchronized telemetry replay, bilingual `中文 / EN` UI v2).
+> - **Pending physical acceptance**: 20 independent physical 5V SO-101 drop-and-balance trials are to be executed manually by the operator using the real-robot workflow below.
+
+---
+
+## 1. 3-Minute Zero-Hardware Quickstart
+
+### Option A: `uv` (Recommended)
+
+```bash
+git clone https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real.git
+cd Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real
+uv sync
+uv run so101-balance-harness
+```
+
+### Option B: Standard `venv` + `pip`
+
+```bash
+git clone https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real.git
+cd Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real
+
+# Linux / macOS
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+so101-balance-harness
+# Or via the portable launcher (auto-detects active venv / .venv and MUJOCO_GL):
+./scripts/launch_balance_harness.sh
+```
+
+```powershell
+# Windows (PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e .
+so101-balance-harness
+```
+
+Open **`http://127.0.0.1:8180/`** in your browser (click **`EN`** in the top-right bar or press `L` to switch to English, `T` for dark/light theme, `?` for shortcuts):
+
+1. **Unified `STANDBY` Landing**: Opens with zero serial ports, zero cameras, and zero MuJoCo threads; all downstream controls stay visibly locked.
+2. **Step 0 Mode & System Check**: Select **`SIM Sandbox`** on the right → read-only preflight validates bundled weights, runtime, and XML assets → click **Connect SIM**.
+3. **Exclusive Mode Lock**: Once connected, Step 0 collapses into a compact 1-row lock banner (`Disconnect to Switch`) and all downstream controls unlock. Direct `SIM ↔ REAL` switching is forbidden on both UI and backend (HTTP 400); click **`⏏ Disconnect`** to return to `STANDBY` first.
+4. **Balance & Replay**:
+   - Click **`🏓 Quick Grasp Ready`** (or switch to `TELEOP` and grasp the free paddle on the desk using the 6-axis Virtual Leader sliders or a physical SO-101 Leader arm).
+   - Confirm all **5/5 RL Admission Checks** turn green → click **`3 Start RL Balance`**.
+   - Drag or click on the red-rubber 2D paddle stage to drop a 40 mm ball, flick to perturb, or drag outside the rim to verify instant auto-`HOLD` on drop.
+   - Click any row in the **Run Ledger** to replay H.264 wrist video (`0.25× / 0.5× / 1×`) synchronized with 4-channel SVG telemetry curves (`dist_mm`, `5V min voltage`, `elbow load %`, `max temp °C`).
+
+---
+
+## 2. Cross-Platform Compatibility Matrix
+
+| OS | `SIM` Sandbox | `REAL` 5V Hardware | `MUJOCO_GL` Auto-Detection | Serial Port Naming | Optional `ffmpeg` |
+| --- | --- | --- | --- | --- | --- |
+| **Linux** (`x86_64` / `ARM64`) | Full | **Full (Recommended)** | Probes `egl`, falls back to `osmesa` | `/dev/ttyACM0`, `/dev/serial/by-id/*` | Recommended for H.264 browser replay |
+| **macOS** (Apple Silicon / Intel) | Full | Experimental (via LeRobot) | Native CGL (unset) | `/dev/cu.usbmodem*` | `brew install ffmpeg` |
+| **Windows 10/11** | Full | Experimental (skips POSIX raw bus probe) | Native WGL (unset) | `COM3`, `COM4` (auto-discovered) | `winget install Gyan.FFmpeg` |
+
+---
+
+## 3. Physical 5V SO-101 Hardware Bringup
+
+1. **Install hardware extras**:
+   ```bash
+   pip install -e ".[hardware]"   # or: uv sync --extra hardware
+   ```
+2. **Prepare calibration & cameras**:
+   - Place LeRobot calibration JSONs under `calibration/{follower,leader}/so101-{follower,leader}.json` or `~/.cache/huggingface/lerobot/calibration/`.
+   - Copy `configs/cameras.example.json` to `configs/cameras.json` and bind your wrist camera (required) and optional top camera (prefer stable `/dev/v4l/by-id/*-video-index0` on Linux).
+3. **Run Read-Only Preflight & Dry-Run First**:
+   - Select **`REAL 5V Robot`** in Step 0 to run the 7-item read-only hardware check (6-servo bus voltage/temp, EEPROM anti-swap calibration verification, live V4L2 frames).
+   - Always launch **`Dry-Run`** first (zero torque writes) and open **`🔬 Vision Diag`** to tune lighting, red rubber coverage, and glare before powering motors.
+4. **Mandatory 5V Safety Rules** (see [`SECURITY.md`](SECURITY.md)):
+   - 4-layer STS3215 protection is enforced (`arm_kp=32, arm_kd=32, gripper_kp=16, gripper_torque_limit=300`, `wrist_flex ∈ [-90°, +85°]`).
+   - Always support the arm and 118 g paddle by hand before confirming **Safe Torque OFF**.
+   - Cool down every **3–5 minutes** of continuous powered holding (`52 °C` warn / `58 °C` auto-stop / `< 4.4 V` RL gate). Press `Space` / `H` anytime for instant `HOLD`.
+
+---
+
+## 4. Weights & HuggingFace Model Sync
+
+Bundled weights live in [`rl_v2/weights/`](rl_v2/weights/) and stay synced with [`yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203`](https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203):
+
+```bash
+# Offline SHA-256 verification against MANIFEST.json
+so101-download-weights --verify
+
+# Pull / refresh canonical release weights from HuggingFace Hub
+so101-download-weights --force
+
+# Optional mirror (e.g. China)
+HF_ENDPOINT=https://hf-mirror.com so101-download-weights --force
+```
+
+---
+
+## 5. Development Tests, License & Citation
+
+```bash
+python3 scripts/check_oss_hygiene.py
+pytest -v real2sim/tests/test_gripper_guard.py rl_v2/tests/test_env_invariants.py rl_v2/tests/test_harness.py
+```
+
+- **License**: Original code and docs are licensed under **[Apache License 2.0](LICENSE)**. The frozen upstream baseline in [`balance/`](balance/LICENSE) retains its original **MIT License** and 50/50 SHA-256 integrity lock (`balance/MANIFEST.json`).
+- **Citation**: See [`CITATION.cff`](CITATION.cff).

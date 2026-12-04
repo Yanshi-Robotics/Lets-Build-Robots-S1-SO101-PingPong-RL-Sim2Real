@@ -1,85 +1,200 @@
-# SO-101 · 5 V 乒乓球拾取与平衡 Sim2Real & RL（EP29–36）
+# SO-101 · 5 V 乒乓球平衡 Sim2Real & RL 开源测试台（EP29–36）
 
-> **2026-12-04 全链路进展更新**：基于真实 5 V 原装 SO-101 上两批共 **5 组 30 Hz 标定遥操（8,406 帧，零丢帧）** 与 7 张 `YINHE CN-2 CS (118.0 g)` 测绘图，本仓库现已打通 **Real2Sim 物理建模（`real2sim/`）→ Colab L4 双种子 30.72M 步抗抓握偏差 PPO 训练（`rl_v2/`，公开权重已托管 HF Hub）→ 物理夹紧 20 万帧视觉映射器重拟合与 2,600 回合配对盲测（写实闭环 `92.0%`）→ 零依赖本地交互测试台（`rl_v2/harness/`，`http://127.0.0.1:8180`）**。**乒乓球主动击球已迁至 Season 3 · XLeRobot 双臂 12 V 模块**，`paddle/` 与 `design/` 保留只读归档。
+<p align="left">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache-2.0" /></a>
+  <img src="https://img.shields.io/badge/Python-3.10%20--%203.13-3776AB.svg" alt="Python 3.10-3.13" />
+  <img src="https://img.shields.io/badge/OS-Linux%20%7C%20macOS%20%7C%20Windows_(SIM)-2EA44F.svg" alt="Cross-Platform" />
+  <a href="https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203"><img src="https://img.shields.io/badge/HuggingFace-Weights_v2-FFD21E.svg" alt="HF Weights" /></a>
+  <a href="README_EN.md"><img src="https://img.shields.io/badge/Docs-English-0969DA.svg" alt="English README" /></a>
+</p>
 
-本仓库坚持 **5 V 原装 SO-101 夹爪不拆、零 3D 打印任务道具**主线：以市售现货 **`118.0 g` 银河 `YINHE CN-2` 儿童单面胶直拍短柄（`CN-2 CS`）** 为唯一主线末端，优先攻克 **5 V 真机 RL 稳球主线**，待 20 轮真机稳球达标后再推进 EP35–36 自主拿放。
+**中文文档** · **[English Documentation](README_EN.md)** · **[技术细节 `rl_v2/`](rl_v2/README.md)** · **[贡献指南](CONTRIBUTING.md)** · **[更新日志](CHANGELOG.md)**
+
+本仓库面向 **5 V 原装 SO-101 机械臂（不拆原装夹爪、零 3D 打印任务道具）**，以市售现货 **`118.0 g` 银河 `YINHE CN-2` 儿童单面胶直拍短柄（`CN-2 CS`）** 为唯一主线末端，完整开源从 **Real2Sim 实物建模（`real2sim/`）→ 物理夹紧抗抓握偏差 PPO 训练与单目视觉映射器（`rl_v2/`）→ 零外部 CDN 的交互式 Sim & Real 测试台（`rl_v2/harness/`）** 全链路工程。**内置 `760 KB` 冻结 V2 权重，无需额外硬件即可在 Linux / macOS / Windows 上 3 分钟跑起 3D 交互仿真稳球。**
 
 > **证据分层说明（严守真实性边界）**：
-> - **已完成真机实测采集与建模（`real2sim/` + `reports/real2sim_v2/`）**：`118.0 g` / `L_com = 138.0 mm` 实体资产、5 V STS3215 动力学留出集验证（`0.517°` RMSE vs. 上游 `1.789°`；`0.445°` 重力下垂误差）、`IoU = 0.8965` 腕摄几何对齐、882 帧实拍视频滚动白球跟踪（`87` 有效球帧、`0.21%` 空拍反光误报）。
-> - **已完成仿真训练与离线闭环盲测（`rl_v2/` + `reports/rl_v2/`）**：Colab L4 双种子 `30.72M` 步 PPO（公开权重 [`yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203`](https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203)）；物理夹紧 `ClampedEnv` 2,600 回合盲测中，状态空间 `DR=0.5` **`100.0%`**、`DR=1.0` **`93.0%`**，单目视觉闭环 `DR=0.0` **`100.0%`**（`Poly2` 定位误差 `1.75 mm`）、写实 `DR=0.5` **`92.0%` (`184/200`)** 且腕部触限 **`0.00%`**。
-> - **已就绪交互测试台（`rl_v2/harness/`）**：`16/16 pytest` 与 `:8180` 仿真沙盒实跑全通过（含「遥操 → 原地定住 + 笛卡尔调平 → 点击 `RUN RL` 放球 5 帧触发 → 落球 10 帧即刻定住 + MP4/NPZ/CSV 自动记账 → 手托安全卸力」）。
-> - **待真机实测项**：使用 `rl_v2/harness/` 在真实 5 V SO-101 上完成 20 轮独立放球平衡验收与 5 V 压降/温升台账（全部真机上电操作须由操作者亲手执行）。
+> - **已完成真机实测采集与 Real2Sim 建模（`real2sim/` + `reports/real2sim_v2/`）**：`118.0 g` / `L_com = 138.0 mm` 实体资产、5 组 30 Hz 标定遥操（`8,406` 帧零丢帧）、5 V STS3215 动力学留出集验证（**`0.517°` RMSE**，较上游 `1.789°` 提升 `3.46×`；`0.445°` 重力下垂误差）、`IoU = 0.8965` 腕摄几何对齐、882 帧实拍滚动白球跟踪（`0.21%` 空拍反光误报）。
+> - **已完成仿真训练与 2,600 回合离线闭环盲测（`rl_v2/` + `reports/rl_v2/`）**：Colab L4 双种子 `30.72M` 步 PPO（同步托管于 HuggingFace [`yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203`](https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203)）；物理夹紧 `ClampedEnv` 盲测中，状态空间 `DR=0.5` **`100.0%`**、`DR=1.0` **`93.0%`**，单目视觉闭环 `DR=0.0` **`100.0%`**（`Poly2` 定位误差 `1.75 mm`）、写实 `DR=0.5` **`92.0%` (`184/200`)** 且腕部触限 **`0.00%`**。
+> - **已完成软件与仿真交互测试台验收（`rl_v2/harness/`）**：默认 `STANDBY` 待机启动页 + 选模式只读系统检测 + 断开先于切换排他锁 + 5 项单源真值 `RUN RL` 准入 + H.264 同步遥测曲线回放 + 中/英双语 UI v2，全套自动化单测与浏览器端到端验收均已通过。
+> - **待操作者亲手执行的真机实测项**：使用 `rl_v2/harness/` 在物理 5 V SO-101 上完成 20 轮独立放球平衡验收与 5 V 压降/温升记录（全部真机上电与动作须由操作者亲手确认执行）。
 
 ---
 
-## 快速上手：启动交互式测试台（`http://127.0.0.1:8180`）
+## 一、3 分钟零硬件极速上手（开箱即玩 3D 仿真）
+
+仓库已直接内置经 SHA-256 校验的冻结 V2 模型（`rl_v2/weights/`，共 `760 KB`），**无需物理机械臂、无需外网下载大文件**即可启动交互控制台。
+
+### 方式 A：使用 `uv`（推荐，2 条命令）
 
 ```bash
-# 1. 零硬件仿真沙盒（直接体验双路实时视图、笛卡尔调平、虚拟放球平衡、落球自动定住与 Run 台账）
-bash scripts/launch_balance_harness.sh --mode sim
-
-# 2. 真机只读体检（不动任何电机力矩，核对双摄视角、白球检测、3D 镜像与 5 V 电压/温度）
-bash scripts/launch_balance_harness.sh --mode real --dry-run \
-  --cameras configs/cameras.json \
-  --follower-port /dev/ttyACM0 --leader-port /dev/ttyACM1
-
-# 3. 真机正式实测（按网页 4 步流：1.遥操夹紧到 Ready -> 2.原地定住/调平 -> 3.点 RUN RL 放球 -> 落球自动定住 -> 4.手托卸力）
-bash scripts/launch_balance_harness.sh --mode real \
-  --cameras configs/cameras.json \
-  --follower-port /dev/ttyACM0 --leader-port /dev/ttyACM1 \
-  --follower-calibration-dir <follower_calib_dir> \
-  --leader-calibration-dir <leader_calib_dir>
+git clone https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real.git
+cd Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real
+uv sync
+uv run so101-balance-harness
 ```
 
-> **开发测试命令**：运行全套四层护机、环境物理夹紧不变量与测试台状态机/HTTP 集成单测（16 项）：
-> ```bash
-> PYTHONPATH=".:/usr/lib/python3/dist-packages" balance/.venv/bin/python -m pytest -v \
->   real2sim/tests/test_gripper_guard.py \
->   rl_v2/tests/test_env_invariants.py \
->   rl_v2/tests/test_harness.py
-> ```
+### 方式 B：标准 `python -m venv` + `pip`
+
+```bash
+git clone https://github.com/Yanshi-Robotics/Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real.git
+cd Lets-Build-Robots-S1-SO101-PingPong-RL-Sim2Real
+
+# Linux / macOS
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+so101-balance-harness
+# 或使用跨平台一键脚本（自动识别已激活 venv / .venv 与 MUJOCO_GL）：
+./scripts/launch_balance_harness.sh
+```
+
+```powershell
+# Windows (PowerShell) — 零硬件 SIM 仿真开箱即用
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e .
+so101-balance-harness
+# 或：.\scripts\launch_balance_harness.ps1
+```
+
+启动后在浏览器打开 **`http://127.0.0.1:8180/`**（右上角支持一键切换 **`中文 / EN`**、**浅色 / 深色主题**与 **`?` 快捷键面板**）：
+
+1. **待机启动页（`STANDBY`）**：默认零串口、零相机、零仿真占用，右侧下游全部控制按钮呈置灰锁定态。
+2. **右侧 Step 0 选模式 & 自检**：点击 **`🧊 SIM 仿真沙盒`** → 自动执行只读系统检测 → 必检项全部 `PASS` 后点击 **`▶ 检测通过 · 启动 SIM 仿真`**。
+3. **自动折叠连接锁栏**：连接后 Step 0 自动收折为单行状态锁（锁定 `SIM ↔ REAL` 直接切换，如需换模式必须先点 **`⏏ 断开连接`** 返回待机态），右侧所有下游按钮点亮。
+4. **体验 30 Hz RL 稳球与视频曲线回放**：
+   - 点击 **`🏓 快捷持拍到 Ready`**（或切到 `TELEOP` 用虚拟主臂 6 轴滑块 / 实体主臂抓取桌面球拍）；
+   - 确认 `RL 平衡实时准入清单` **5/5 全绿** → 点击 **`3 开启 RL 平衡模式`**；
+   - 将白球拖到左侧红色拍面（或点 `⚪ 居中放球` / `🎯 边缘挑战`）触发 5 帧稳球，可随时拖拽施加扰动或移出边缘测试「落球自动定住」；
+   - 点击底部台账任意一行回看 **H.264 腕摄视频 + 4 联同步遥测曲线**（支持 `0.25× / 0.5× / 1×` 倍速与点击曲线任意点精准跳帧）。
 
 ---
 
-## 目录结构
+## 二、跨平台支持矩阵
 
-| 目录 / 入口 | 职责与定位 | 核心产物 |
-|---|---|---|
-| [`rl_v2/`](rl_v2/README.md) | **V2 5 V 物理夹紧 RL 训练、视觉映射器与交互测试台** | `env_cn2.py`、`train_ppo_v2.py`、`estimator_v2.py`、`eval_closed_loop_v2.py`、`colab_cli_runner.py`、**`harness/`（Web 测试台）**、`tests/` |
-| [`real2sim/`](real2sim/README.md) | **Real2Sim V2 实物标定建模（M0–M5）与四层电机保护** | `gripper_guard.py`、`record_calibration_teleop.py`、`build_paddle_asset.py`、`fit_actuator_sysid.py`、`calibrate_latency_and_grasp.py`、`vision_white_ball.py`、`assets/scene_cn2_direct_grasp.xml` |
-| [`scripts/`](scripts/launch_balance_harness.sh) | 一键启动脚本与网站资源核验工具 | `launch_balance_harness.sh`、`sync_site_assets_and_verify.py` |
-| [`notebooks/`](notebooks/rl_v2_cn2_ppo_and_estimator_colab.ipynb) | Google Colab L4 单 Cell 全量复现 Notebook | `rl_v2_cn2_ppo_and_estimator_colab.ipynb`（含 NVIDIA EGL 317× 加速、HF 自动断点续训与停计 CU） |
-| [`configs/`](configs/cn2_paddle_default.json) | 球拍物理参数与双摄模板配置 | `cn2_paddle_default.json`（schema v2）、`cameras.example.json` |
-| [`reports/`](reports/) | 分阶段定量报告与视觉审片图集（严格分目录） | `reports/real2sim_v2/`（M0–M5 报告与 5 图）、`reports/rl_v2/`（PPO 曲线、物理夹紧视觉闭环图、四帧定格图与盲测 JSON） |
-| [`data/`](data/) | 实物测绘原图、派生轮廓与遥操审计汇总 | `paddle_measurements/{raw,derived}/`、`teleop_calibration/audit_summary_20261203.json` |
-| [`balance/`](balance/README.md) | 上游 `zecice/so101-pingpong-balance` 锁定基线（`MANIFEST.json` **50/50 只读完整**） | `scripts/{pose_guide_5v,eval_cn2_paddle,plot_r2_comparison}.py`、`evidence/` |
-| [`posture/`](posture/README.md) | 纯 CPU 姿态优化与四拍 5 V 力矩包络对照 | `sim/r2_compare.py`、`evidence/r2_vs_90g_vs_200g.json` |
-| [`paddle/`](paddle/README.md) & [`design/`](design/EP34-active-hitting-design.md) | 历史垂直落球击球基准、选修 R2 轻拍与旧设计归档（只读） | `eval_vertical_drop_5v.py`、`deliverables/*.3mf` |
+| 操作系统 | `SIM` 仿真沙盒 | `REAL` 5V 真机 | `MUJOCO_GL` 自动适配 | 默认串口格式 | 可选 `ffmpeg` |
+| --- | --- | --- | --- | --- | --- |
+| **Linux** (`x86_64` / `ARM64`) | 完整支持 | **完整支持（推荐）** | 自动探测 `egl`，无 GPU 回退 `osmesa` | `/dev/ttyACM0`, `/dev/serial/by-id/*` | 建议安装（用于 H.264 浏览器回放） |
+| **macOS** (Apple Silicon / Intel) | 完整支持 | 实验支持（通过 LeRobot） | 自动留空走原生 CGL | `/dev/cu.usbmodem*` | `brew install ffmpeg` |
+| **Windows 10/11** | 完整支持 | 实验支持（跳过 POSIX 裸总线探测） | 自动留空走原生 WGL | `COM3`, `COM4`（自动扫描） | `winget install Gyan.FFmpeg` |
+
+> **CLI 与脚本常用参数**：
+> - `so101-balance-harness`（无参默认进入 `STANDBY` 待机页）
+> - `so101-balance-harness --mode sim --leader-port ""`（跳过实体主臂直连纯仿真）
+> - `so101-balance-harness --port 8181 --weights-dir /path/to/weights`（自定义端口与权重目录）
+> - `HARNESS_PYTHON=/path/to/python ./scripts/launch_balance_harness.sh`（显式指定解释器）
 
 ---
 
-## 核心定量验收汇总
+## 三、物理 5V SO-101 真机实测流程
 
-### 1. Real2Sim V2 实物标定与 5 V 动力学辨识（2026-12-03）
+### 1. 安装真机硬件可选依赖
+
+```bash
+# uv 用户
+uv sync --extra hardware
+
+# pip 用户
+pip install -e ".[hardware]"
+```
+
+### 2. 准备标定档与双摄配置
+1. 完成 SO-101 Follower（与可选 Leader）的 LeRobot 标定，标定 JSON 放在 `calibration/{follower,leader}/so101-{follower,leader}.json` 或默认 `~/.cache/huggingface/lerobot/calibration/`（系统会自动发现）。
+2. 复制模板并绑定你的腕部摄像头（必需）与顶摄（可选）：
+   ```bash
+   cp configs/cameras.example.json configs/cameras.json
+   # 建议在 Linux 使用稳定的 /dev/v4l/by-id/*-video-index0 路径，避免重启漂移
+   ```
+   > `calibration/` 与 `configs/cameras.json` 已加入 `.gitignore`，切勿提交本地硬件设备号到 Git。
+
+### 3. 在网页控制台执行只读体检与 4 步实测
+1. 启动 `so101-balance-harness`，在右侧 Step 0 选择 **`🦾 REAL 真机`**，展开配置核对串口/标定/相机路径并点击检测；系统会以**严格只读**方式完成 7 项硬件门禁（含 6 舵机 5V 电压温度读取、EEPROM 防主从臂反插校验、V4L2 活流校验）。
+2. **首次实测务必先点 `👁️ 只读体检 (Dry-Run)`**：零电机写入、零力矩上电，打开左侧 **`🔬 视觉体检`** 确认红胶皮占比、白球 HSV 均值与曝光/反光无告警。
+3. 点击 **`⏏ 断开连接`** 返回待机态后，点击 **`✅ 连接真机并原地定住 (HOLD)`**，按标准四步流推进：
+   - **1. 遥操夹拍（`TELEOP`）**：先对齐主从偏差 `≤ 15°`，夹紧拍柄中段抬平；
+   - **2. 原地定住与调平（`HOLD`）**：使用右侧三标签工具箱的 `XYZ / Pitch·Roll` 与 `⚖️ 一键调平`，确认右侧顶栏 **常驻 5V 迷你健康条** 正常；
+   - **3. 开启 RL 平衡（`RUN RL`）**：必须全部满足 5 项准入（`HOLD+力矩` · `已持拍` · `红胶皮≥5帧` · `倾角≤15° & z≥120mm & wrist_flex≤85°` · `5V >4.4V & <55°C`），等待 `1.5 s` 重力校准完成后人工轻放白球；
+   - **4. 手托安全卸力（`Torque OFF`）**：**必须单手稳稳托住机械臂与 118 g 球拍**，再经二次确认关闭力矩。
+
+### 4. 5V 真机不可突破的安全红线
+- **四层护机全程启用**：臂部 `F1–F5` 设 `P=32, D=32` 抑制重力下垂；夹爪 `F6` 硬件降额至 `P=16, Torque_Limit=300` + 位置滞后咬合锁；`wrist_flex ∈ [-90°, +85°]`，单步限幅 `10°`。
+- **间歇散热纪律**：5V 持 `118 g` 球拍静载高于 `0.350 N·m` 连续热载，每连续通电 **`3–5 分钟`** 须手托安全卸力冷却，严守 **`52 °C` 预警 / `58 °C` 停机 / `< 4.4 V` 欠压门禁**。
+- **紧急定住**：运行期随时按 **`Space`** 或 **`H`** 立即原地定住 `HOLD`；发生 USB 串口拔出或腕摄断流时控制环会自动安全退出 RL 保持响应。
+
+---
+
+## 四、权重管理与 HuggingFace 模型同步
+
+本仓默认内置冻结 V2 权重于 [`rl_v2/weights/`](rl_v2/weights/)，并与 HuggingFace 模型仓库 **[`yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203`](https://huggingface.co/yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203)** 保持同步：
+
+```bash
+# 1. 离线校验本地内置权重 SHA-256 完整性
+so101-download-weights --verify
+
+# 2. 后续模型更新时一键从 HuggingFace 拉取最新规范权重
+so101-download-weights --force
+
+# 3. 国内网络环境可指定镜像站
+HF_ENDPOINT=https://hf-mirror.com so101-download-weights --force
+```
+
+---
+
+## 五、常见问题排障速查（Troubleshooting FAQ）
+
+| 现象 | 原因 | 解决方法 |
+| --- | --- | --- |
+| Linux 启动报 `EGL` / `GLContext` 错 | 机器无 GPU/EGL 驱动或运行在纯 CPU 容器/WSL | 运行 `MUJOCO_GL=osmesa so101-balance-harness`（需安装 `libosmesa6-dev`）；使用 `./scripts/launch_balance_harness.sh` 会自动探测回退 |
+| Linux 提示串口无读写权限 | 当前用户不在 `dialout` 组 | 执行 `sudo usermod -aG dialout $USER` 后注销重新登录 |
+| 相机检测提示 `非视频采集口 (metadata 节点)` | V4L2 每个 USB 相机同时暴露 `index0`（采集）和 `index1`（元数据） | 将 `configs/cameras.json` 改为对应的 `*-video-index0` 设备节点 |
+| 提示 `舵机 EEPROM 与标定不匹配` | 主臂和从臂 USB 串口接反，或标定目录不对 | 互换 `--follower-port` 与 `--leader-port` 后点重新检测（系统严禁自动覆写舵机标定） |
+| 网页回放弹窗无法播放 MP4 | 本机未安装 `ffmpeg`，录像回退为 OpenCV `mp4v` 编码 | 安装 `ffmpeg`（Ubuntu `sudo apt install ffmpeg` / macOS `brew install ffmpeg`），新录制的 Run 将自动转为浏览器兼容 H.264 |
+| 想复现或重训 RL 策略 | 需要 GPU 训练环境 | 打开 Colab L4 单 Cell 复现脚本 [`notebooks/rl_v2_cn2_ppo_and_estimator_colab.ipynb`](notebooks/rl_v2_cn2_ppo_and_estimator_colab.ipynb) |
+
+---
+
+## 六、目录结构与核心定量验收汇总
+
+### 目录结构
+
+| 目录 / 文件 | 职责与定位 | 核心产物 |
+| --- | --- | --- |
+| [`rl_v2/`](rl_v2/README.md) | **V2 5V 物理夹紧 RL 训练、视觉映射器、内置权重与 Web 测试台** | `harness/`（UI v2 + 后端状态机）、`weights/`（760 KB 冻结权重 + `MANIFEST.json`）、`weights_cli.py`、`env_cn2.py`、`train_ppo_v2.py`、`estimator_v2.py`、`tests/` |
+| [`real2sim/`](real2sim/README.md) | **Real2Sim V2 实物标定建模（M0–M5）与四层电机保护** | `gripper_guard.py`、`build_paddle_asset.py`、`fit_actuator_sysid.py`、`vision_white_ball.py`、`assets/scene_sim_interactive.xml`、`tests/` |
+| [`scripts/`](scripts/) | 跨平台启动器、权重拉取与开源卫生门禁 | `launch_balance_harness.{sh,py,ps1}`、`download_weights.py`、`check_oss_hygiene.py` |
+| [`notebooks/`](notebooks/rl_v2_cn2_ppo_and_estimator_colab.ipynb) | Google Colab L4 单 Cell 全量复现 Notebook | `rl_v2_cn2_ppo_and_estimator_colab.ipynb` |
+| [`configs/`](configs/cn2_paddle_default.json) | 球拍实测物理参数与双摄配置模板 | `cn2_paddle_default.json`、`cameras.example.json` |
+| [`reports/`](reports/) | Real2Sim & RL V2 分阶段定量报告与视觉审片图集 | `reports/real2sim_v2/`、`reports/rl_v2/` |
+| [`balance/`](balance/README.md) | 上游 `zecice/so101-pingpong-balance` 锁定基线（`MANIFEST.json` **50/50 只读完整**，沿用 MIT） | `scripts/`、`evidence/`、`MANIFEST.json` |
+| [`posture/`](posture/README.md) & [`paddle/`](paddle/README.md) & [`design/`](design/EP35-capstone-switching-design.md) | 纯 CPU 四拍力矩对比、历史垂直击球基准与选修 R2 归档（只读） | `r2_compare.py`、`deliverables/*.3mf` |
+
+### 1. Real2Sim V2 实物标定与 5V 动力学辨识（2026-12-03）
 
 | 阶段 | 核心指标 | 实测结果 | 门禁 | 结论 |
-|---|---|---|---:|---|
+| --- | --- | --- | --- | --- |
 | **Audit + Guard** | 5 组 30 Hz 遥操完整性 & 四层保护单测 | `8,406` 帧零丢帧；`5/5 pytest` 通过 | `≥ 3` 组 / 全过 | PASS |
-| **M1 + M2** | `CN-2 CS` 实体资产 & 5 V 动力学留出集盲测 | `118.0 g` / `0.0000 mm` 静球漂移；**`0.517°` RMSE**（`3.46×` 优于上游）；`0.445°` 重力下垂误差 | `< 1.5°` / `< 0.8°` | PASS |
+| **M1 + M2** | `CN-2 CS` 实体资产 & 5V 动力学留出集盲测 | `118.0 g` / `0.0000 mm` 静球漂移；**`0.517°` RMSE**（`3.46×` 优于上游）；`0.445°` 重力下垂误差 | `< 1.5°` / `< 0.8°` | PASS |
 | **M3 + M4** | 腕摄几何对齐 & 882 帧实拍视频抗高光检测 | 针孔轮廓 **`IoU = 0.8965`**；红胶皮召回 `100.0%`；滚动白球 `87` 帧；空拍误报 **`0.21%` (`1/474`)** | `< 1.0%` 误报 | PASS |
 
-### 2. Colab L4 PPO 主训 & 物理夹紧视觉闭环 2,600 回合盲测（2026-12-04，离线仿真基准）
+### 2. Colab L4 PPO 主训 & 物理夹紧视觉闭环 2,600 回合盲测（离线仿真基准）
 
 | 评测项（冻结 `cn2_v2_seed1`，30.72M 步 Colab L4，各 200 回合） | 标称 `DR=0.0` | 写实夹紧 `DR=0.5` | 极限夹紧 `DR=1.0` | `DR=0.5` 误差 / 腕触限 |
-|---|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: |
 | **纯状态空间（Oracle）** | `200/200 (100.0%)` | **`200/200 (100.0%)`** | **`186/200 (93.0%)`** | `—` / `0.00%` |
 | **单目视觉 `Poly2Mapper`（14p 零延迟，默认主选）** | `200/200 (100.0%)` (`1.75 mm`) | **`184/200 (92.0%)`** (`L3=94%`) | `131/200 (65.5%)` | `5.11 mm` / **`0.00%`** |
 | **单目视觉 `EstimatorV2`（40k 3 帧 MLP，备选）** | `200/200 (100.0%)` (`3.61 mm`) | **`184/200 (92.0%)`** (`L3=92%`) | `130/200 (65.0%)` | `4.31 mm` / **`0.00%`** |
 
 ---
 
-## 5 V 真机运行安全红线
+## 七、开发者测试、许可归属与引用
 
-1. **四层电机保护全程启用**：臂部 `F1–F5` 设 `P=32, D=32` 抑制重力下垂；夹爪 `F6` 硬件降额至 `P=16, Torque_Limit=300` + 位置滞后咬合锁（`bite_state - 1.5%`）；`wrist_flex` 软件限位 `[-90°, +85°]`，单步限幅 `10°`。
-2. **手托卸力与异常保锁**：`rl_v2/harness/` 关闭力矩前必须通过“单手已托住球拍”二次确认；若悬空状态遇异常退出，默认保留 `HOLD` 锁定力矩而不空中砸拍。
-3. **间歇散热纪律**：5 V 持 `118 g` 球拍静载高于 `0.350 N·m` 连续热载，每连续通电 **`3–5 分钟`** 须手托球拍安全卸力冷却，严守 **`52 °C` 预警 / `58 °C` 自动停机 / `< 4.5 V` 欠压预警**。
+```bash
+# 运行开源卫生、50/50 冻结基线与权重完整性门禁
+python3 scripts/check_oss_hygiene.py
+
+# 运行全套单元测试与集成测试（零物理硬件需求）
+pytest -v real2sim/tests/test_gripper_guard.py rl_v2/tests/test_env_invariants.py rl_v2/tests/test_harness.py
+```
+
+- **开源协议**：本仓库原创代码与文档采用 **[Apache License 2.0](LICENSE)**；子目录 [`balance/`](balance/LICENSE) 保留上游 `zecice/so101-pingpong-balance` 的原始 **MIT License** 与 50/50 SHA-256 锁定快照。
+- **引用与安全**：学术或课程引用请参考 [`CITATION.cff`](CITATION.cff)；真机操作安全与漏洞反馈请阅读 [`SECURITY.md`](SECURITY.md)。

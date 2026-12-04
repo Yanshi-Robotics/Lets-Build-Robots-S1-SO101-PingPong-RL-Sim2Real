@@ -2,11 +2,16 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+dist/
+build/
+*.egg-info/
 outputs/
 results/
 temp/
 upstream/
 models/
+calibration/
+configs/cameras.json
 AGENTS.md
 data/teleop_calibration/*/
 rl_v2/outputs/
