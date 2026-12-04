@@ -3,9 +3,11 @@
 Key differences from frozen upstream `balance/sim/env.py`:
   - Uses Real2Sim-calibrated `real2sim/assets/scene_cn2_direct_grasp.xml` (5 V STS3215 SysID gains,
     physical mid-handle oblique seating IoU=0.8965, low-torque `Q_READY_V2` = 0.750 Nm).
-  - Online zero-recompile 6-DoF Grasp-Pose DR (+-25 mm depth, +-27 mm lateral, +-8 deg pitch/yaw, +-6 deg roll)
-    plus Ready-Pose variation DR (so interactive teleop-to-RL handoff works from arbitrary comfortable poses).
-  - Real measured latency DR [2, 5] steps (67-167 ms) with `act_hist = 4` (34-D obs).
+  - Online zero-recompile physically clamped 6-DoF Grasp-Pose DR pivoted at the jaw clamp center
+    `CLAMP_PIVOT_M = [5.5, -5.0, -78.0] mm` (dx +-2.5 mm jaw flex, dy +-4.0 mm seating, dz +-15 mm depth,
+    pitch/yaw +-6 deg swinging blade center +-21 mm, roll +-5 deg) plus Ready-Pose variation DR.
+  - Real measured transport dead-time DR [0, 3] steps (0-100 ms ON TOP of M2 5 V servo lag ~100-133 ms)
+    with `act_hist = 4` (34-D obs).
   - 5 V actuator gain & torque-ceiling DR [0.876, 1.348] N*m (covers both 65% safety limit & voltage sag)
     and software wrist_flex soft stop [-90, +85] deg matching `real2sim/gripper_guard.py`.
   - Deadzone posture regularization (+-10 deg free zone) so posture penalty never suppresses +-8 deg grasp-tilt leveling.
@@ -41,6 +43,9 @@ ARM_JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wris
 # Blade effective radius for normalization (CN-2 CS width = 148.4 mm -> R = 74.2 mm)
 BLADE_RADIUS_M = 0.074
 BALL_RADIUS_M = 0.020
+# Physical jaw-clamp pivot in gripper frame (where SO-101 jaws grip the CN-2 CS mid-handle)
+CLAMP_PIVOT_M = np.array([0.0055, -0.005, -0.078], dtype=np.float64)
+GRIPPER_CLAMPED_RAD = 0.18  # ~10.3 deg: snug visual contact on 26 mm wooden handle
 
 # Overhead red-rubber vision error model (calibrated against measured 0.78 x 0.84 mm Poly2 MAE + glare margins)
 # Expressed in normalized blade units (/ R): [u_lateral, w_depth]
@@ -256,7 +261,7 @@ class CN2DirectGraspEnv(gym.Env):
         for g in [g for g in spec.geoms if g.contype == 0 and g.conaffinity == 0 and g.group != 3]:
             spec.delete(g)
         used_meshes = {g.meshname for g in spec.geoms if g.meshname}
-        for mesh in [x for x in spec.meshes if x.name not in used_meshes]:
+        for mesh in [x for x in spec.meshes if (x.name or Path(x.file).stem) not in used_meshes]:
             spec.delete(mesh)
         for g in spec.geoms:
             g.material = ""
@@ -315,16 +320,21 @@ class CN2DirectGraspEnv(gym.Env):
             self._action_delay = self.min_latency
             return
 
-        # 1. 6-DoF Grasp-Pose DR (empirical M3 spread widened for extra margin)
-        # In gripper frame: X=lateral (+-27 mm), Y=normal (+-8 mm), Z=depth (+-25 mm)
-        dx = r.uniform(-0.027, 0.027) * s
-        dy = r.uniform(-0.008, 0.008) * s
-        dz = r.uniform(-0.025, 0.025) * s
-        m.body_pos[self.paddle_body] = n["paddle_pos"] + np.array([dx, dy, dz])
-        pitch_d = r.uniform(-8.0, 8.0) * s
-        yaw_d = r.uniform(-8.0, 8.0) * s
-        roll_d = r.uniform(-6.0, 6.0) * s
+        # 1. Physically Clamped 6-DoF Grasp-Pose DR (pivoted at actual jaw clamp CLAMP_PIVOT_M!)
+        # Physical SO-101 jaw constraints: handle stays clamped between fixed & moving jaws:
+        #   dx +-2.5 mm (jaw taper/flex), dy +-4.0 mm (seating height), dz +-15 mm (grasp depth),
+        #   pitch/yaw +-6 deg (swings blade center ~+-21 mm laterally!), roll +-5 deg.
+        dx = r.uniform(-0.0025, 0.0025) * s
+        dy = r.uniform(-0.004, 0.004) * s
+        dz = r.uniform(-0.015, 0.015) * s
+        pitch_d = r.uniform(-6.0, 6.0) * s
+        yaw_d = r.uniform(-6.0, 6.0) * s
+        roll_d = r.uniform(-5.0, 5.0) * s
         q_delta = _rot_xyz_quat(pitch_d, yaw_d, roll_d)
+        R_delta = np.zeros(9, dtype=np.float64)
+        mujoco.mju_quat2Mat(R_delta, q_delta)
+        R_delta = R_delta.reshape(3, 3)
+        m.body_pos[self.paddle_body] = CLAMP_PIVOT_M + R_delta @ (n["paddle_pos"] - CLAMP_PIVOT_M) + np.array([dx, dy, dz])
         m.body_quat[self.paddle_body] = _quat_mul(q_delta, n["paddle_quat"])
         self._grasp_tilt_deg = float(math.hypot(pitch_d, roll_d))
 
@@ -442,8 +452,8 @@ class CN2DirectGraspEnv(gym.Env):
 
         q0 = np.clip(self.ep_home_q + r.uniform(-0.025, 0.025, 5), self.q_lo, self.q_hi)
         d.qpos[self.q_adr] = q0
-        d.qpos[self.grip_qadr] = 0.22
-        d.ctrl[self.grip_act] = 0.22
+        d.qpos[self.grip_qadr] = GRIPPER_CLAMPED_RAD
+        d.ctrl[self.grip_act] = GRIPPER_CLAMPED_RAD
         mujoco.mj_forward(m, d)
 
         # Add static gravity-sag feed-forward bias to initial target (mirrors 2 s real-arm sag calibration!)
@@ -511,7 +521,7 @@ class CN2DirectGraspEnv(gym.Env):
         if q_unclipped[3] >= self.q_hi[3] - 1e-3 or q_unclipped[3] <= self.q_lo[3] + 1e-3:
             self._wrist_clip_steps += 1
         self.d.ctrl[self.act_ids] = self._q_target
-        self.d.ctrl[self.grip_act] = 0.22
+        self.d.ctrl[self.grip_act] = GRIPPER_CLAMPED_RAD
 
         sat_hit = False
         for _ in range(self.n_substeps):

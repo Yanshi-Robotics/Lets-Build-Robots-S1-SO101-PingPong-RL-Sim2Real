@@ -34,22 +34,44 @@ def test_obs_shape_finiteness_and_fdvel_sign():
 
 
 def test_domain_randomization_non_collapse():
-    """Verify 10 resets under dr_scale=1.0 actually vary grasp pos/quat, torque cap, and latency."""
+    """Verify 12 resets under dr_scale=1.0 vary grasp pos/quat, blade center, torque cap, and latency."""
     env = CN2DirectGraspEnv(obs_mode="controller", domain_rand=True, dr_scale=1.0, seed=123)
-    p_pos, p_quat, caps, lats, homes = [], [], [], [], []
+    p_pos, p_quat, bc_loc, caps, lats, homes = [], [], [], [], [], []
+    g_id = env.m.body("gripper").id
     for k in range(12):
         env.reset(seed=100 + k)
         p_pos.append(env.m.body_pos[env.paddle_body].copy())
         p_quat.append(env.m.body_quat[env.paddle_body].copy())
+        g_pos = env.d.xpos[g_id]
+        g_R = env.d.xmat[g_id].reshape(3, 3)
+        bc_loc.append((env.d.site_xpos[env.blade_site] - g_pos) @ g_R)
         caps.append(env._torque_cap_nm)
         lats.append(env._action_delay)
         homes.append(env.ep_home_q.copy())
     env.close()
-    assert np.std(p_pos, axis=0).min() > 0.002, "Grasp position DR collapsed!"
+    assert np.std(p_pos, axis=0).min() > 0.001, "Grasp position DR collapsed!"
+    assert np.std(bc_loc, axis=0)[[0, 2]].min() > 0.005, "Blade-center DR spread collapsed!"
     assert np.std(p_quat, axis=0).max() > 0.01, "Grasp orientation DR collapsed!"
     assert max(caps) - min(caps) > 0.10, "5 V torque-cap DR collapsed!"
     assert len(set(lats)) >= 2, "Latency DR collapsed!"
     assert np.std(homes, axis=0).max() > 0.02, "Ready-pose DR collapsed!"
+
+
+def test_clamped_handle_never_leaves_jaws():
+    """Verify 50 randomized DR=1.0 grasps keep the wooden handle physically seated inside SO-101 jaws."""
+    env = CN2DirectGraspEnv(obs_mode="controller", domain_rand=True, dr_scale=1.0, seed=777)
+    g_id = env.m.body("gripper").id
+    for k in range(50):
+        env.reset(seed=5000 + k)
+        g_pos = env.d.xpos[g_id]
+        g_R = env.d.xmat[g_id].reshape(3, 3)
+        p_pos = env.d.xpos[env.paddle_body]
+        p_R = env.d.xmat[env.paddle_body].reshape(3, 3)
+        # Handle midpoint (30 mm from handle butt along +X_paddle) in gripper frame
+        h_mid_g = ((p_pos + p_R @ np.array([0.030, 0.0, 0.0])) - g_pos) @ g_R * 1000.0
+        assert abs(h_mid_g[0] - 5.5) <= 6.5, f"Handle drifted laterally out of jaws: x={h_mid_g[0]:.1f} mm"
+        assert -103.0 <= h_mid_g[2] <= -52.0, f"Handle slid out of jaw depth span: z={h_mid_g[2]:.1f} mm"
+    env.close()
 
 
 def test_deadzone_home_penalty_and_wrist_soft_stop():

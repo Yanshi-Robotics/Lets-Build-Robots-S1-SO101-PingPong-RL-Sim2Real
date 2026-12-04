@@ -269,8 +269,17 @@ def detect_white_ball_on_blade(bgr: np.ndarray) -> DetectionResult:
     )
 
 
-def draw_detection_overlay(bgr: np.ndarray, res: DetectionResult, label: str = "") -> np.ndarray:
-    """Render crisp red-rubber hull contour, crosshair, and detected white ball on a copy of bgr."""
+def draw_detection_overlay(
+    bgr: np.ndarray,
+    res: DetectionResult,
+    label: str = "",
+    banner_above: bool = False,
+) -> np.ndarray:
+    """Render crisp red-rubber hull contour, crosshair, and detected white ball on a copy of bgr.
+
+    When `banner_above=True`, stacks the 26 px HUD banner above the frame so top-edge balls
+    (y in 0..26) are never visually occluded.
+    """
     vis = bgr.copy()
     if res.blade_found:
         _, hull, _ = segment_red_rubber(bgr)
@@ -285,8 +294,16 @@ def draw_detection_overlay(bgr: np.ndarray, res: DetectionResult, label: str = "
         cv2.circle(vis, (bx, by), br, (255, 220, 0), 2)
         cv2.circle(vis, (bx, by), 3, (0, 120, 255), -1)
         txt = f"BALL u={res.ball_norm_uv[0]:+.2f} v={res.ball_norm_uv[1]:+.2f} r={res.ball_radius_px:.0f}px"
-        cv2.putText(vis, txt, (max(8, bx - 90), max(46, by - br - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 230, 60), 2, cv2.LINE_AA)
+        # Place caption below ball when ball touches top edge so text never clips or obscures ball
+        txt_y = min(vis.shape[0] - 10, by + br + 18) if (by - br < 28) else max(22, by - br - 8)
+        txt_x = min(max(8, bx - 95), max(8, vis.shape[1] - 235))
+        cv2.putText(vis, txt, (txt_x, txt_y), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 230, 60), 2, cv2.LINE_AA)
     if label:
-        cv2.rectangle(vis, (0, 0), (vis.shape[1], 26), (18, 22, 30), -1)
-        cv2.putText(vis, label, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (240, 248, 255), 1, cv2.LINE_AA)
+        if banner_above:
+            banner = np.full((26, vis.shape[1], 3), (18, 22, 30), dtype=np.uint8)
+            cv2.putText(banner, label, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (240, 248, 255), 1, cv2.LINE_AA)
+            vis = np.vstack([banner, vis])
+        else:
+            cv2.rectangle(vis, (0, 0), (vis.shape[1], 26), (18, 22, 30), -1)
+            cv2.putText(vis, label, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (240, 248, 255), 1, cv2.LINE_AA)
     return vis

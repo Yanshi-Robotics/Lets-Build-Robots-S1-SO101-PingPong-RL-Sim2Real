@@ -11,3 +11,6 @@ AGENTS.md
 data/teleop_calibration/*/
 rl_v2/outputs/
 rl_v2/logs/
+runs_local/
+MUJOCO_LOG.TXT
+*.local.json

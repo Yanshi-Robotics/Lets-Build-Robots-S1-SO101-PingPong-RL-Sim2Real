@@ -30,6 +30,7 @@ def eval_episodes(
     latencies: list[int],
     episodes_per_lat: int,
     domain_rand: bool,
+    dr_scale: float = 0.5,
     mapper_type: str = "poly2",
     mapper_path: Path | None = None,
     seed_base: int = 500_000,
@@ -40,11 +41,12 @@ def eval_episodes(
     est_runner = EstV2Runner(load_estimator_v2(mapper_path)) if (mode == "vision" and mapper_type == "mlp" and mapper_path) else None
     fd = FdVelV2(blade_radius=BLADE_RADIUS_M)
 
+    eff_dr = float(dr_scale) if domain_rand else 0.0
     env = CN2DirectGraspEnv(
         obs_mode="image" if mode == "vision" else "controller",
         image_hw=image_hw,
         domain_rand=domain_rand,
-        dr_scale=1.0 if domain_rand else 0.0,
+        dr_scale=eff_dr,
         min_latency=min(latencies),
         max_latency=max(latencies),
         act_hist=ctrl.act_hist,
@@ -124,11 +126,13 @@ def eval_episodes(
         "mode": mode,
         "mapper_type": mapper_type if mode == "vision" else "state",
         "domain_rand": domain_rand,
+        "dr_scale": eff_dr,
         "overall_passed": overall_pass,
         "overall_total": len(records),
         "overall_rate_pct": round(100.0 * overall_pass / max(1, len(records)), 2),
         "mean_elbow_sat_pct": round(float(np.mean([r["elbow_sat_pct"] for r in records])), 2),
         "mean_wrist_clip_pct": round(float(np.mean([r["wrist_clip_pct"] for r in records])), 2),
+        "mean_vis_det_pct": round(float(np.mean([r["vis_det_pct"] for r in records])), 2),
         "mean_vis_err_mm": round(float(np.mean([r["vis_err_mm"] for r in records])), 2),
         "by_latency": by_lat,
     }
@@ -141,8 +145,9 @@ def render_audit_sheet(
     out_img: Path,
     out_mp4: Path | None = None,
     seed: int = 777_001,
+    dr_scale: float = 0.5,
 ) -> None:
-    """Render side-by-side wrist + 3D third-person visual audit of a real-time grasp-tilted 10 s balance."""
+    """Render side-by-side wrist + 3D third-person visual audit with non-occluding top HUD banners."""
     ctrl = load_controller_v2(controller_path)
     poly = Poly2Mapper.load(mapper_path) if mapper_type == "poly2" else None
     est_runner = EstV2Runner(load_estimator_v2(mapper_path)) if mapper_type == "mlp" else None
@@ -151,8 +156,8 @@ def render_audit_sheet(
     env = CN2DirectGraspEnv(
         obs_mode="image",
         image_hw=(360, 480),
-        domain_rand=True,
-        dr_scale=1.0,
+        domain_rand=dr_scale > 0.0,
+        dr_scale=float(dr_scale),
         min_latency=2,
         max_latency=2,
         act_hist=ctrl.act_hist,
@@ -173,7 +178,7 @@ def render_audit_sheet(
     vw = None
     if out_mp4 is not None:
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
-        vw = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), 30, (960, 360))
+        vw = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), 30, (960, 386))
 
     snapshots: dict[int, np.ndarray] = {}
     snap_steps = {0, 30, 120, 299}
@@ -195,10 +200,25 @@ def render_audit_sheet(
             arm_bgr = cv2.cvtColor(ren3p.render(), cv2.COLOR_RGB2BGR)
             u_gt, w_gt, _, _ = env.ball_in_blade()
             dist_mm = float(np.hypot(u_gt, w_gt) * 1000.0)
-            left = draw_detection_overlay(bgr, det, f"Wrist t={t/30:.1f}s | dist={dist_mm:.1f}mm | tiltDR={env._grasp_tilt_deg:.1f}deg")
-            cv2.rectangle(arm_bgr, (0, 0), (480, 26), (18, 22, 30), -1)
-            cv2.putText(arm_bgr, f"3D Scene (5V cap={env._torque_cap_nm:.2f} Nm, lat=2+M2)", (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (240, 248, 255), 1, cv2.LINE_AA)
-            pair = np.hstack([left, arm_bgr])
+            left = draw_detection_overlay(
+                bgr,
+                det,
+                f"Clamped DR={dr_scale:.1f} t={t/30:.1f}s | dist={dist_mm:.1f}mm | tilt={env._grasp_tilt_deg:.1f}deg",
+                banner_above=True,
+            )
+            banner3p = np.full((26, 480, 3), (18, 22, 30), dtype=np.uint8)
+            cv2.putText(
+                banner3p,
+                f"3D Clamped ({mapper_type.upper()} | 5V cap={env._torque_cap_nm:.2f} Nm, lat=2+M2)",
+                (8, 18),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                (240, 248, 255),
+                1,
+                cv2.LINE_AA,
+            )
+            right = np.vstack([banner3p, arm_bgr])
+            pair = np.hstack([left, right])
             if vw is not None:
                 vw.write(pair)
             if t in snap_steps:
@@ -220,7 +240,7 @@ def render_audit_sheet(
         keys.append(keys[-1])
     grid = np.vstack([snapshots[k] for k in keys])
     out_img.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(out_img), grid, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+    cv2.imwrite(str(out_img), grid, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
 
 
 def main() -> None:
@@ -231,10 +251,12 @@ def main() -> None:
     p.add_argument("--mapper-path", type=Path, default=None)
     p.add_argument("--latency", default="0,1,2,3")
     p.add_argument("--episodes", type=int, default=50, help="Episodes per latency row (50 x 4 = 200)")
+    p.add_argument("--dr-scale", type=float, default=0.5, help="Domain randomization scale in [0.0, 1.0]")
     p.add_argument("--no-dr", action="store_true")
     p.add_argument("--out-json", type=Path, default=None)
     p.add_argument("--render-audit-img", type=Path, default=None)
     p.add_argument("--render-audit-mp4", type=Path, default=None)
+    p.add_argument("--audit-seed", type=int, default=777_001)
     a = p.parse_args()
 
     lats = [int(v) for v in a.latency.split(",")]
@@ -244,6 +266,7 @@ def main() -> None:
         latencies=lats,
         episodes_per_lat=a.episodes,
         domain_rand=not a.no_dr,
+        dr_scale=a.dr_scale,
         mapper_type=a.mapper_type,
         mapper_path=a.mapper_path,
     )
@@ -252,7 +275,15 @@ def main() -> None:
         a.out_json.parent.mkdir(parents=True, exist_ok=True)
         a.out_json.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
     if a.render_audit_img and a.mapper_path:
-        render_audit_sheet(a.controller, a.mapper_type, a.mapper_path, a.render_audit_img, a.render_audit_mp4)
+        render_audit_sheet(
+            a.controller,
+            a.mapper_type,
+            a.mapper_path,
+            a.render_audit_img,
+            a.render_audit_mp4,
+            seed=a.audit_seed,
+            dr_scale=0.0 if a.no_dr else a.dr_scale,
+        )
 
 
 if __name__ == "__main__":

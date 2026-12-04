@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SO-101 5V RL Ping-Pong Balance Harness</title>
+  <style>
+    :root {
+      --bg: #0f1217;
+      --panel: #171c24;
+      --panel2: #1e2530;
+      --border: #2a3342;
+      --text: #e8edf5;
+      --muted: #8b98ad;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: #12161d;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 11px; border-radius: 999px; font-weight: 700; font-size: 12px;
+      border: 1px solid transparent;
+    }
+    .pill-idle { background: #262e3d; color: #cbd5e1; border-color: #3b475c; }
+    .pill-teleop { background: #1e3a5f; color: #93c5fd; border-color: #3b82f6; }
+    .pill-hold { background: #422006; color: #fcd34d; border-color: #f59e0b; }
+    .pill-armed { background: #3b0764; color: #d8b4fe; border-color: #a855f7; }
+    .pill-active { background: #064e3b; color: #6ee7b7; border-color: #10b981; }
+    .pill-sim { background: #172554; color: #60a5fa; border-color: #2563eb; }
+    .pill-real { background: #450a0a; color: #fca5a5; border-color: #dc2626; }
+    .pill-dry { background: #1e293b; color: #fde68a; border-color: #f59e0b; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .timer-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 20px; font-weight: 800; padding: 3px 12px;
+      background: #0b0e13; border: 1px solid var(--border); border-radius: 8px;
+      min-width: 112px; text-align: center;
+    }
+    .timer-pass { border-color: var(--green); color: #34d399; box-shadow: 0 0 12px rgba(16,185,129,0.28); }
+    .btn-estop {
+      background: var(--red); color: #fff; border: none; border-radius: 8px;
+      padding: 8px 16px; font-weight: 800; font-size: 13px; cursor: pointer;
+      letter-spacing: 0.4px; box-shadow: 0 0 12px rgba(239,68,68,0.35);
+    }
+    .btn-estop:hover { background: #dc2626; }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(350px, 0.95fr);
+      gap: 14px;
+      padding: 14px 18px 22px;
+      max-width: 1720px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1120px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .streams {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 780px) { .streams { grid-template-columns: 1fr; } }
+    .stream-box {
+      background: #0b0d11;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .stream-box img { width: 100%; display: block; aspect-ratio: 480 / 386; object-fit: contain; background: #000; }
+
+    .radar-row {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    @media (max-width: 720px) { .radar-row { grid-template-columns: 1fr; } }
+    svg#radar { width: 230px; height: 230px; background: #0d1117; border-radius: 10px; border: 1px solid var(--border); display: block; margin: 0 auto; }
+
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button.btn {
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    button.btn:hover:not(:disabled) { filter: brightness(1.14); border-color: #4b5a73; }
+    button.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-blue { background: #1d4ed8 !important; border-color: #3b82f6 !important; color: #fff !important; }
+    .btn-amber { background: #b45309 !important; border-color: #f59e0b !important; color: #fff !important; }
+    .btn-green { background: #047857 !important; border-color: #10b981 !important; color: #fff !important; }
+    .btn-purple { background: #6d28d9 !important; border-color: #8b5cf6 !important; color: #fff !important; }
+    .btn-danger-outline { background: #261417 !important; border-color: #7f1d1d !important; color: #fca5a5 !important; }
+    .btn-full { grid-column: 1 / -1; }
+
+    .nudge-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .nudge-grid button { padding: 7px 6px; font-size: 12px; }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi {
+      background: #11151c; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .kpi .lbl { color: var(--muted); font-size: 11px; }
+    .kpi .val { font-family: ui-monospace, Menlo, monospace; font-size: 16px; font-weight: 800; margin-top: 2px; }
+    .val-ok { color: #34d399; }
+    .val-warn { color: #fbbf24; }
+    .val-bad { color: #f87171; }
+
+    .joint-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+    .joint-table th, .joint-table td { padding: 4px 6px; border-bottom: 1px solid #222936; text-align: right; }
+    .joint-table th:first-child, .joint-table td:first-child { text-align: left; color: var(--muted); }
+
+    .runs-wrap { overflow-x: auto; }
+    table.runs { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.runs th, table.runs td { padding: 7px 8px; border-bottom: 1px solid #222936; text-align: left; white-space: nowrap; }
+    table.runs th { color: var(--muted); font-weight: 600; background: #131820; }
+    .tag { padding: 2px 7px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+    .tag-pass { background: #064e3b; color: #6ee7b7; }
+    .tag-drop { background: #451a03; color: #fdba74; }
+    .tag-stop { background: #3f1d2e; color: #f9a8d4; }
+
+    .status-banner {
+      padding: 8px 12px; border-radius: 8px; background: #11161f;
+      border: 1px solid var(--border); color: #dbeafe; font-size: 12.5px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .alert-bar {
+      display: none; padding: 8px 12px; border-radius: 8px; background: #450a0a;
+      border: 1px solid #dc2626; color: #fecaca; font-weight: 700; margin-bottom: 10px;
+    }
+    .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; color: #cbd5e1; }
+    select, input[type="text"] {
+      background: #0d1117; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 8px; font-size: 12px;
+    }
+    .slider-row { display: grid; grid-template-columns: 95px 1fr 48px; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+
+    /* Safety Torque-OFF Modal */
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal {
+      background: var(--panel); border: 1px solid var(--red); border-radius: 12px;
+      padding: 20px; max-width: 440px; width: 92%;
+    }
+    .modal h3 { margin: 0 0 10px; color: #fca5a5; }
+    .modal p { color: #cbd5e1; margin: 0 0 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>SO-101 5V RL Ping-Pong Test Harness</h1>
+      <span id="backendPill" class="pill pill-sim">SIM SANDBOX</span>
+      <span id="modePill" class="pill pill-idle">IDLE</span>
+    </div>
+    <div class="header-right">
+      <div id="timerBox" class="timer-box">00.0 s</div>
+      <span id="hzBadge" style="color:var(--muted);font-family:monospace">30.0 Hz</span>
+      <button class="btn-estop" onclick="sendCmd('hold')">SPACE · 立刻定住 (HOLD)</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT COLUMN: VISUAL SHOWCASE + RADAR + RUNS LEDGER -->
+    <div>
+      <div id="alertBar" class="alert-bar"></div>
+      <div class="status-banner">
+        <span id="eventMsg">正在连接控制环...</span>
+        <span id="armedInfo" style="color:#d8b4fe;font-weight:700"></span>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>双路实时监控（Real/Sim 腕部视觉 + MuJoCo 3D 数字孪生）</span>
+          <span id="fkBadge" style="font-family:monospace;font-weight:600;color:#93c5fd">FK: --</span>
+        </h2>
+        <div class="streams">
+          <div class="stream-box"><img id="imgWrist" src="/stream/wrist" alt="Wrist Camera" /></div>
+          <div class="stream-box"><img id="imgMujoco" src="/stream/mujoco" alt="MuJoCo 3D Twin" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>拍面 2D 实时球轨雷达 &amp; 顶部相机</span>
+          <span id="ballReadout" style="font-family:monospace;color:#fde68a">Ball: --</span>
+        </h2>
+        <div class="radar-row">
+          <svg id="radar" viewBox="-90 -90 180 180">
+            <circle cx="0" cy="0" r="74" fill="#7f1d1d" fill-opacity="0.45" stroke="#ef4444" stroke-width="2" />
+            <circle cx="0" cy="0" r="60" fill="none" stroke="#10b981" stroke-dasharray="4,4" stroke-width="1.5" />
+            <circle cx="0" cy="0" r="30" fill="none" stroke="#334155" stroke-dasharray="2,3" stroke-width="1" />
+            <line x1="-78" y1="0" x2="78" y2="0" stroke="#334155" stroke-width="1" />
+            <line x1="0" y1="-78" x2="0" y2="78" stroke="#334155" stroke-width="1" />
+            <text x="0" y="-78" text-anchor="middle" fill="#94a3b8" font-size="8">FAR TIP (+w)</text>
+            <text x="0" y="86" text-anchor="middle" fill="#94a3b8" font-size="8">HANDLE (-w)</text>
+            <polyline id="radarTrail" fill="none" stroke="#38bdf8" stroke-width="1.8" points="" />
+            <circle id="radarBall" cx="0" cy="0" r="9" fill="#ffffff" stroke="#facc15" stroke-width="2" visibility="hidden" />
+          </svg>
+          <div>
+            <div class="kpi-strip">
+              <div class="kpi"><div class="lbl">5V 最低电压</div><div id="kpiVolt" class="val val-ok">5.00 V</div></div>
+              <div class="kpi"><div class="lbl">最高舵机温度</div><div id="kpiTemp" class="val val-ok">30.0 °C</div></div>
+              <div class="kpi"><div class="lbl">肘部实时负载</div><div id="kpiLoad" class="val">0.0 %</div></div>
+              <div class="kpi"><div class="lbl">通电计时(3-5分冷)</div><div id="kpiDuty" class="val">00:00</div></div>
+            </div>
+            <div id="topCamWrap" style="display:none;margin-top:8px">
+              <div class="stream-box"><img id="imgTop" src="/stream/top" alt="Top Camera" style="aspect-ratio:16/9" /></div>
+            </div>
+            <table class="joint-table">
+              <thead><tr><th>关节</th><th>实测(°)</th><th>目标(°)</th><th>负载(%)</th><th>电流(mA)</th><th>电压(V)</th><th>温度(°C)</th></tr></thead>
+              <tbody id="jointRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>实验 Run 台账（每轮自动保存 MP4 + NPZ + CSV）</span>
+          <span style="display:flex;gap:8px;align-items:center">
+            <span id="sessionPath" style="font-size:11px;color:var(--muted);font-family:monospace"></span>
+            <a href="/api/runs/csv" style="color:#60a5fa;text-decoration:none;font-size:12px;font-weight:700">⬇ 导出 CSV</a>
+          </span>
+        </h2>
+        <div class="runs-wrap">
+          <table class="runs">
+            <thead>
+              <tr><th>#</th><th>时间</th><th>模式/视觉</th><th>稳球时长</th><th>结果</th><th>终距(mm)</th><th>最低电压</th><th>峰值电流</th><th>肘负载</th><th>最高温</th><th>备注</th></tr>
+            </thead>
+            <tbody id="runsBody">
+              <tr><td colspan="11" style="color:var(--muted);text-align:center">尚无 Run 记录——先定住（HOLD），再点击「开启 RL 模式」放球测试。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: WORKFLOW CONTROLS + CARTESIAN PAD + SIM SANDBOX -->
+    <div>
+      <div class="card">
+        <h2>四步主控流（Teleop → 定住 → RL → 落球即定住）</h2>
+        <div class="btn-grid">
+          <button id="btnTeleop" class="btn btn-blue" onclick="sendCmd('teleop')">1. 开启遥操 TELEOP</button>
+          <button id="btnHold" class="btn btn-amber" onclick="sendCmd('hold')">2. 原地定住 HOLD (H)</button>
+          <button id="btnRunRl" class="btn btn-green btn-full" style="padding:13px;font-size:14px" onclick="sendCmd('run_rl')">3. 开启 RL 模式（等放球 → 平衡）</button>
+          <button id="btnTorqueOff" class="btn btn-danger-outline btn-full" onclick="openTorqueModal()">4. 手托球拍后安全卸力 (Torque OFF)</button>
+        </div>
+        <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+          <div class="opt-row">
+            <span>视觉映射器</span>
+            <select id="mapperSel" onchange="sendCmd('set_mapper',{mapper_type:this.value})">
+              <option value="poly2">Poly2Mapper (14p 零延迟 · 默认)</option>
+              <option value="mlp">EstimatorV2 (40k 3帧 MLP)</option>
+            </select>
+          </div>
+          <div class="opt-row">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+              <input id="chkAuto10" type="checkbox" onchange="sendCmd('set_options',{auto_stop_at_10s:this.checked})" />
+              满 10.0 秒自动切回 HOLD（取消勾选则最久稳到 30 s）
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>笛卡尔微调 &amp; 水平调平（HOLD 态可用）</span>
+          <button class="btn btn-purple" style="padding:4px 10px;font-size:11px" onclick="sendCmd('level_paddle')">一键调平拍面</button>
+        </h2>
+        <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">
+          经 MuJoCo 雅可比 DLS 逆解 + ≤0.35 rad/s 余弦平滑插值，保护 wrist_flex ≤ +85°。
+        </div>
+        <div class="nudge-grid">
+          <button class="btn" onclick="nudge({dx_mm:5})">X +5mm 前</button>
+          <button class="btn" onclick="nudge({dy_mm:5})">Y +5mm 左</button>
+          <button class="btn" onclick="nudge({dz_mm:5})">Z +5mm 上</button>
+          <button class="btn" onclick="nudge({dx_mm:-5})">X -5mm 后</button>
+          <button class="btn" onclick="nudge({dy_mm:-5})">Y -5mm 右</button>
+          <button class="btn" onclick="nudge({dz_mm:-5})">Z -5mm 下</button>
+          <button class="btn" onclick="nudge({dpitch_deg:1.0})">Pitch +1° 仰</button>
+          <button class="btn" onclick="nudge({droll_deg:1.0})">Roll +1° 左仰</button>
+          <button class="btn" onclick="nudge({dpitch_deg:-1.0})">Pitch -1° 俯</button>
+          <button class="btn" onclick="nudge({droll_deg:-1.0})">Roll -1° 右仰</button>
+          <button class="btn" onclick="nudge({dpitch_deg:2.0})">Pitch +2°</button>
+          <button class="btn" onclick="nudge({droll_deg:2.0})">Roll +2°</button>
+        </div>
+      </div>
+
+      <div id="simCard" class="card" style="display:none">
+        <h2>仿真沙盒专用操控（零硬件全流程演练）</h2>
+        <div class="btn-grid">
+          <button class="btn btn-green" onclick="sendCmd('sim_drop_ball',{})">⚪ 放虚拟白球</button>
+          <button class="btn btn-amber" onclick="sendCmd('sim_nudge_ball',{dv_mps:0.14})">💨 轻推扰动球</button>
+          <button class="btn btn-danger-outline" onclick="sendCmd('sim_remove_ball',{})">❌ 抽走球(测掉球定住)</button>
+          <button class="btn btn-purple" onclick="sendCmd('sim_randomize_grasp',{})">🎲 随机新夹紧抓姿</button>
+          <button class="btn btn-full" onclick="sendCmd('sim_teleop_pose',{preset:'ready'})">回到标称 Ready 姿 (Q_READY_V2)</button>
+        </div>
+        <div id="simSliders" style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px">虚拟遥操滑块（切换到「1. 开启遥操 TELEOP」生效）：</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Two-Step Safety Torque-OFF Confirmation Modal -->
+  <div id="torqueModal" class="modal-bg">
+    <div class="modal">
+      <h3>⚠️ 安全确认：即将关闭舵机力矩</h3>
+      <p>当前机械臂可能处于悬空持拍状态。请确认你已<strong>单手稳稳托住机械臂与球拍</strong>（或已遥操平稳落回桌面），否则关闭力矩会导致 118 g 球拍自由下坠磕碰！</p>
+      <div class="btn-grid">
+        <button class="btn" onclick="closeTorqueModal()">取消（继续 HOLD）</button>
+        <button class="btn btn-estop" onclick="confirmTorqueOff()">我已手托稳，确认卸力</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const JOINT_NAMES = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"];
+    let simInitialized = false;
+    let lastRunsCount = -1;
+
+    async function sendCmd(cmd, extra = {}) {
+      try {
+        const res = await fetch("/api/cmd", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cmd, ...extra }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showAlert(data.msg || "命令被拒绝");
+        } else {
+          hideAlert();
+        }
+      } catch (e) {
+        showAlert("通信异常: " + e);
+      }
+    }
+    function nudge(p) { sendCmd("cartesian_nudge", p); }
+    function openTorqueModal() { document.getElementById("torqueModal").style.display = "flex"; }
+    function closeTorqueModal() { document.getElementById("torqueModal").style.display = "none"; }
+    async function confirmTorqueOff() {
+      closeTorqueModal();
+      await sendCmd("torque_off", { hand_supported: true });
+    }
+    function showAlert(msg) {
+      const b = document.getElementById("alertBar");
+      b.textContent = "⚠️ " + msg;
+      b.style.display = "block";
+    }
+    function hideAlert() { document.getElementById("alertBar").style.display = "none"; }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.code === "Space") { e.preventDefault(); sendCmd("hold"); }
+      if (e.key === "h" || e.key === "H") { sendCmd("hold"); }
+    });
+
+    function initSimSliders(qDeg) {
+      if (simInitialized) return;
+      simInitialized = true;
+      const box = document.getElementById("simSliders");
+      const ranges = [[-90, 90], [-95, 40], [-90, 90], [-85, 85], [-130, 30]];
+      for (let i = 0; i < 5; i++) {
+        const row = document.createElement("div");
+        row.className = "slider-row";
+        row.innerHTML = `<span>${JOINT_NAMES[i]}</span>
+          <input type="range" id="sl_${i}" min="${ranges[i][0]}" max="${ranges[i][1]}" step="0.5" value="${qDeg[i]}" />
+          <span id="slv_${i}" style="font-family:monospace;text-align:right">${qDeg[i].toFixed(1)}°</span>`;
+        box.appendChild(row);
+        row.querySelector("input").addEventListener("input", () => {
+          const vals = [0,1,2,3,4].map(k => {
+            const v = parseFloat(document.getElementById("sl_" + k).value);
+            document.getElementById("slv_" + k).textContent = v.toFixed(1) + "°";
+            return v;
+          });
+          sendCmd("sim_teleop_pose", { q_deg: vals });
+        });
+      }
+    }
+
+    function fmtMMSS(sec) {
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+
+    async function saveNote(rid, val) {
+      await fetch("/api/runs/note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_id: rid, note: val }),
+      });
+    }
+
+    async function pollRuns() {
+      try {
+        const r = await (await fetch("/api/runs")).json();
+        document.getElementById("sessionPath").textContent = r.session_dir || "";
+        const runs = r.runs || [];
+        if (runs.length === lastRunsCount) return;
+        lastRunsCount = runs.length;
+        const tbody = document.getElementById("runsBody");
+        if (!runs.length) return;
+        tbody.innerHTML = runs.slice().reverse().map(x => {
+          const cls = x.outcome === "PASS_10S" ? "tag-pass" : (x.outcome === "DROP" ? "tag-drop" : "tag-stop");
+          return `<tr>
+            <td><strong>#${x.run_id}</strong></td>
+            <td style="font-family:monospace">${(x.timestamp || "").slice(11)}</td>
+            <td>${x.mode}/${x.mapper_type}</td>
+            <td style="font-family:monospace"><strong>${Number(x.balance_s).toFixed(2)} s</strong></td>
+            <td><span class="tag ${cls}">${x.outcome}</span></td>
+            <td style="font-family:monospace">${Number(x.final_dist_mm).toFixed(1)}</td>
+            <td style="font-family:monospace">${Number(x.min_voltage_v).toFixed(2)}V</td>
+            <td style="font-family:monospace">${Number(x.peak_current_ma).toFixed(0)}mA</td>
+            <td style="font-family:monospace">${Number(x.peak_elbow_load_pct).toFixed(1)}%</td>
+            <td style="font-family:monospace">${Number(x.max_temp_c).toFixed(1)}°C</td>
+            <td><input type="text" value="${(x.note || "").replace(/"/g, "&quot;")}" placeholder="写备注回车保存"
+                 onchange="saveNote(${x.run_id}, this.value)" style="width:130px" /></td>
+          </tr>`;
+        }).join("");
+      } catch (_) {}
+    }
+
+    async function pollState() {
+      try {
+        const s = await (await fetch("/api/state")).json();
+        const bp = document.getElementById("backendPill");
+        if (s.backend === "sim") {
+          bp.className = "pill pill-sim"; bp.textContent = "SIM SANDBOX";
+          document.getElementById("simCard").style.display = "block";
+          initSimSliders(s.q_deg);
+        } else if (s.dry_run) {
+          bp.className = "pill pill-dry"; bp.textContent = "REAL DRY-RUN (只读)";
+          document.getElementById("topCamWrap").style.display = "block";
+        } else {
+          bp.className = "pill pill-real"; bp.textContent = "REAL 5V LIVE";
+          document.getElementById("topCamWrap").style.display = "block";
+        }
+
+        const mp = document.getElementById("modePill");
+        mp.textContent = s.mode;
+        mp.className = "pill " + ({
+          IDLE: "pill-idle", TELEOP: "pill-teleop", HOLD: "pill-hold",
+          RL_ARMED: "pill-armed", RL_ACTIVE: "pill-active"
+        }[s.mode] || "pill-idle");
+
+        const tb = document.getElementById("timerBox");
+        tb.textContent = `${Number(s.balance_s).toFixed(1)} s` + (s.passed_10s_live ? " ★PASS" : "");
+        tb.className = "timer-box" + (s.passed_10s_live ? " timer-pass" : "");
+        document.getElementById("hzBadge").textContent = `${Number(s.loop_hz).toFixed(1)} Hz`;
+        document.getElementById("eventMsg").textContent = s.event_msg || "";
+
+        let armedTxt = "";
+        if (s.mode === "RL_ARMED") {
+          armedTxt = s.sag_cal_progress < 1
+            ? `重力下垂校准 ${(s.sag_cal_progress * 100).toFixed(0)}%...`
+            : `请放白球！触发帧 ${s.arm_consec_count}/${s.arm_consec_target}`;
+        } else if (s.mode === "RL_ACTIVE") {
+          armedTxt = `平衡中 · 丢帧 ${s.lost_consec_count}/${s.lost_drop_target}`;
+        }
+        document.getElementById("armedInfo").textContent = armedTxt;
+
+        document.getElementById("btnRunRl").disabled = (s.mode !== "HOLD");
+        document.getElementById("btnTeleop").disabled = (s.mode === "RL_ACTIVE");
+        document.getElementById("mapperSel").value = s.mapper_type;
+        document.getElementById("chkAuto10").checked = !!s.auto_stop_at_10s;
+
+        const fk = s.blade_fk || {};
+        document.getElementById("fkBadge").textContent =
+          `XYZ (${fk.x_mm}, ${fk.y_mm}, ${fk.z_mm}) mm | Pitch ${fk.pitch_deg}° Roll ${fk.roll_deg}° (Tilt ${fk.total_tilt_deg}°)`;
+
+        // Radar update: u_mm (+left -> -svgX), w_mm (+far tip -> -svgY)
+        const rb = document.getElementById("radarBall");
+        const rt = document.getElementById("radarTrail");
+        if (s.ball_visible) {
+          rb.setAttribute("visibility", "visible");
+          rb.setAttribute("cx", String(-s.ball_uw_mm[0]));
+          rb.setAttribute("cy", String(-s.ball_uw_mm[1]));
+          document.getElementById("ballReadout").textContent =
+            `u=${s.ball_uw_mm[0]}mm, w=${s.ball_uw_mm[1]}mm | dist=${s.dist_mm}mm`;
+        } else {
+          rb.setAttribute("visibility", "hidden");
+          document.getElementById("ballReadout").textContent = s.blade_visible ? "Red rubber OK · No ball" : "Blade not found";
+        }
+        const pts = (s.trail_mm || []).map(p => `${(-p[0]).toFixed(1)},${(-p[1]).toFixed(1)}`).join(" ");
+        rt.setAttribute("points", pts);
+
+        // KPIs
+        const kv = document.getElementById("kpiVolt");
+        kv.textContent = `${Number(s.min_voltage_v).toFixed(2)} V`;
+        kv.className = "val " + (s.min_voltage_v < 4.5 ? "val-bad" : (s.min_voltage_v < 4.75 ? "val-warn" : "val-ok"));
+        const kt = document.getElementById("kpiTemp");
+        kt.textContent = `${Number(s.max_temp_c).toFixed(1)} °C`;
+        kt.className = "val " + (s.max_temp_c >= 55 ? "val-bad" : (s.max_temp_c >= 52 ? "val-warn" : "val-ok"));
+        const elbowLoad = Math.abs((s.load_pct || [0,0,0])[2] || 0);
+        document.getElementById("kpiLoad").textContent = `${elbowLoad.toFixed(1)} %`;
+        const kd = document.getElementById("kpiDuty");
+        kd.textContent = fmtMMSS(s.torque_duty_s || 0);
+        kd.className = "val " + (s.cooldown_warn ? "val-warn" : "");
+
+        if (s.safety_alerts && s.safety_alerts.length) {
+          showAlert(s.safety_alerts.join(" | "));
+        } else if (s.cooldown_warn) {
+          showAlert("连续通电已超 4 分钟：建议本轮结束后手托球拍安全卸力散热至 < 45 °C。");
+        }
+
+        // Joint table
+        const rows = [];
+        for (let i = 0; i < 6; i++) {
+          const q = i < 5 ? Number(s.q_deg[i]).toFixed(1) : `${Number(s.grip_pct).toFixed(1)}%`;
+          const qt = i < 5 ? Number(s.q_target_deg[i]).toFixed(1) : (s.gripper_locked ? "LOCK" : "FREE");
+          rows.push(`<tr>
+            <td>${JOINT_NAMES[i]}</td><td>${q}</td><td>${qt}</td>
+            <td>${Number((s.load_pct||[])[i]||0).toFixed(1)}</td>
+            <td>${Number((s.current_ma||[])[i]||0).toFixed(0)}</td>
+            <td>${Number((s.voltage_v||[])[i]||0).toFixed(2)}</td>
+            <td>${Number((s.temp_c||[])[i]||0).toFixed(1)}</td>
+          </tr>`);
+        }
+        document.getElementById("jointRows").innerHTML = rows.join("");
+      } catch (_) {}
+    }
+
+    setInterval(pollState, 160);
+    setInterval(pollRuns, 800);
+    pollState();
+    pollRuns();
+  </script>
+</body>
+</html>

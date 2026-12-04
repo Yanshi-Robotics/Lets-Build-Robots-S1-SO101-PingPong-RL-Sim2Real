@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""CLI entrypoint for the SO-101 5 V RL Ping-Pong Balancing Test Harness (`--mode sim|real`).
+
+Examples:
+  # 1. Zero-hardware interactive MuJoCo sandbox (http://127.0.0.1:8180)
+  python -m rl_v2.harness.app --mode sim
+
+  # 2. Real hardware read-only preflight (cameras + ball tracking + voltage/temp, NO motor writes)
+  python -m rl_v2.harness.app --mode real --dry-run --cameras configs/cameras.json
+
+  # 3. Real hardware interactive test (Teleop -> HOLD -> RUN RL -> Auto-HOLD on drop -> Safe Torque OFF)
+  python -m rl_v2.harness.app --mode real --cameras configs/cameras.json \
+      --follower-port /dev/ttyACM0 --leader-port /dev/ttyACM1
+"""
+from __future__ import annotations
+
+import argparse
+import signal
+import sys
+import threading
+from pathlib import Path
+
+from rl_v2.harness.backends import RealHarnessBackend, SimHarnessBackend
+from rl_v2.harness.config import HarnessConfig, resolve_default_weights_dir
+from rl_v2.harness.server import HarnessHTTPServer
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Interactive Sim & Real 5 V RL Ping-Pong Balance Test Harness.")
+    p.add_argument("--mode", choices=["sim", "real"], default="sim", help="sim = MuJoCo sandbox; real = physical SO-101")
+    p.add_argument("--dry-run", action="store_true", help="[real] Read-only check: NO torque enabled, NO motor writes")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8180)
+    p.add_argument("--weights-dir", type=Path, default=resolve_default_weights_dir())
+    p.add_argument("--mapper", choices=["poly2", "mlp"], default="poly2")
+    p.add_argument("--session-dir", type=Path, default=None, help="Custom output directory for runs")
+    p.add_argument("--auto-stop-10s", action="store_true", help="Automatically return to HOLD upon hitting 10.0 s")
+    p.add_argument("--max-rl-s", type=float, default=30.0, help="Max continuous RL seconds before auto-HOLD")
+
+    # Hardware args
+    p.add_argument("--follower-port", default="/dev/ttyACM0")
+    p.add_argument("--leader-port", default="/dev/ttyACM1", help="Pass empty string '' to run without Leader arm")
+    p.add_argument("--follower-id", default="so101-follower")
+    p.add_argument("--leader-id", default="so101-leader")
+    p.add_argument("--follower-calibration-dir", type=Path, default=None)
+    p.add_argument("--leader-calibration-dir", type=Path, default=None)
+    p.add_argument("--cameras", type=Path, default=None, help="Path to cameras.json (wrist + optional top)")
+    p.add_argument("--kp", type=int, default=32)
+    p.add_argument("--kd", type=int, default=32)
+    p.add_argument("--gripper-kp", type=int, default=16)
+    p.add_argument("--gripper-torque-limit", type=int, default=300)
+
+    # Sim sandbox args
+    p.add_argument("--sim-dr-scale", type=float, default=0.5)
+    p.add_argument("--sim-latency", type=int, default=2)
+    p.add_argument("--sim-seed", type=int, default=777001)
+    return p
+
+
+def main(argv: list[str] | None = None) -> None:
+    a = build_arg_parser().parse_args(argv)
+    cfg = HarnessConfig(
+        mode=a.mode,
+        dry_run=bool(a.dry_run),
+        host=a.host,
+        port=int(a.port),
+        weights_dir=a.weights_dir,
+        mapper_type=a.mapper,
+        session_dir=a.session_dir,
+        auto_stop_at_10s=bool(a.auto_stop_10s),
+        max_rl_s=float(a.max_rl_s),
+        follower_port=a.follower_port,
+        leader_port=a.leader_port,
+        follower_id=a.follower_id,
+        leader_id=a.leader_id,
+        follower_calibration_dir=a.follower_calibration_dir,
+        leader_calibration_dir=a.leader_calibration_dir,
+        cameras_json=a.cameras,
+        arm_kp=int(a.kp),
+        arm_kd=int(a.kd),
+        gripper_kp=int(a.gripper_kp),
+        gripper_torque_limit=int(a.gripper_torque_limit),
+        sim_dr_scale=float(a.sim_dr_scale),
+        sim_latency=int(a.sim_latency),
+        sim_seed=int(a.sim_seed),
+    )
+
+    backend = SimHarnessBackend(cfg) if cfg.mode == "sim" else RealHarnessBackend(cfg)
+    backend.start()
+    server = HarnessHTTPServer((cfg.host, cfg.port), backend)
+
+    _shutting_down = False
+
+    def _shutdown(signum=None, frame=None):
+        nonlocal _shutting_down
+        if _shutting_down:
+            return
+        _shutting_down = True
+        print("\n[HARNESS] Shutting down HTTP server & flushing async recorder...", flush=True)
+        # Must call server.shutdown() from a helper thread to avoid deadlocking serve_forever() on main thread!
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+
+    print(f"============================================================", flush=True)
+    print(f"  SO-101 5V RL Ping-Pong Balance Harness ({cfg.mode.upper()}{' DRY-RUN' if cfg.dry_run else ''})", flush=True)
+    print(f"  Web UI      : http://{cfg.host}:{cfg.port}/", flush=True)
+    print(f"  Weights     : {cfg.weights_dir} (mapper={cfg.mapper_type})", flush=True)
+    print(f"  Session Dir : {backend.session_dir}", flush=True)
+    print(f"  Press Ctrl+C to stop safely.", flush=True)
+    print(f"============================================================", flush=True)
+
+    try:
+        server.serve_forever(poll_interval=0.2)
+    finally:
+        server.server_close()
+        backend.stop()
+        print("[HARNESS] Stopped cleanly.", flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
