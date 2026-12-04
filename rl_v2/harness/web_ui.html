@@ -599,6 +599,17 @@
     .align-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; width: auto; }
 
+    /* Sim Grasp Coach Strip under HD Viewports */
+    .grasp-coach {
+      margin-top: 10px; padding: 8px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-soft);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; font-size: 12px; font-weight: 600; color: var(--ink-secondary);
+    }
+    .grasp-coach.near { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+    .grasp-coach.grasped { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
+    .grasp-coach-btns { display: flex; gap: 6px; flex-shrink: 0; }
+
     /* Cartesian HOLD-Only Gate Banner */
     .cart-gate {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -753,6 +764,13 @@
           </div>
           <span id="fkLevelPill" class="badge badge-idle">倾角 --</span>
         </div>
+        <div id="simGraspBar" class="grasp-coach" style="display:none">
+          <span id="simGraspHint">正在加载桌面自由球拍与 REST 姿态...</span>
+          <div class="grasp-coach-btns">
+            <button class="btn btn-xs" onclick="sendCmd('sim_reset_rest',{})" title="机械臂回 REST 姿态，自由球拍归位桌面支架">↺ REST 放回桌面</button>
+            <button class="btn btn-xs btn-violet" onclick="sendCmd('sim_quick_grasp_ready',{})" title="跳过抓取步骤，直接持拍水平 Ready 定住">🏓 快捷持拍到 Ready</button>
+          </div>
+        </div>
       </section>
 
       <!-- Interactive Drag-and-Drop Paddle Stage (Sim) / Radar + Top Cam (Real) -->
@@ -901,7 +919,7 @@
             </div>
             <button id="btnCheckLeader" class="btn btn-xs" style="display:none" onclick="sendCmd('check_leader')">🔄 检测实体主臂</button>
             <button id="btnSimSnapLeader" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_snap_to_leader')" title="把 MuJoCo 仿真臂立刻对齐到你手里实体主臂的当前姿态，方便直接切 TELEOP">🧲 同步仿真臂到主臂</button>
-            <button id="btnSimReady" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_reset_ready')">↺ 回水平 Ready</button>
+            <button id="btnSimReady" class="btn btn-xs btn-violet" style="display:none" onclick="sendCmd('sim_quick_grasp_ready',{})" title="跳过抓取步骤，直接持拍水平 Ready 定住">🏓 快捷持拍</button>
             <button id="btnSimAlign" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_align_leader')">🎯 对齐虚拟主臂</button>
             <button id="btnSimOffset" class="btn btn-xs" style="display:none" onclick="sendCmd('sim_offset_leader',{offset_deg:24})">⚡ 模拟偏移 +24°</button>
           </div>
@@ -980,12 +998,13 @@
         </div>
 
         <div id="tabSim" style="display:none">
-          <div class="action-row">
-            <button class="btn btn-sm btn-violet" onclick="sendCmd('sim_randomize_grasp',{})">🎲 随机新夹紧抓姿</button>
-            <button class="btn btn-sm" onclick="sendCmd('sim_reset_ready',{})">↺ 回标称 Ready 姿</button>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px">
+            <button class="btn btn-sm" onclick="sendCmd('sim_reset_rest',{})">↺ 回 REST 抓拍</button>
+            <button class="btn btn-sm btn-violet" onclick="sendCmd('sim_quick_grasp_ready',{})">🏓 快捷持拍 Ready</button>
+            <button class="btn btn-sm" onclick="sendCmd('sim_randomize_grasp',{})">🎲 随机抓姿</button>
           </div>
           <div style="font-size:11.5px;color:var(--ink-muted);margin:6px 0 4px">
-            虚拟遥操滑块（点击「1. 开启遥操」后实时拖动机械臂）：
+            虚拟主臂 6 轴滑块（含夹爪开合，切入「2 切换遥操 TELEOP」后拖动可抓取桌面球拍）：
           </div>
           <div id="simSliders"></div>
         </div>
@@ -1548,12 +1567,12 @@
       sendCmd("sim_camera_orbit", { d_distance: e.deltaY > 0 ? 0.05 : -0.05 });
     }, { passive: false });
 
-    // ---- Virtual Teleop Sliders (Sim Mode) ----
-    function initSimSliders(qDeg) {
+    // ---- Virtual Teleop 6-DOF Sliders (5 Arm Joints + Gripper Open/Close in Sim Mode) ----
+    function initSimSliders(qDeg, gripPct = 70) {
       if (simInitialized) return;
       simInitialized = true;
       const box = document.getElementById("simSliders");
-      const ranges = [[-90, 90], [-95, 40], [-90, 90], [-85, 85], [-130, 30]];
+      const ranges = [[-110, 110], [-101, 60], [-95, 96], [-85, 85], [-160, 160]];
       for (let i = 0; i < 5; i++) {
         const row = document.createElement("div");
         row.className = "slider-row";
@@ -1570,6 +1589,17 @@
           sendCmd("sim_teleop_pose", { q_deg: vals });
         });
       }
+      const gRow = document.createElement("div");
+      gRow.className = "slider-row";
+      gRow.innerHTML = `<span style="color:var(--ink-secondary);font-weight:600">${JOINT_SHORT[5]}</span>
+        <input type="range" id="sl_grip" min="0" max="100" step="1" value="${gripPct}" />
+        <span id="slv_grip" style="font-family:var(--mono);text-align:right">${Number(gripPct).toFixed(0)}%</span>`;
+      box.appendChild(gRow);
+      gRow.querySelector("input").addEventListener("input", () => {
+        const gv = parseFloat(document.getElementById("sl_grip").value);
+        document.getElementById("slv_grip").textContent = gv.toFixed(0) + "%";
+        sendCmd("sim_teleop_pose", { grip_pct: gv });
+      });
     }
 
     function fmtMMSS(sec) {
@@ -1630,8 +1660,12 @@
           document.getElementById("tabSimBtn").style.display = "inline-block";
           document.getElementById("arenaTitle").textContent = "交互放球台 & 拍面实时雷达";
           document.getElementById("simDrMeta").textContent =
-            `物理夹紧 · 5V限幅 ${s.sim_torque_cap_nm} Nm · 抓歪 ${s.sim_grasp_tilt_deg}°`;
-          initSimSliders(s.q_deg);
+            `HD 960×720 4×MSAA · ${s.sim_paddle_grasped ? "已夹紧球拍" : "桌面自由球拍"} · 5V限幅 ${s.sim_torque_cap_nm} Nm`;
+          const gbSim = document.getElementById("simGraspBar");
+          gbSim.style.display = "flex";
+          gbSim.className = "grasp-coach" + (s.sim_paddle_grasped ? " grasped" : (Number(s.sim_handle_dist_mm || 999) <= 38 ? " near" : ""));
+          document.getElementById("simGraspHint").textContent = s.sim_grasp_hint || "";
+          initSimSliders(s.q_deg, s.grip_pct);
           if (Array.isArray(s.leader_deg)) {
             for (let i = 0; i < 5; i++) {
               const sl = document.getElementById("sl_" + i);
@@ -1641,11 +1675,17 @@
               }
             }
           }
+          const slg = document.getElementById("sl_grip");
+          if (slg && document.activeElement !== slg) {
+            slg.value = Number(s.grip_pct || 0).toFixed(0);
+            document.getElementById("slv_grip").textContent = Number(s.grip_pct || 0).toFixed(0) + "%";
+          }
         } else {
           btnSim.className = "mode-switch-btn";
           btnReal.className = "mode-switch-btn " + (s.dry_run ? "active-dry" : "active-real");
           btnReal.innerHTML = s.dry_run ? '<span class="dot"></span>REAL 体检' : '<span class="dot"></span>REAL 真机';
           document.getElementById("simDockPanel").style.display = "none";
+          document.getElementById("simGraspBar").style.display = "none";
           document.getElementById("realTopPanel").style.display = "block";
           document.getElementById("tabSimBtn").style.display = "none";
           switchTab("cart");

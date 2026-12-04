@@ -11,7 +11,11 @@ DEFAULT_RUNS_ROOT = (
     REPO_ROOT.parents[1] / "R1-Experiment" / "RL-PingPong-Balance-V2-2026-12-01" / "runs"
 )
 DEFAULT_SCENE_XML = REPO_ROOT / "real2sim" / "assets" / "scene_cn2_direct_grasp.xml"
+DEFAULT_SIM_SCENE_XML = REPO_ROOT / "real2sim" / "assets" / "scene_sim_interactive.xml"
 DEFAULT_CN2_CONFIG = REPO_ROOT / "configs" / "cn2_paddle_default.json"
+# Calibrated SO-101 REST pose matching physical Leader arm resting on desk (all 5 joints within <=10 deg!)
+SIM_REST_Q_DEG: tuple[float, float, float, float, float] = (0.9, -100.5, 94.0, 74.0, 6.0)
+SIM_REST_GRIP_PCT: float = 70.0
 
 
 def resolve_default_weights_dir() -> Path:
@@ -42,6 +46,7 @@ class HarnessConfig:
     weights_dir: Path = field(default_factory=resolve_default_weights_dir)
     mapper_type: str = "poly2"  # "poly2" | "mlp"
     scene_xml: Path = DEFAULT_SCENE_XML
+    sim_scene_xml: Path = DEFAULT_SIM_SCENE_XML
     cn2_config: Path = DEFAULT_CN2_CONFIG
     session_dir: Path | None = None
 
@@ -75,7 +80,8 @@ class HarnessConfig:
     cooldown_warn_s: float = 240.0  # 4-min elevated-torque duty-cycle warning
 
     # Sim sandbox defaults
-    sim_dr_scale: float = 0.5
+    sim_start_pose: str = "rest"  # "rest" (default: matches resting physical Leader + free paddle on desk) | "ready"
+    sim_dr_scale: float = 0.0
     sim_latency: int = 2
     sim_seed: int = 777001
 

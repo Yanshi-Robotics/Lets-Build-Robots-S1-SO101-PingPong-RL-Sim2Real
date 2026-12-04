@@ -50,7 +50,7 @@ from rl_v2.env_cn2 import (
 )
 from rl_v2.estimator_v2 import EstV2Runner, Poly2Mapper, extract_vis_feature, load_estimator_v2
 from rl_v2.harness.cartesian_ik import CartesianLeveler
-from rl_v2.harness.config import HarnessConfig
+from rl_v2.harness.config import HarnessConfig, SIM_REST_GRIP_PCT, SIM_REST_Q_DEG
 from rl_v2.harness.preflight import auto_discover_calibration_dir, auto_discover_cameras_json
 from rl_v2.harness.recorder import AsyncRunRecorder
 from rl_v2.harness.state_machine import BalanceHarnessFSM, HarnessMode, StepInput, compute_leader_alignment
@@ -219,6 +219,9 @@ class BaseHarnessController:
             "safety_alerts": [],
             "sim_has_ball": False,
             "sim_ball_gt_uw_mm": [0.0, 0.0],
+            "sim_paddle_grasped": False,
+            "sim_handle_dist_mm": 999.0,
+            "sim_grasp_hint": "请切 TELEOP 用主臂移动夹爪到桌面球拍木柄处，合拢夹爪即可抓起球拍",
             "sim_grasp_tilt_deg": 0.0,
             "sim_torque_cap_nm": 1.348,
         }
@@ -390,14 +393,285 @@ class BaseHarnessController:
         raise NotImplementedError
 
 
+_NOMINAL_PADDLE_REL_POS = np.array([0.00559, -0.01637, -0.05197], dtype=np.float64)
+_NOMINAL_PADDLE_REL_QUAT = np.array([0.595448, -0.376558, 0.391882, 0.591671], dtype=np.float64)
+_PADDLE_DESK_POS = np.array([0.195, 0.0, 0.057], dtype=np.float64)
+_PADDLE_DESK_QUAT = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+_BALL_PARK_POS = np.array([-0.35, 0.18, 0.021], dtype=np.float64)
+
+
+def _grip_pct_to_rad(pct: float) -> float:
+    return float(np.clip(np.interp(float(pct), [0.0, 100.0], [-0.08, 1.55]), -0.15, 2.0))
+
+
+def _grip_rad_to_pct(rad: float) -> float:
+    return float(np.clip(np.interp(float(rad), [-0.08, 1.55], [0.0, 100.0]), 0.0, 100.0))
+
+
+class _InteractiveSimWorld:
+    """HD Studio MuJoCo world with REST startup, free-body paddle cradle, hybrid physical Leader grasp, and 4x MSAA."""
+
+    def __init__(self, xml_path: Path, cn2_config: Path, seed: int = 777001) -> None:
+        self.m = mujoco.MjModel.from_xml_path(str(xml_path))
+        self.d = mujoco.MjData(self.m)
+        self.cn2_config = cn2_config
+        self.rng = np.random.default_rng(seed)
+        self.n_substeps = 16  # 16 * (1/480 s) = 1/30 s exact 30 Hz control rate
+        self.ball_radius = 0.020
+
+        self.q_adr = np.array([self.m.joint(j).qposadr[0] for j in ARM_JOINTS], dtype=np.int32)
+        self.v_adr = np.array([self.m.joint(j).dofadr[0] for j in ARM_JOINTS], dtype=np.int32)
+        self.act_ids = np.array([self.m.actuator(j).id for j in ARM_JOINTS], dtype=np.int32)
+        self.grip_qadr = int(self.m.joint("gripper").qposadr[0])
+        self.grip_vadr = int(self.m.joint("gripper").dofadr[0])
+        self.grip_act = int(self.m.actuator("gripper").id)
+        self.paddle_qadr = int(self.m.joint("paddle_free").qposadr[0])
+        self.paddle_vadr = int(self.m.joint("paddle_free").dofadr[0])
+        self.ball_qadr = int(self.m.joint("ball_joint").qposadr[0])
+        self.ball_vadr = int(self.m.joint("ball_joint").dofadr[0])
+
+        self.gripper_bid = int(self.m.body("gripper").id)
+        self.paddle_bid = int(self.m.body("paddle").id)
+        self.gripperframe_sid = int(self.m.site("gripperframe").id)
+        self.blade_sid = int(self.m.site("blade_center").id)
+        self.handle_sid = int(self.m.site("handle_grasp_center").id)
+        self.grasp_eq_id = int(self.m.equality("grasp_weld").id)
+
+        self._nom_R_rel = np.zeros(9, dtype=np.float64)
+        mujoco.mju_quat2Mat(self._nom_R_rel, _NOMINAL_PADDLE_REL_QUAT)
+        self._nom_R_rel = self._nom_R_rel.reshape(3, 3)
+
+        self.paddle_grasped: bool = False
+        self.grasp_tilt_deg: float = 0.0
+        self.torque_cap_nm: float = 1.348
+        self._cur_rel_pos = _NOMINAL_PADDLE_REL_POS.copy()
+        self._cur_rel_quat = _NOMINAL_PADDLE_REL_QUAT.copy()
+
+        # HD Offscreen Renderers (640x480 native wrist + 960x720 4x MSAA 3D Studio Twin)
+        self.ren_wrist = mujoco.Renderer(self.m, height=480, width=640)
+        self.ren_3d = mujoco.Renderer(self.m, height=720, width=960)
+        self.cam3d = mujoco.MjvCamera()
+        self.reset_camera()
+
+    def reset_camera(self) -> None:
+        self.cam3d.lookat[:] = [0.21, 0.0, 0.13]
+        self.cam3d.distance = 0.62
+        self.cam3d.azimuth = 132.0
+        self.cam3d.elevation = -24.0
+
+    def close(self) -> None:
+        self.ren_wrist.close()
+        self.ren_3d.close()
+
+    def _set_paddle_weld_relpose(self, rel_pos: np.ndarray, rel_quat: np.ndarray) -> None:
+        self._cur_rel_pos = np.asarray(rel_pos, dtype=np.float64).copy()
+        q = np.asarray(rel_quat, dtype=np.float64).copy()
+        q /= max(1e-12, float(np.linalg.norm(q)))
+        self._cur_rel_quat = q
+        self.m.eq_data[self.grasp_eq_id, 3:6] = self._cur_rel_pos
+        self.m.eq_data[self.grasp_eq_id, 6:10] = self._cur_rel_quat
+
+    def _place_paddle_in_gripper(self) -> None:
+        """Place free-body paddle rigidly at current weld relpose inside gripper (zero impulse)."""
+        mujoco.mj_forward(self.m, self.d)
+        g_pos = self.d.xpos[self.gripper_bid].copy()
+        g_mat = self.d.xmat[self.gripper_bid].reshape(3, 3).copy()
+        R_rel = np.zeros(9, dtype=np.float64)
+        mujoco.mju_quat2Mat(R_rel, self._cur_rel_quat)
+        R_world = g_mat @ R_rel.reshape(3, 3)
+        q_world = np.zeros(4, dtype=np.float64)
+        mujoco.mju_mat2Quat(q_world, R_world.ravel())
+        p_world = g_pos + g_mat @ self._cur_rel_pos
+        self.d.qpos[self.paddle_qadr : self.paddle_qadr + 3] = p_world
+        self.d.qpos[self.paddle_qadr + 3 : self.paddle_qadr + 7] = q_world
+        self.d.qvel[self.paddle_vadr : self.paddle_vadr + 6] = 0.0
+        mujoco.mj_forward(self.m, self.d)
+
+    def park_ball(self) -> None:
+        self.d.qpos[self.ball_qadr : self.ball_qadr + 3] = _BALL_PARK_POS
+        self.d.qpos[self.ball_qadr + 3 : self.ball_qadr + 7] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+        self.d.qvel[self.ball_vadr : self.ball_vadr + 6] = 0.0
+        mujoco.mj_forward(self.m, self.d)
+
+    def spawn_ball_on_blade(self, u_mm: float = 0.0, w_mm: float = 0.0, height_mm: float = 6.0, speed_mps: float = 0.015) -> None:
+        c, n_ax, u_ax, w_ax = self.blade_frame()
+        h_m = float(np.clip(height_mm, 2.0, 60.0)) * 1e-3
+        u_clamped = float(np.clip(u_mm, -68.0, 68.0)) * 1e-3
+        w_clamped = float(np.clip(w_mm, -68.0, 68.0)) * 1e-3
+        pos = c + n_ax * (self.ball_radius + h_m) + u_ax * u_clamped + w_ax * w_clamped
+        self.d.qpos[self.ball_qadr : self.ball_qadr + 3] = pos
+        self.d.qpos[self.ball_qadr + 3 : self.ball_qadr + 7] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+        ang = float(self.rng.uniform(0.0, 2.0 * math.pi))
+        self.d.qvel[self.ball_vadr : self.ball_vadr + 3] = speed_mps * (math.cos(ang) * u_ax + math.sin(ang) * w_ax)
+        self.d.qvel[self.ball_vadr + 3 : self.ball_vadr + 6] = 0.0
+        mujoco.mj_forward(self.m, self.d)
+
+    def reset_to_rest(self) -> tuple[np.ndarray, float]:
+        """Start arm in calibrated SO-101 REST pose (matches resting desk Leader) with free paddle on desk cradle."""
+        mujoco.mj_resetData(self.m, self.d)
+        self.m.actuator_forcerange[self.act_ids, 0] = -1.348
+        self.m.actuator_forcerange[self.act_ids, 1] = 1.348
+        self.torque_cap_nm = 1.348
+        self.grasp_tilt_deg = 0.0
+        self._set_paddle_weld_relpose(_NOMINAL_PADDLE_REL_POS, _NOMINAL_PADDLE_REL_QUAT)
+        self.d.eq_active[self.grasp_eq_id] = 0
+        self.paddle_grasped = False
+
+        q_rest_rad = np.deg2rad(np.array(SIM_REST_Q_DEG, dtype=np.float64))
+        g_open_rad = _grip_pct_to_rad(SIM_REST_GRIP_PCT)
+        self.d.qpos[self.q_adr] = q_rest_rad
+        self.d.qpos[self.grip_qadr] = g_open_rad
+        self.d.ctrl[self.act_ids] = q_rest_rad
+        self.d.ctrl[self.grip_act] = g_open_rad
+        self.d.qpos[self.paddle_qadr : self.paddle_qadr + 3] = _PADDLE_DESK_POS
+        self.d.qpos[self.paddle_qadr + 3 : self.paddle_qadr + 7] = _PADDLE_DESK_QUAT
+        self.park_ball()
+        for _ in range(48):
+            mujoco.mj_step(self.m, self.d)
+        return np.rad2deg(self.d.ctrl[self.act_ids]), SIM_REST_GRIP_PCT
+
+    def reset_to_ready_grasped(self, *, dr_seed: int | None = None) -> tuple[np.ndarray, float]:
+        """Shortcut: place arm at level READY pose already clamping the paddle (gravity-sag compensated)."""
+        mujoco.mj_resetData(self.m, self.d)
+        rel_pos = _NOMINAL_PADDLE_REL_POS.copy()
+        rel_quat = _NOMINAL_PADDLE_REL_QUAT.copy()
+        self.grasp_tilt_deg = 0.0
+        self.torque_cap_nm = 1.348
+        if dr_seed is not None:
+            r = np.random.default_rng(dr_seed)
+            depth_off = float(r.uniform(-0.012, 0.012))
+            rel_pos = _NOMINAL_PADDLE_REL_POS - depth_off * self._nom_R_rel[:, 0]
+            pitch_d = float(r.uniform(-5.0, 5.0))
+            roll_d = float(r.uniform(-4.0, 4.0))
+            self.grasp_tilt_deg = float(math.hypot(pitch_d, roll_d))
+            q_pert = np.zeros(4, dtype=np.float64)
+            mujoco.mju_euler2Quat(q_pert, np.deg2rad([roll_d, pitch_d, 0.0]), "xyz")
+            q_out = np.zeros(4, dtype=np.float64)
+            mujoco.mju_mulQuat(q_out, _NOMINAL_PADDLE_REL_QUAT, q_pert)
+            rel_quat = q_out
+            self.torque_cap_nm = float(r.uniform(1.05, 1.35))
+        self.m.actuator_forcerange[self.act_ids, 0] = -self.torque_cap_nm
+        self.m.actuator_forcerange[self.act_ids, 1] = self.torque_cap_nm
+        self._set_paddle_weld_relpose(rel_pos, rel_quat)
+        self.d.eq_active[self.grasp_eq_id] = 1
+        self.paddle_grasped = True
+
+        q_ready = load_nominal_ready_q_rad(self.cn2_config)
+        self.d.qpos[self.q_adr] = q_ready
+        self.d.qpos[self.grip_qadr] = GRIPPER_CLAMPED_RAD
+        self.d.ctrl[self.act_ids] = q_ready
+        self.d.ctrl[self.grip_act] = GRIPPER_CLAMPED_RAD
+        self._place_paddle_in_gripper()
+        self.park_ball()
+
+        # Settle & apply 1-shot static gravity-sag feed-forward so paddle hovers dead-level in HOLD
+        for _ in range(120):
+            mujoco.mj_step(self.m, self.d)
+        sag_ff = self.d.ctrl[self.act_ids] - self.d.qpos[self.q_adr]
+        lo = self.m.actuator_ctrlrange[self.act_ids, 0]
+        hi = self.m.actuator_ctrlrange[self.act_ids, 1]
+        self.d.ctrl[self.act_ids] = np.clip(q_ready + sag_ff, lo, hi)
+        for _ in range(120):
+            mujoco.mj_step(self.m, self.d)
+        return np.rad2deg(self.d.ctrl[self.act_ids]), _grip_rad_to_pct(GRIPPER_CLAMPED_RAD)
+
+    def snap_arm_to_deg(self, q_target_deg: np.ndarray, grip_pct: float) -> np.ndarray:
+        q_c = np.asarray(q_target_deg, dtype=np.float64).copy()
+        q_c[3] = float(np.clip(q_c[3], -90.0, 85.0))
+        lo = self.m.actuator_ctrlrange[self.act_ids, 0]
+        hi = self.m.actuator_ctrlrange[self.act_ids, 1]
+        q_rad = np.clip(np.deg2rad(q_c), lo, hi)
+        q_c = np.rad2deg(q_rad)
+        g_rad = GRIPPER_CLAMPED_RAD if self.paddle_grasped else _grip_pct_to_rad(grip_pct)
+        self.d.qpos[self.q_adr] = q_rad
+        self.d.qvel[self.v_adr] = 0.0
+        self.d.qpos[self.grip_qadr] = g_rad
+        self.d.qvel[self.grip_vadr] = 0.0
+        self.d.ctrl[self.act_ids] = q_rad
+        self.d.ctrl[self.grip_act] = g_rad
+        if self.paddle_grasped:
+            self._place_paddle_in_gripper()
+        else:
+            mujoco.mj_forward(self.m, self.d)
+        return q_c
+
+    def blade_frame(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        c = self.d.site_xpos[self.blade_sid].copy()
+        R = self.d.site_xmat[self.blade_sid].reshape(3, 3)
+        return c, R[:, 2].copy(), R[:, 1].copy(), R[:, 0].copy()
+
+    def live_blade_fk(self) -> dict[str, float]:
+        c, n_ax, _, _ = self.blade_frame()
+        pitch_deg = float(math.degrees(math.atan2(n_ax[0], max(1e-6, abs(n_ax[2])))))
+        roll_deg = float(math.degrees(math.atan2(n_ax[1], max(1e-6, abs(n_ax[2])))))
+        tilt_deg = float(math.degrees(math.acos(float(np.clip(n_ax[2], -1.0, 1.0)))))
+        return {
+            "x_mm": round(float(c[0] * 1000.0), 1),
+            "y_mm": round(float(c[1] * 1000.0), 1),
+            "z_mm": round(float(c[2] * 1000.0), 1),
+            "pitch_deg": round(pitch_deg, 2),
+            "roll_deg": round(roll_deg, 2),
+            "total_tilt_deg": round(tilt_deg, 2),
+        }
+
+    def ball_in_blade(self) -> tuple[float, float, float, float]:
+        c, n_ax, u_ax, w_ax = self.blade_frame()
+        rel = self.d.qpos[self.ball_qadr : self.ball_qadr + 3] - c
+        u = float(rel @ u_ax)
+        w = float(rel @ w_ax)
+        h = float(rel @ n_ax) - self.ball_radius
+        return u, w, h, float(math.hypot(u, w))
+
+    def handle_proximity(self) -> tuple[float, float]:
+        """Compute distance (mm) from jaw clamp center (`gripperframe`) to wooden handle segment `x in [0.015, 0.080]`."""
+        p_jaw = self.d.site_xpos[self.gripperframe_sid]
+        p_pad = self.d.xpos[self.paddle_bid]
+        R_pad = self.d.xmat[self.paddle_bid].reshape(3, 3)
+        rel_p = R_pad.T @ (p_jaw - p_pad)
+        proj_x = float(np.clip(rel_p[0], 0.015, 0.080))
+        closest_local = np.array([proj_x, 0.0, 0.0], dtype=np.float64)
+        dist_m = float(np.linalg.norm(rel_p - closest_local))
+        return dist_m * 1000.0, proj_x
+
+    def update_grasp(self, grip_pct: float, in_teleop: bool) -> tuple[str | None, float]:
+        """Hybrid physical grasp: closing Leader jaw around wooden handle locks grasp_weld; opening wide releases."""
+        dist_mm, proj_x = self.handle_proximity()
+        if not in_teleop:
+            return None, dist_mm
+
+        if (not self.paddle_grasped) and dist_mm <= 38.0 and grip_pct <= 34.0:
+            s_m = float(np.clip(proj_x, 0.030, 0.068))
+            rel_pos = _NOMINAL_PADDLE_REL_POS - (s_m - 0.0488) * self._nom_R_rel[:, 0]
+            self._set_paddle_weld_relpose(rel_pos, _NOMINAL_PADDLE_REL_QUAT)
+            self.d.qvel[self.paddle_vadr : self.paddle_vadr + 6] = 0.0
+            self.d.eq_active[self.grasp_eq_id] = 1
+            self.paddle_grasped = True
+            return "✓ 已夹紧乒乓球拍！请抬起至水平 Ready 姿态，点「原地定住 HOLD」→「开启 RL」后拖放白球！", dist_mm
+
+        if self.paddle_grasped and grip_pct >= 62.0:
+            self.d.eq_active[self.grasp_eq_id] = 0
+            self.paddle_grasped = False
+            return "已张开夹爪，球拍已物理释放回桌面。", dist_mm
+
+        return None, dist_mm
+
+    def render_wrist_bgr(self) -> np.ndarray:
+        self.ren_wrist.update_scene(self.d, camera="wrist")
+        return cv2.cvtColor(self.ren_wrist.render(), cv2.COLOR_RGB2BGR)
+
+    def render_3d_bgr(self) -> np.ndarray:
+        self.ren_3d.update_scene(self.d, camera=self.cam3d)
+        return cv2.cvtColor(self.ren_3d.render(), cv2.COLOR_RGB2BGR)
+
+
 class SimHarnessBackend(BaseHarnessController):
-    """Interactive 30 Hz MuJoCo Sandbox Backend (zero hardware needed, identical FSM & Web UI)."""
+    """HD Interactive 30 Hz MuJoCo Sandbox Backend (REST startup + Physical Leader paddle grasp + Drag-and-Drop ball)."""
 
     def __init__(self, cfg: HarnessConfig) -> None:
         super().__init__(cfg)
         self._thread: threading.Thread | None = None
-        self._virtual_leader_deg = np.rad2deg(load_nominal_ready_q_rad(cfg.cn2_config))
-        self._virtual_grip_pct = 14.0
+        self._virtual_leader_deg = np.array(SIM_REST_Q_DEG, dtype=np.float64)
+        self._virtual_grip_pct = SIM_REST_GRIP_PCT
         self._sim_has_ball = False
 
     def start(self) -> None:
@@ -411,57 +685,24 @@ class SimHarnessBackend(BaseHarnessController):
             self._thread.join(timeout=3.0)
         self.recorder.close()
 
-    def _park_ball(self, env: CN2DirectGraspEnv) -> None:
-        env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = np.array([-0.55, 0.0, 0.025], dtype=np.float64)
-        env.d.qpos[env.ball_qadr + 3 : env.ball_qadr + 7] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
-        env.d.qvel[env.ball_vadr : env.ball_vadr + 6] = 0.0
-        mujoco.mj_forward(env.m, env.d)
-        self._sim_has_ball = False
-        self._trail_mm.clear()
-
-    def _spawn_ball(
-        self,
-        env: CN2DirectGraspEnv,
-        u_mm: float = 0.0,
-        w_mm: float = 0.0,
-        height_mm: float = 6.0,
-        speed_mps: float = 0.015,
-    ) -> None:
-        c, n_ax, u_ax, w_ax = env.blade_frame()
-        h_m = float(np.clip(height_mm, 2.0, 60.0)) * 1e-3
-        u_clamped = float(np.clip(u_mm, -68.0, 68.0)) * 1e-3
-        w_clamped = float(np.clip(w_mm, -68.0, 68.0)) * 1e-3
-        pos = c + n_ax * (env.ball_radius + h_m) + u_ax * u_clamped + w_ax * w_clamped
-        env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = pos
-        env.d.qpos[env.ball_qadr + 3 : env.ball_qadr + 7] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
-        ang = float(env.rng.uniform(0.0, 2.0 * math.pi))
-        env.d.qvel[env.ball_vadr : env.ball_vadr + 3] = speed_mps * (math.cos(ang) * u_ax + math.sin(ang) * w_ax)
-        env.d.qvel[env.ball_vadr + 3 : env.ball_vadr + 6] = 0.0
-        mujoco.mj_forward(env.m, env.d)
-        self._sim_has_ball = True
-
     def _loop(self) -> None:
         # All MuJoCo EGL rendering stays strictly inside this single thread!
-        env = CN2DirectGraspEnv(
-            obs_mode="image",
-            image_hw=(360, 480),
-            domain_rand=self.cfg.sim_dr_scale > 0.0,
-            dr_scale=self.cfg.sim_dr_scale,
-            min_latency=self.cfg.sim_latency,
-            max_latency=self.cfg.sim_latency,
-            act_hist=self.ctrl.act_hist,
-            ball_noise=0.0,
-            light_model=False,
-            scene_xml=self.cfg.scene_xml,
-            config_json=self.cfg.cn2_config,
+        world = _InteractiveSimWorld(
+            xml_path=self.cfg.sim_scene_xml,
+            cn2_config=self.cfg.cn2_config,
             seed=self.cfg.sim_seed,
         )
-        env.reset(seed=self.cfg.sim_seed)
-        self._park_ball(env)
-        # Use env.d.ctrl (includes static gravity-sag feed-forward!) so paddle holds dead-level in Sim Sandbox
-        q_init_cmd_deg = np.rad2deg(env.d.ctrl[env.act_ids])
+        if self.cfg.sim_start_pose == "ready":
+            q_init_cmd_deg, grip_init_pct = world.reset_to_ready_grasped()
+            init_reason = "仿真就绪 · 已持拍水平定住 (HOLD)"
+        else:
+            q_init_cmd_deg, grip_init_pct = world.reset_to_rest()
+            init_reason = "仿真已按 REST 姿态定住 (HOLD) · 切 TELEOP 可直接用主臂夹起桌面球拍"
+
         self._virtual_leader_deg = q_init_cmd_deg.copy()
-        self.fsm.enter_hold(q_init_cmd_deg, self._virtual_grip_pct, reason="仿真就绪 · 已原地定住 (HOLD)")
+        self._virtual_grip_pct = float(grip_init_pct)
+        self._sim_has_ball = False
+        self.fsm.enter_hold(q_init_cmd_deg, self._virtual_grip_pct, reason=init_reason)
         self._torque_on_since = time.perf_counter()
 
         # Optionally attach real physical SO101Leader (strictly read-only, torque OFF!) just like Cartesian Control
@@ -507,7 +748,7 @@ class SimHarnessBackend(BaseHarnessController):
         phys_leader, phys_leader_port, phys_leader_msg = _try_connect_phys_leader()
         if phys_leader is not None:
             leader_source = "physical"
-            self.fsm._last_event = f"仿真就绪 · 已定住 (HOLD) · {phys_leader_msg}（对齐或点同步后即可用实体主臂遥操）"
+            self.fsm._last_event = f"{init_reason} · {phys_leader_msg}"
 
         with self._state_lock:
             self._snapshot.update(
@@ -522,47 +763,26 @@ class SimHarnessBackend(BaseHarnessController):
                     "phys_leader_msg": phys_leader_msg,
                     "leader_aligned": phys_leader is None,
                     "leader_max_diff_deg": 0.0 if phys_leader is None else None,
+                    "sim_paddle_grasped": world.paddle_grasped,
                     "event_msg": self.fsm._last_event,
                 }
             )
         self.ready_evt.set()
 
-        ren3p = mujoco.Renderer(env.m, height=360, width=480)
-        cam3p = mujoco.MjvCamera()
-        cam3p.lookat[:] = [0.16, 0.0, 0.18]
-        cam3p.distance = 0.62
-        cam3p.azimuth = 135
-        cam3p.elevation = -22
-
         dt_target = 1.0 / self.cfg.fps
         t_prev = time.perf_counter()
-        q_cmd_prev_deg = np.rad2deg(env.d.ctrl[env.act_ids])
+        q_cmd_prev_deg = np.rad2deg(world.d.ctrl[world.act_ids])
         delay_q: deque[np.ndarray] = deque([q_cmd_prev_deg.copy()] * max(1, self.cfg.sim_latency + 1))
         tick = 0
         hz_ema = self.cfg.fps
 
-        def _snap_sim_pose_to(q_target_deg: np.ndarray, reason_txt: str) -> None:
+        def _reset_delay_to(q_deg: np.ndarray) -> None:
             nonlocal q_cmd_prev_deg
-            q_clamped = np.asarray(q_target_deg, dtype=np.float64).copy()
-            q_clamped[3] = float(np.clip(q_clamped[3], -90.0, 85.0))
-            q_rad = np.deg2rad(q_clamped)
-            # Clamp to MuJoCo actuator control range
-            lo = env.m.actuator_ctrlrange[env.act_ids, 0]
-            hi = env.m.actuator_ctrlrange[env.act_ids, 1]
-            q_rad = np.clip(q_rad, lo, hi)
-            q_clamped = np.rad2deg(q_rad)
-            self._park_ball(env)
-            env.d.qpos[env.q_adr] = q_rad
-            env.d.qvel[env.v_adr] = 0.0
-            env.d.ctrl[env.act_ids] = q_rad
-            env.d.ctrl[env.grip_act] = GRIPPER_CLAMPED_RAD
-            mujoco.mj_forward(env.m, env.d)
-            q_cmd_prev_deg = q_clamped.copy()
+            q_cmd_prev_deg = q_deg.copy()
             delay_q.clear()
             for _ in range(max(1, self.cfg.sim_latency + 1)):
-                delay_q.append(q_clamped.copy())
+                delay_q.append(q_deg.copy())
             self._ramp_queue.clear()
-            self.fsm.enter_hold(q_clamped, self._virtual_grip_pct, reason=reason_txt)
 
         try:
             while not self._stop_evt.is_set():
@@ -572,10 +792,11 @@ class SimHarnessBackend(BaseHarnessController):
                 t_prev = t0
                 hz_ema = 0.9 * hz_ema + 0.1 * (1.0 / dt)
 
-                q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
-                qd_meas_deg = np.rad2deg(env.d.qvel[env.v_adr])
+                q_meas_deg = np.rad2deg(world.d.qpos[world.q_adr])
+                qd_meas_deg = np.rad2deg(world.d.qvel[world.v_adr])
+                grip_meas_pct = _grip_rad_to_pct(float(world.d.qpos[world.grip_qadr]))
 
-                # Read live physical Leader arm angles at 30 Hz (zero torque, completely passive!)
+                # Read live physical Leader arm angles + gripper trigger at 30 Hz (zero torque, passive!)
                 phys_leader_deg: np.ndarray | None = None
                 phys_leader_grip: float | None = None
                 if phys_leader is not None:
@@ -593,7 +814,7 @@ class SimHarnessBackend(BaseHarnessController):
                         phys_leader_port = ""
                         leader_source = "virtual"
                         if self.fsm.mode == HarnessMode.TELEOP:
-                            self.fsm.enter_hold(q_cmd_prev_deg, self._virtual_grip_pct, reason="实体主臂断开 · 自动定住 (HOLD)")
+                            self.fsm.enter_hold(q_cmd_prev_deg, grip_meas_pct, reason="实体主臂断开 · 自动定住 (HOLD)")
 
                 active_leader_deg = (
                     phys_leader_deg if (leader_source == "physical" and phys_leader_deg is not None) else self._virtual_leader_deg
@@ -625,44 +846,70 @@ class SimHarnessBackend(BaseHarnessController):
                             if phys_leader is not None:
                                 leader_source = "physical"
                                 if self.fsm.mode == HarnessMode.TELEOP:
-                                    self.fsm.enter_hold(q_cmd_prev_deg, self._virtual_grip_pct, reason="切换实体主臂 · 先定住 (HOLD)")
+                                    self.fsm.enter_hold(q_cmd_prev_deg, grip_meas_pct, reason="切换实体主臂 · 先定住 (HOLD)")
                                 ok, msg = True, f"已切换为实体主臂控制：{phys_leader_msg}"
                             else:
                                 ok, msg = False, phys_leader_msg
                         else:
                             leader_source = "virtual"
                             self._virtual_leader_deg = q_meas_deg.copy()
+                            self._virtual_grip_pct = grip_meas_pct
                             ok, msg = True, "已切换为网页虚拟主臂滑块（已同步当前仿真姿态）。"
                     elif cmd == "sim_snap_to_leader":
                         if self.fsm.mode == HarnessMode.RL_ACTIVE:
                             ok, msg = False, "RL 运行中不可重置姿态，请先切回 HOLD。"
                         else:
-                            _snap_sim_pose_to(active_leader_deg, "仿真臂已同步到主臂当前姿态（偏差 0.0°，可直接切 TELEOP）")
-                            q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
-                            ok, msg = True, "仿真臂已同步到主臂当前姿态（偏差 0.0°），现在点击「切换遥操 TELEOP」即可直接用主臂带动仿真！"
-                    elif cmd == "sim_reset_ready":
+                            q_c = world.snap_arm_to_deg(active_leader_deg, active_leader_grip)
+                            _reset_delay_to(q_c)
+                            self.fsm.enter_hold(q_c, active_leader_grip, reason="仿真臂已同步到主臂当前姿态（偏差 0.0°）")
+                            q_meas_deg = np.rad2deg(world.d.qpos[world.q_adr])
+                            ok, msg = True, "仿真臂已同步到主臂当前姿态（偏差 0.0°），现在点击「切换遥操 TELEOP」即可带动仿真！"
+                    elif cmd == "sim_reset_rest":
                         if self.fsm.mode == HarnessMode.RL_ACTIVE:
-                            ok, msg = False, "RL 运行中不可重置姿态，请先切回 HOLD。"
+                            ok, msg = False, "RL 运行中不可重置，请先切回 HOLD。"
                         else:
-                            q_ready = np.rad2deg(load_nominal_ready_q_rad(self.cfg.cn2_config))
-                            self._virtual_leader_deg = q_ready.copy()
-                            _snap_sim_pose_to(q_ready, "仿真臂已回标称水平 Ready 姿态 (HOLD)")
-                            q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
-                            ok, msg = True, "仿真臂已回到水平 Ready 姿态 (HOLD)。"
+                            q_rest, g_rest = world.reset_to_rest()
+                            self._sim_has_ball = False
+                            self._trail_mm.clear()
+                            self._virtual_leader_deg = q_rest.copy()
+                            self._virtual_grip_pct = g_rest
+                            _reset_delay_to(q_rest)
+                            self.fsm.enter_hold(q_rest, g_rest, reason="仿真已重置为 REST 姿态 · 球拍归位桌面支架")
+                            q_meas_deg = np.rad2deg(world.d.qpos[world.q_adr])
+                            ok, msg = True, "仿真已重置为 REST 休息姿态，自由球拍已放回桌面支架。"
+                    elif cmd in ("sim_reset_ready", "sim_quick_grasp_ready"):
+                        if self.fsm.mode == HarnessMode.RL_ACTIVE:
+                            ok, msg = False, "RL 运行中不可重置，请先切回 HOLD。"
+                        else:
+                            q_rdy, g_rdy = world.reset_to_ready_grasped()
+                            self._sim_has_ball = False
+                            self._trail_mm.clear()
+                            self._virtual_leader_deg = q_rdy.copy()
+                            self._virtual_grip_pct = g_rdy
+                            _reset_delay_to(q_rdy)
+                            self.fsm.enter_hold(q_rdy, g_rdy, reason="快捷持拍就绪 · 球拍已水平定住 (HOLD)，可直接开 RL 拖球")
+                            q_meas_deg = np.rad2deg(world.d.qpos[world.q_adr])
+                            ok, msg = True, "已快捷持拍到水平 Ready 姿态 (HOLD)，可直接开启 RL 并拖白球上拍。"
                     elif cmd == "sim_teleop_pose":
                         if "q_deg" in pl and len(pl["q_deg"]) == 5:
                             self._virtual_leader_deg = np.asarray(pl["q_deg"], dtype=np.float64)
                             leader_source = "virtual"
-                        elif pl.get("preset") == "ready":
-                            q_ready = np.rad2deg(load_nominal_ready_q_rad(self.cfg.cn2_config))
-                            self._virtual_leader_deg = q_ready.copy()
-                            if leader_source == "physical":
-                                _snap_sim_pose_to(q_ready, "仿真臂已回标称水平 Ready 姿态 (HOLD)")
+                        if "grip_pct" in pl:
+                            self._virtual_grip_pct = float(np.clip(float(pl["grip_pct"]), 0.0, 100.0))
+                            leader_source = "virtual"
+                        if pl.get("preset") == "ready":
+                            q_rdy, g_rdy = world.reset_to_ready_grasped()
+                            self._virtual_leader_deg = q_rdy.copy()
+                            self._virtual_grip_pct = g_rdy
+                            _reset_delay_to(q_rdy)
+                            self.fsm.enter_hold(q_rdy, g_rdy, reason="已快捷持拍到水平 Ready 姿态 (HOLD)")
                         ok, msg = True, "主臂目标姿态已更新。"
                     elif cmd == "sim_align_leader":
                         if leader_source == "physical" and phys_leader_deg is not None:
-                            _snap_sim_pose_to(phys_leader_deg, "仿真臂已同步对齐实体主臂姿态（偏差 0.0°）")
-                            q_meas_deg = np.rad2deg(env.d.qpos[env.q_adr])
+                            q_c = world.snap_arm_to_deg(phys_leader_deg, phys_leader_grip or grip_meas_pct)
+                            _reset_delay_to(q_c)
+                            self.fsm.enter_hold(q_c, grip_meas_pct, reason="仿真臂已同步对齐实体主臂姿态（偏差 0.0°）")
+                            q_meas_deg = np.rad2deg(world.d.qpos[world.q_adr])
                             ok, msg = True, "已将仿真臂同步对齐到实体主臂当前姿态（偏差 0.0°），可直接切换 TELEOP！"
                         else:
                             self._virtual_leader_deg = q_meas_deg.copy()
@@ -670,62 +917,64 @@ class SimHarnessBackend(BaseHarnessController):
                     elif cmd == "sim_offset_leader":
                         leader_source = "virtual"
                         off = float(pl.get("offset_deg", 24.0))
+                        signed_off = -abs(off) if (q_meas_deg[2] + abs(off) > 90.0) else abs(off)
                         self._virtual_leader_deg = q_meas_deg.copy()
-                        self._virtual_leader_deg[2] = float(np.clip(self._virtual_leader_deg[2] + off, -90.0, 90.0))
-                        ok, msg = True, f"已将虚拟主臂肘关节偏移 {off:+.0f}°（可测试主从距离过远拒绝切换 TELEOP）。"
+                        self._virtual_leader_deg[2] = float(np.clip(q_meas_deg[2] + signed_off, -90.0, 90.0))
+                        ok, msg = True, f"已将虚拟主臂肘关节偏移 {signed_off:+.0f}°（可测试主从距离过远拒绝切换 TELEOP）。"
                     elif cmd == "sim_drop_ball":
-                        u_mm = float(pl.get("u_mm", env.rng.uniform(-16.0, 16.0)))
-                        w_mm = float(pl.get("w_mm", env.rng.uniform(-16.0, 16.0)))
+                        u_mm = float(pl.get("u_mm", world.rng.uniform(-16.0, 16.0)))
+                        w_mm = float(pl.get("w_mm", world.rng.uniform(-16.0, 16.0)))
                         height_mm = float(pl.get("height_mm", 6.0))
                         speed_mps = float(pl.get("speed_mps", 0.015))
-                        self._spawn_ball(env, u_mm=u_mm, w_mm=w_mm, height_mm=height_mm, speed_mps=speed_mps)
+                        world.spawn_ball_on_blade(u_mm=u_mm, w_mm=w_mm, height_mm=height_mm, speed_mps=speed_mps)
+                        self._sim_has_ball = True
                         ok, msg = True, f"已将白球放至拍面 ({u_mm:+.0f}, {w_mm:+.0f}) mm（落高 {height_mm:.0f} mm）"
                     elif cmd == "sim_nudge_ball":
                         if self._sim_has_ball:
-                            _, _, u_ax, w_ax = env.blade_frame()
+                            _, _, u_ax, w_ax = world.blade_frame()
                             if "dv_u_mps" in pl or "dv_w_mps" in pl:
                                 dv_u = float(np.clip(float(pl.get("dv_u_mps", 0.0)), -0.35, 0.35))
                                 dv_w = float(np.clip(float(pl.get("dv_w_mps", 0.0)), -0.35, 0.35))
-                                env.d.qvel[env.ball_vadr : env.ball_vadr + 3] += dv_u * u_ax + dv_w * w_ax
+                                world.d.qvel[world.ball_vadr : world.ball_vadr + 3] += dv_u * u_ax + dv_w * w_ax
                                 ok, msg = True, f"已对白球施加定向弹拨 ({dv_u:+.2f}, {dv_w:+.2f}) m/s"
                             else:
-                                ang = float(env.rng.uniform(0.0, 2.0 * math.pi))
+                                ang = float(world.rng.uniform(0.0, 2.0 * math.pi))
                                 dv = float(pl.get("dv_mps", 0.14))
-                                env.d.qvel[env.ball_vadr : env.ball_vadr + 3] += dv * (math.cos(ang) * u_ax + math.sin(ang) * w_ax)
+                                world.d.qvel[world.ball_vadr : world.ball_vadr + 3] += dv * (math.cos(ang) * u_ax + math.sin(ang) * w_ax)
                                 ok, msg = True, f"已对白球施加 {dv:.2f} m/s 随机扰动"
                         else:
                             ok, msg = False, "拍面上还没有白球，请先拖动白球放到红胶皮上。"
                     elif cmd == "sim_camera_orbit":
                         if pl.get("reset"):
-                            cam3p.azimuth = 135.0
-                            cam3p.elevation = -22.0
-                            cam3p.distance = 0.62
+                            world.reset_camera()
                         else:
-                            cam3p.azimuth = float((cam3p.azimuth + float(pl.get("d_azimuth", 0.0))) % 360.0)
-                            cam3p.elevation = float(np.clip(cam3p.elevation + float(pl.get("d_elevation", 0.0)), -80.0, -5.0))
-                            cam3p.distance = float(np.clip(cam3p.distance + float(pl.get("d_distance", 0.0)), 0.32, 1.15))
+                            world.cam3d.azimuth = float((world.cam3d.azimuth + float(pl.get("d_azimuth", 0.0))) % 360.0)
+                            world.cam3d.elevation = float(np.clip(world.cam3d.elevation + float(pl.get("d_elevation", 0.0)), -80.0, -5.0))
+                            world.cam3d.distance = float(np.clip(world.cam3d.distance + float(pl.get("d_distance", 0.0)), 0.30, 1.15))
                         ok, msg = True, "3D camera updated."
                     elif cmd == "sim_remove_ball":
-                        self._park_ball(env)
+                        world.park_ball()
+                        self._sim_has_ball = False
+                        self._trail_mm.clear()
                         ok, msg = True, "已移走白球（验证落球立刻定住）"
                     elif cmd == "sim_randomize_grasp":
                         if self.fsm.mode == HarnessMode.RL_ACTIVE:
-                            ok, msg = False, "Stop RL before randomizing simulated grasp."
+                            ok, msg = False, "请先切回 HOLD 再随机新抓姿。"
                         else:
-                            new_seed = int(pl.get("seed", env.rng.integers(1, 999_999)))
-                            env.reset(seed=new_seed)
-                            self._park_ball(env)
-                            q_cur_cmd = np.rad2deg(env.d.ctrl[env.act_ids])
-                            self._virtual_leader_deg = q_cur_cmd.copy()
-                            self.fsm.enter_hold(q_cur_cmd, self._virtual_grip_pct, reason=f"New clamped grasp seed={new_seed}")
-                            ok, msg = True, f"Randomized physically clamped grasp (tilt={env._grasp_tilt_deg:.1f}°, cap={env._torque_cap_nm:.2f} Nm)."
+                            new_seed = int(pl.get("seed", world.rng.integers(1, 999_999)))
+                            q_rdy, g_rdy = world.reset_to_ready_grasped(dr_seed=new_seed)
+                            self._sim_has_ball = False
+                            self._trail_mm.clear()
+                            self._virtual_leader_deg = q_rdy.copy()
+                            self._virtual_grip_pct = g_rdy
+                            _reset_delay_to(q_rdy)
+                            self.fsm.enter_hold(q_rdy, g_rdy, reason=f"随机夹紧抓姿 seed={new_seed}")
+                            ok, msg = True, f"已随机物理夹紧抓姿（抓歪 {world.grasp_tilt_deg:.1f}° · 5V限幅 {world.torque_cap_nm:.2f} Nm）。"
                     else:
                         if cmd == "hold" and self.fsm.torque_enabled:
                             pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
                         cur_l = phys_leader_deg if (leader_source == "physical" and phys_leader_deg is not None) else self._virtual_leader_deg
-                        ok, msg = self._apply_common_command(
-                            cmd, pl, q_meas_deg, self._virtual_grip_pct, cur_l, t0, wall_s
-                        )
+                        ok, msg = self._apply_common_command(cmd, pl, q_meas_deg, grip_meas_pct, cur_l, t0, wall_s)
                     item["res"]["ok"] = ok
                     item["res"]["msg"] = msg
                     item["evt"].set()
@@ -742,24 +991,24 @@ class SimHarnessBackend(BaseHarnessController):
                 if self.fsm.mode == HarnessMode.HOLD and self._ramp_queue:
                     self.fsm.set_hold_target(self._ramp_queue.popleft())
 
-                # Render wrist RGB -> run exact real white-ball detector + Poly2/MLP mapper
-                wrist_rgb = env.render_wrist_rgb()
-                wrist_bgr = cv2.cvtColor(wrist_rgb, cv2.COLOR_RGB2BGR)
+                # Render HD 640x480 wrist RGB -> run exact real white-ball detector + Poly2/MLP mapper
+                wrist_bgr = world.render_wrist_bgr()
                 det = detect_white_ball_on_blade(wrist_bgr)
                 p_est, vis_ok = self._predict_ball(det)
 
                 # Simulated 5 V telemetry derived directly from MuJoCo actuator forces
-                frc_nm = np.abs(env.d.actuator_force[env.act_ids])
-                load_5 = np.clip(frc_nm / max(0.2, env._torque_cap_nm) * 100.0, 0.0, 100.0)
-                load_6 = np.r_[load_5, 18.0]
-                cur_6 = load_6 * 8.5  # realistic ~850 mA at 100% 5 V stall
+                frc_nm = np.abs(world.d.actuator_force[world.act_ids])
+                load_5 = np.clip(frc_nm / max(0.2, world.torque_cap_nm) * 100.0, 0.0, 100.0)
+                g_load = 22.0 if world.paddle_grasped else 6.0
+                load_6 = np.r_[load_5, g_load]
+                cur_6 = load_6 * 8.5
                 v_sag = max(4.35, 5.05 - 0.00028 * float(np.sum(cur_6)))
                 volt_6 = np.full(6, v_sag, dtype=np.float64)
-                temp_6 = np.full(6, 34.0 + 0.05 * float(load_6[2]), dtype=np.float64)
+                temp_6 = np.full(6, 33.5 + 0.05 * float(load_6[2]), dtype=np.float64)
 
                 # Check if ball fell onto desk in MuJoCo so sim_has_ball updates cleanly
                 if self._sim_has_ball:
-                    u_gt, w_gt, h_gt, _ = env.ball_in_blade()
+                    u_gt, w_gt, h_gt, _ = world.ball_in_blade()
                     if math.hypot(u_gt, w_gt) > 0.14 or h_gt < -0.05:
                         self._sim_has_ball = False
 
@@ -768,7 +1017,7 @@ class SimHarnessBackend(BaseHarnessController):
                     dt_s=dt,
                     q_meas_deg=q_meas_deg,
                     qd_meas_deg_s=qd_meas_deg,
-                    grip_meas_pct=self._virtual_grip_pct,
+                    grip_meas_pct=grip_meas_pct,
                     q_cmd_prev_deg=q_cmd_prev_deg,
                     ball_uv_norm=p_est,
                     ball_visible=vis_ok,
@@ -781,6 +1030,11 @@ class SimHarnessBackend(BaseHarnessController):
                     leader_grip_pct=active_leader_grip,
                 )
                 out = self.fsm.step(step_in, wall_s=wall_s)
+
+                # Hybrid physical grasp engage / release controlled by Leader gripper trigger in TELEOP!
+                grasp_evt, handle_dist_mm = world.update_grasp(out.grip_target_pct, in_teleop=(out.mode == HarnessMode.TELEOP))
+                if grasp_evt:
+                    self.fsm._last_event = grasp_evt
 
                 # Apply delayed command in MuJoCo physics
                 q_cmd_now_deg = out.q_target_deg.copy()
@@ -795,16 +1049,22 @@ class SimHarnessBackend(BaseHarnessController):
                     q_applied_deg = q_cmd_now_deg
 
                 if out.torque_enabled:
-                    env.d.ctrl[env.act_ids] = np.deg2rad(q_applied_deg)
-                    env.d.ctrl[env.grip_act] = GRIPPER_CLAMPED_RAD
+                    world.d.ctrl[world.act_ids] = np.deg2rad(q_applied_deg)
+                    if world.paddle_grasped:
+                        # Lock jaw cleanly on handle in HOLD/RL; allow opening in TELEOP to release
+                        g_cmd = GRIPPER_CLAMPED_RAD if out.mode != HarnessMode.TELEOP else max(GRIPPER_CLAMPED_RAD, _grip_pct_to_rad(out.grip_target_pct))
+                        world.d.ctrl[world.grip_act] = g_cmd
+                    else:
+                        world.d.ctrl[world.grip_act] = _grip_pct_to_rad(out.grip_target_pct)
                 else:
-                    env.d.ctrl[env.act_ids] = env.d.qpos[env.q_adr]
+                    world.d.ctrl[world.act_ids] = world.d.qpos[world.q_adr]
+                    world.d.ctrl[world.grip_act] = world.d.qpos[world.grip_qadr]
                 q_cmd_prev_deg = q_cmd_now_deg
 
-                for _ in range(env.n_substeps):
-                    mujoco.mj_step(env.m, env.d)
+                for _ in range(world.n_substeps):
+                    mujoco.mj_step(world.m, world.d)
 
-                # Clean frame for modern Web UI (no clunky black OpenCV banner); keep banner on archived MP4
+                # Clean HD frames for Web UI; keep HUD banner on archived MP4
                 wrist_clean = draw_detection_overlay(wrist_bgr, det, label="", banner_above=False)
                 wrist_hud = draw_detection_overlay(
                     wrist_bgr,
@@ -835,19 +1095,18 @@ class SimHarnessBackend(BaseHarnessController):
                 if out.run_ended is not None:
                     self.recorder.end_run(out.run_ended)
 
-                # Encode clean MJPEG frames (15 Hz)
+                # Encode crisp HD MJPEG frames (15 Hz: 640x480 wrist Q90 + 960x720 4xMSAA 3D Twin Q92)
                 if tick % 2 == 0:
-                    ren3p.update_scene(env.d, camera=cam3p)
-                    arm_bgr = cv2.cvtColor(ren3p.render(), cv2.COLOR_RGB2BGR)
-                    j_w = _encode_jpg(wrist_clean, 82)
-                    j_m = _encode_jpg(arm_bgr, 82)
+                    arm_bgr = world.render_3d_bgr()
+                    j_w = _encode_jpg(wrist_clean, 90)
+                    j_m = _encode_jpg(arm_bgr, 92)
                     with self._jpg_lock:
                         self._jpg_wrist = j_w
                         self._jpg_mujoco = j_m
 
-                # Update live telemetry snapshot
-                fk = self.leveler.blade_fk(q_meas_deg)
-                u_gt_m, w_gt_m, _, _ = env.ball_in_blade()
+                # Live telemetry & grasp coaching hint
+                fk = world.live_blade_fk() if world.paddle_grasped else self.leveler.blade_fk(q_meas_deg)
+                u_gt_m, w_gt_m, _, _ = world.ball_in_blade()
                 uw_mm = [round(float(out.ball_obs_4d[0] * BLADE_RADIUS_M * 1000.0), 1), round(float(out.ball_obs_4d[1] * BLADE_RADIUS_M * 1000.0), 1)]
                 if vis_ok:
                     self._trail_mm.append(uw_mm)
@@ -859,6 +1118,13 @@ class SimHarnessBackend(BaseHarnessController):
                     q_meas_deg, active_leader_now, max_align_deg=self.cfg.teleop_max_align_deg
                 )
                 src_label = "实体主臂" if leader_source == "physical" else "虚拟主臂"
+                if world.paddle_grasped:
+                    grasp_hint = "✓ 已夹紧乒乓球拍！抬起调平后切「原地定住 HOLD」→「开启 RL」→ 鼠标拖白球上拍（在 TELEOP 张大夹爪 >62% 可松拍）"
+                elif handle_dist_mm <= 38.0:
+                    grasp_hint = f"✨ 夹爪已对准木柄 ({handle_dist_mm:.0f} mm)！合拢主臂夹爪 (<34%) 即可抓起球拍！"
+                else:
+                    grasp_hint = f"桌面自由球拍待抓取：请切 TELEOP 用主臂移动夹爪靠近木柄（当前距木柄 {handle_dist_mm:.0f} mm，也可点「🏓 快捷持拍」）"
+
                 with self._state_lock:
                     self._snapshot.update(
                         {
@@ -886,8 +1152,8 @@ class SimHarnessBackend(BaseHarnessController):
                             "event_msg": out.event_msg,
                             "q_deg": [round(float(x), 2) for x in q_meas_deg],
                             "q_target_deg": [round(float(x), 2) for x in q_cmd_now_deg],
-                            "grip_pct": round(self._virtual_grip_pct, 1),
-                            "gripper_locked": True,
+                            "grip_pct": round(grip_meas_pct, 1),
+                            "gripper_locked": bool(world.paddle_grasped),
                             "blade_fk": fk,
                             "ball_visible": bool(vis_ok),
                             "blade_visible": bool(det.blade_found),
@@ -913,8 +1179,11 @@ class SimHarnessBackend(BaseHarnessController):
                             "safety_alerts": [],
                             "sim_has_ball": self._sim_has_ball,
                             "sim_ball_gt_uw_mm": [round(float(u_gt_m * 1000.0), 1), round(float(w_gt_m * 1000.0), 1)],
-                            "sim_grasp_tilt_deg": round(float(env._grasp_tilt_deg), 2),
-                            "sim_torque_cap_nm": round(float(env._torque_cap_nm), 2),
+                            "sim_paddle_grasped": bool(world.paddle_grasped),
+                            "sim_handle_dist_mm": round(float(handle_dist_mm), 1),
+                            "sim_grasp_hint": grasp_hint,
+                            "sim_grasp_tilt_deg": round(float(world.grasp_tilt_deg), 2),
+                            "sim_torque_cap_nm": round(float(world.torque_cap_nm), 2),
                         }
                     )
 
@@ -928,8 +1197,7 @@ class SimHarnessBackend(BaseHarnessController):
                     phys_leader.bus.disconnect(disable_torque=False)
                 except Exception:
                     pass
-            ren3p.close()
-            env.close()
+            world.close()
 
 
 class RealHarnessBackend(BaseHarnessController):
@@ -971,19 +1239,24 @@ class RealHarnessBackend(BaseHarnessController):
         self.recorder.close()
 
     def _twin_render_loop(self) -> None:
-        """Separate thread owning its own MuJoCo EGL context to mirror real robot joints in 3D."""
-        m = mujoco.MjModel.from_xml_path(str(self.cfg.scene_xml))
+        """Separate thread owning its own HD MuJoCo EGL context (960x720 4x MSAA) to mirror real robot joints in 3D."""
+        m = mujoco.MjModel.from_xml_path(str(self.cfg.sim_scene_xml))
         d = mujoco.MjData(m)
         q_adr = np.array([m.joint(j).qposadr[0] for j in ARM_JOINTS], dtype=np.int32)
         grip_qadr = int(m.joint("gripper").qposadr[0])
+        paddle_qadr = int(m.joint("paddle_free").qposadr[0])
         ball_qadr = int(m.joint("ball_joint").qposadr[0])
+        gripper_bid = int(m.body("gripper").id)
         blade_site = int(m.site("blade_center").id)
-        ren = mujoco.Renderer(m, height=360, width=480)
+        R_rel = np.zeros(9, dtype=np.float64)
+        mujoco.mju_quat2Mat(R_rel, _NOMINAL_PADDLE_REL_QUAT)
+        R_rel = R_rel.reshape(3, 3)
+        ren = mujoco.Renderer(m, height=720, width=960)
         cam = mujoco.MjvCamera()
-        cam.lookat[:] = [0.16, 0.0, 0.18]
+        cam.lookat[:] = [0.21, 0.0, 0.14]
         cam.distance = 0.62
-        cam.azimuth = 135
-        cam.elevation = -22
+        cam.azimuth = 132
+        cam.elevation = -24
         try:
             while not self._stop_evt.is_set():
                 t0 = time.perf_counter()
@@ -996,19 +1269,30 @@ class RealHarnessBackend(BaseHarnessController):
                     cam.distance = self._twin_cam_dist
                 mujoco.mj_resetData(m, d)
                 d.qpos[q_adr] = np.deg2rad(q_deg)
-                # Map LeRobot 0..100% open to MuJoCo gripper angle roughly [0.05..1.6 rad]
-                d.qpos[grip_qadr] = float(np.clip(0.05 + g_pct * 0.015, -0.1, 1.8))
+                d.qpos[grip_qadr] = _grip_pct_to_rad(g_pct)
+                mujoco.mj_forward(m, d)
+                # Mirror paddle in jaws once closed (< 40%) or resting on desk when open
+                if g_pct < 42.0:
+                    g_pos = d.xpos[gripper_bid]
+                    g_mat = d.xmat[gripper_bid].reshape(3, 3)
+                    q_w = np.zeros(4, dtype=np.float64)
+                    mujoco.mju_mat2Quat(q_w, (g_mat @ R_rel).ravel())
+                    d.qpos[paddle_qadr : paddle_qadr + 3] = g_pos + g_mat @ _NOMINAL_PADDLE_REL_POS
+                    d.qpos[paddle_qadr + 3 : paddle_qadr + 7] = q_w
+                else:
+                    d.qpos[paddle_qadr : paddle_qadr + 3] = _PADDLE_DESK_POS
+                    d.qpos[paddle_qadr + 3 : paddle_qadr + 7] = _PADDLE_DESK_QUAT
                 mujoco.mj_forward(m, d)
                 if b_uw is not None:
                     c = d.site_xpos[blade_site]
                     R = d.site_xmat[blade_site].reshape(3, 3)
                     d.qpos[ball_qadr : ball_qadr + 3] = c + R[:, 2] * 0.020 + R[:, 1] * (b_uw[0] * 1e-3) + R[:, 0] * (b_uw[1] * 1e-3)
                 else:
-                    d.qpos[ball_qadr : ball_qadr + 3] = np.array([-0.6, 0.0, 0.025])
+                    d.qpos[ball_qadr : ball_qadr + 3] = _BALL_PARK_POS
                 mujoco.mj_forward(m, d)
                 ren.update_scene(d, camera=cam)
                 arm_bgr = cv2.cvtColor(ren.render(), cv2.COLOR_RGB2BGR)
-                jpg = _encode_jpg(arm_bgr, 80)
+                jpg = _encode_jpg(arm_bgr, 90)
                 with self._jpg_lock:
                     self._jpg_mujoco = jpg
                 sleep_s = (1.0 / 15.0) - (time.perf_counter() - t0)

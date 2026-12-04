@@ -51,7 +51,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--gripper-torque-limit", type=int, default=300)
 
     # Sim sandbox args
-    p.add_argument("--sim-dr-scale", type=float, default=0.5)
+    p.add_argument("--sim-start-pose", choices=["rest", "ready"], default="rest", help="Initial Sim arm pose: rest (free paddle on desk) or ready (already holding paddle)")
+    p.add_argument("--sim-dr-scale", type=float, default=0.0)
     p.add_argument("--sim-latency", type=int, default=2)
     p.add_argument("--sim-seed", type=int, default=777001)
     return p
@@ -80,6 +81,7 @@ def main(argv: list[str] | None = None) -> None:
         arm_kd=int(a.kd),
         gripper_kp=int(a.gripper_kp),
         gripper_torque_limit=int(a.gripper_torque_limit),
+        sim_start_pose=str(a.sim_start_pose),
         sim_dr_scale=float(a.sim_dr_scale),
         sim_latency=int(a.sim_latency),
         sim_seed=int(a.sim_seed),

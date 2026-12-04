@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
@@ -21,7 +22,7 @@ if str(REPO) not in sys.path:
 from rl_v2.env_cn2 import load_nominal_ready_q_rad
 from rl_v2.harness.backends import BaseHarnessController, SimHarnessBackend
 from rl_v2.harness.cartesian_ik import CartesianLeveler
-from rl_v2.harness.config import HarnessConfig, resolve_default_weights_dir
+from rl_v2.harness.config import SIM_REST_Q_DEG, HarnessConfig, resolve_default_weights_dir
 from rl_v2.harness.manager import HarnessSessionManager
 from rl_v2.harness.preflight import run_real_hardware_preflight
 from rl_v2.harness.server import HarnessHTTPServer
@@ -181,6 +182,7 @@ def test_sim_backend_and_http_api_end_to_end():
             weights_dir=wdir,
             session_dir=sess,
             leader_port="",  # Keep unit test hardware-free even when physical Leader is plugged in
+            sim_start_pose="ready",
             sag_cal_s=0.25,
             arm_consec_frames=4,
             lost_drop_frames=5,
@@ -473,3 +475,131 @@ def test_preflight_and_session_manager_sim_real_switching():
             srv.server_close()
             t_http.join(timeout=2.0)
             mgr.stop()
+
+
+def test_sim_rest_startup_and_leader_paddle_grasp_flow():
+    """Verify default Sim REST startup, HD 640x480 + 960x720 streams, Leader TELEOP grasping free paddle, RL balance, and release."""
+    wdir = resolve_default_weights_dir()
+    if not (wdir / "controller_v2.pt").exists():
+        pytest.skip("Frozen controller_v2.pt not present")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = HarnessConfig(
+            mode="sim",
+            host="127.0.0.1",
+            port=0,
+            weights_dir=wdir,
+            session_dir=Path(tmp) / "sim_grasp_test",
+            leader_port="",  # Keep unit test hardware-free
+            sag_cal_s=0.20,
+            arm_consec_frames=4,
+            lost_drop_frames=5,
+            sim_dr_scale=0.0,
+        )
+        assert cfg.sim_start_pose == "rest"
+        backend = SimHarnessBackend(cfg)
+        backend.start()
+        srv = HarnessHTTPServer(("127.0.0.1", 0), backend)
+        port = srv.server_address[1]
+        t_http = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        t_http.start()
+
+        def _get(path: str) -> bytes:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=3.0) as resp:
+                assert resp.status == 200
+                return resp.read()
+
+        def _post(path: str, payload: dict) -> dict:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}{path}",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=3.0) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        try:
+            deadline = time.time() + 6.0
+            st = {}
+            while time.time() < deadline:
+                st = json.loads(_get("/api/state"))
+                if st["mode"] == "HOLD":
+                    break
+                time.sleep(0.08)
+
+            # 1. Default startup is calibrated REST pose with ungrasped free paddle cleanly ahead on desk cradle
+            assert st["mode"] == "HOLD"
+            assert st["sim_paddle_grasped"] is False
+            assert float(st["sim_handle_dist_mm"]) > 50.0
+            q_init = np.array(st["q_deg"], dtype=np.float64)
+            assert float(np.max(np.abs(q_init - np.array(SIM_REST_Q_DEG)))) < 6.0
+
+            # 2. Verify HD viewport resolutions (640x480 wrist + 960x720 3D Twin)
+            time.sleep(0.15)
+            w_img = cv2.imdecode(np.frombuffer(_get("/snap/wrist"), np.uint8), cv2.IMREAD_COLOR)
+            m_img = cv2.imdecode(np.frombuffer(_get("/snap/mujoco"), np.uint8), cv2.IMREAD_COLOR)
+            assert w_img is not None and w_img.shape[:2] == (480, 640)
+            assert m_img is not None and m_img.shape[:2] == (720, 960)
+
+            # 3. Switch to TELEOP, approach wooden handle over desk cradle, close jaw -> physically grasp paddle!
+            assert _post("/api/cmd", {"cmd": "teleop"})["ok"]
+            q_pick = [2.0, -29.5, 45.9, 45.6, -85.0]
+            assert _post("/api/cmd", {"cmd": "sim_teleop_pose", "q_deg": q_pick, "grip_pct": 70.0})["ok"]
+            time.sleep(0.75)
+            assert _post("/api/cmd", {"cmd": "sim_teleop_pose", "q_deg": q_pick, "grip_pct": 12.0})["ok"]
+
+            deadline = time.time() + 3.0
+            while time.time() < deadline:
+                st = json.loads(_get("/api/state"))
+                if st["sim_paddle_grasped"]:
+                    break
+                time.sleep(0.08)
+            assert st["sim_paddle_grasped"] is True, f"Paddle not grasped (dist={st.get('sim_handle_dist_mm')} mm)"
+
+            # 4. Lift grasped paddle to Ready, lock HOLD, level, start RL, drag-drop ball -> RL_ACTIVE!
+            q_rdy = np.rad2deg(load_nominal_ready_q_rad()).tolist()
+            assert _post("/api/cmd", {"cmd": "sim_teleop_pose", "q_deg": q_rdy, "grip_pct": 12.0})["ok"]
+            time.sleep(0.75)
+            assert _post("/api/cmd", {"cmd": "hold"})["ok"]
+            assert _post("/api/cmd", {"cmd": "level_paddle"})["ok"]
+            time.sleep(0.45)
+            assert _post("/api/cmd", {"cmd": "run_rl"})["ok"]
+            time.sleep(0.35)
+            assert _post("/api/cmd", {"cmd": "sim_drop_ball", "u_mm": 0.0, "w_mm": 0.0, "height_mm": 8.0})["ok"]
+
+            deadline = time.time() + 4.0
+            while time.time() < deadline:
+                st = json.loads(_get("/api/state"))
+                if st["mode"] == "RL_ACTIVE":
+                    break
+                time.sleep(0.08)
+            assert st["mode"] == "RL_ACTIVE", f"Expected RL_ACTIVE after manual grasp & drop, got {st['mode']}"
+
+            # 5. Stop RL -> TELEOP -> open gripper trigger (>62%) -> release paddle back onto desk!
+            assert _post("/api/cmd", {"cmd": "hold"})["ok"]
+            assert _post("/api/cmd", {"cmd": "sim_align_leader"})["ok"]
+            assert _post("/api/cmd", {"cmd": "teleop"})["ok"]
+            assert _post("/api/cmd", {"cmd": "sim_teleop_pose", "grip_pct": 85.0})["ok"]
+            deadline = time.time() + 2.5
+            while time.time() < deadline:
+                st = json.loads(_get("/api/state"))
+                if not st["sim_paddle_grasped"]:
+                    break
+                time.sleep(0.08)
+            assert st["sim_paddle_grasped"] is False
+
+            # 6. Quick reset back to REST
+            assert _post("/api/cmd", {"cmd": "sim_reset_rest"})["ok"]
+            deadline = time.time() + 1.5
+            while time.time() < deadline:
+                st = json.loads(_get("/api/state"))
+                if st["mode"] == "HOLD":
+                    break
+                time.sleep(0.05)
+            assert st["mode"] == "HOLD" and st["sim_paddle_grasped"] is False
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            t_http.join(timeout=2.0)
+            backend.stop()

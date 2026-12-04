@@ -1,0 +1,196 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="so101_sim_interactive_hd">
+  <compiler angle="radian" meshdir="../../balance/assets/so101/assets" autolimits="true" />
+  <option timestep="0.0020833333333333333" gravity="0 0 -9.81" integrator="implicitfast" />
+  <visual>
+    <global offwidth="1280" offheight="960" fovy="45" />
+    <quality shadowsize="4096" offsamples="4" />
+    <map znear="0.01" zfar="12.0" fogstart="4.0" fogend="10.0" shadowclip="0.8" />
+    <headlight diffuse="0.30 0.31 0.33" ambient="0.20 0.21 0.23" specular="0.16 0.16 0.18" />
+    <rgba haze="0.88 0.91 0.95 1" />
+  </visual>
+  <default>
+    <default class="so101_new_calib">
+      <joint damping="1" frictionloss="0.1" armature="0.005" />
+      <position kp="50" />
+      <default class="visual">
+        <geom type="mesh" contype="0" conaffinity="0" group="2" />
+      </default>
+      <default class="collision">
+        <geom group="3" />
+      </default>
+    </default>
+  </default>
+  <default>
+    <default class="sts3215">
+      <geom contype="0" conaffinity="0" />
+      <joint damping="0.60" frictionloss="0.052" armature="0.028" />
+      <position kp="998.22" kv="2.731" forcerange="-2.94 2.94" />
+    </default>
+  </default>
+  <worldbody>
+    <!-- Balanced 2-point Swiss Robotics Studio daylight lighting (zero white highlight clipping!) -->
+    <light name="key_light" pos="0.50 -0.55 1.40" dir="-0.25 0.35 -0.90" directional="false" castshadow="true" diffuse="0.62 0.61 0.59" specular="0.22 0.22 0.22" cutoff="68" />
+    <light name="fill_light" pos="-0.55 0.65 1.15" dir="0.38 -0.45 -0.80" directional="false" castshadow="false" diffuse="0.22 0.25 0.30" specular="0.06 0.06 0.08" cutoff="75" />
+
+    <!-- Clean Matte Lab Workbench + ESD Slate Cutting Mat (high contrast for white SO-101 links & white ping-pong ball; zero red spill!) -->
+    <geom name="desk" type="plane" size="2.2 2.2 0.01" material="studio_mat" condim="4" friction="0.75 0.005 0.0001" />
+    <geom name="work_pad" type="box" pos="0.23 0.0 0.0008" size="0.31 0.22 0.0008" material="pad_mat" contype="0" conaffinity="0" />
+    <geom name="work_pad_border" type="box" pos="0.23 0.0 0.0004" size="0.315 0.225 0.0004" material="pad_trim" contype="0" conaffinity="0" />
+
+    <!-- Sleek Low Desk Cradle supporting the paddle blade evenly around COM (x~0.338) so handle cantilevers dead-level at z=0.057 m -->
+    <body name="paddle_cradle" pos="0.342 0.0 0.0">
+      <geom name="cradle_base" type="box" pos="0.0 0.0 0.004" size="0.048 0.062 0.004" material="cradle_dark" condim="3" />
+      <geom name="cradle_rail_l" type="box" pos="0.0 0.042 0.029" size="0.042 0.008 0.025" material="cradle_rail" condim="4" friction="0.75 0.006 0.0002" />
+      <geom name="cradle_rail_r" type="box" pos="0.0 -0.042 0.029" size="0.042 0.008 0.025" material="cradle_rail" condim="4" friction="0.75 0.006 0.0002" />
+      <geom name="cradle_stop" type="box" pos="0.056 0.0 0.032" size="0.004 0.050 0.028" material="cradle_accent" condim="3" />
+    </body>
+
+    <camera name="top" pos="0.24 0.0 0.72" mode="fixed" fovy="54" xyaxes="0 1 0 -1 0 0" />
+
+    <!-- SO-101 5-DoF + Moving Jaw Arm -->
+    <body name="base" pos="0 0 0" quat="1 0 0 0" childclass="so101_new_calib">
+      <inertial pos="0.0137179 -5.19711e-05 0.0334843" mass="0.147" fullinertia="0.000114686 0.000136117 0.000130364 -4.59787e-07 4.97151e-06 9.75275e-08" />
+      <geom type="mesh" class="visual" pos="-0.00636471 -9.94414e-05 -0.0024" quat="0.5 0.5 0.5 0.5" mesh="base_motor_holder_so101_v1" material="so101_white" />
+      <geom type="mesh" class="visual" pos="-0.00636471 -8.97657e-09 -0.0024" quat="0.5 0.5 0.5 0.5" mesh="base_so101_v2" material="so101_white" />
+      <geom type="mesh" class="visual" pos="0.0263353 -8.97657e-09 0.0437" quat="1 0 0 0" mesh="sts3215_03a_v1" material="servo_matte_black" />
+      <geom type="mesh" class="visual" pos="-0.0309827 -0.000199441 0.0474" quat="0.5 0.5 0.5 0.5" mesh="waveshare_mounting_plate_so101_v2" material="so101_white" />
+      <site group="3" name="baseframe" pos="0 0 0" quat="1 0 0 0" />
+      <body name="shoulder" pos="0.0388353 -8.97657e-09 0.0624" quat="0 0 -1 0">
+        <joint axis="0 0 1" name="shoulder_pan" type="hinge" range="-1.983154 1.983154" class="sts3215" damping="0.2233" frictionloss="0.1588" armature="0.0280" />
+        <inertial pos="-0.0307604 -1.66727e-05 -0.0252713" mass="0.100006" fullinertia="8.3759e-05 8.10403e-05 2.39783e-05 7.55525e-08 -1.16342e-06 1.54663e-07" />
+        <geom type="mesh" class="visual" pos="-0.0303992 0.000422241 -0.0417" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_03a_v1" material="servo_matte_black" />
+        <geom type="mesh" class="collision" pos="-0.0303992 0.000422241 -0.0417" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_03a_v1" material="servo_matte_black" />
+        <geom type="mesh" class="visual" pos="-0.0675992 -0.000177759 0.0158499" quat="0.5 0.5 -0.5 0.5" mesh="motor_holder_so101_base_v1" material="so101_white" />
+        <geom type="mesh" class="collision" pos="-0.0675992 -0.000177759 0.0158499" quat="0.5 0.5 -0.5 0.5" mesh="motor_holder_so101_base_v1" material="so101_white" />
+        <geom type="mesh" class="visual" pos="0.0122008 2.22413e-05 0.0464" quat="0.707107 -0.707107 0 0" mesh="rotation_pitch_so101_v1" material="so101_white" />
+        <geom type="mesh" class="collision" pos="0.0122008 2.22413e-05 0.0464" quat="0.707107 -0.707107 0 0" mesh="rotation_pitch_so101_v1" material="so101_white" />
+        <body name="upper_arm" pos="-0.0303992 -0.0182778 -0.0542" quat="0.5 -0.5 -0.5 -0.5">
+          <joint axis="0 0 1" name="shoulder_lift" type="hinge" range="-1.763742 1.763742" class="sts3215" damping="0.4055" frictionloss="0.2365" armature="0.0280" />
+          <inertial pos="-0.0898471 -0.00838224 0.0184089" mass="0.103" fullinertia="4.08002e-05 0.000147318 0.000142487 -1.97819e-05 -4.03016e-08 8.97326e-09" />
+          <geom type="mesh" class="visual" pos="-0.11257 -0.0155 0.0187" quat="0 -0.707107 0.707107 0" mesh="sts3215_03a_v1" material="servo_matte_black" />
+          <geom type="mesh" class="collision" pos="-0.11257 -0.0155 0.0187" quat="0 -0.707107 0.707107 0" mesh="sts3215_03a_v1" material="servo_matte_black" />
+          <geom type="mesh" class="visual" pos="-0.065085 0.012 0.0182" quat="0 1 0 0" mesh="upper_arm_so101_v1" material="so101_white" />
+          <geom type="mesh" class="collision" pos="-0.065085 0.012 0.0182" quat="0 1 0 0" mesh="upper_arm_so101_v1" material="so101_white" />
+          <body name="lower_arm" pos="-0.11257 -0.028 0" quat="0.707107 0 0 0.707107">
+            <joint axis="0 0 1" name="elbow_flex" type="hinge" range="-1.69 1.69" class="sts3215" damping="0.0517" frictionloss="0.2310" armature="0.0280" />
+            <inertial pos="-0.0980701 0.00324376 0.0182831" mass="0.104" fullinertia="2.87438e-05 0.000159844 0.00014529 7.41152e-06 1.26409e-06 -4.90188e-08" />
+            <geom type="mesh" class="visual" pos="-0.0648499 -0.032 0.0182" quat="0 1 0 0" mesh="under_arm_so101_v1" material="so101_white" />
+            <geom type="mesh" class="collision" pos="-0.0648499 -0.032 0.0182" quat="0 1 0 0" mesh="under_arm_so101_v1" material="so101_white" />
+            <geom type="mesh" class="visual" pos="-0.0648499 -0.032 0.018" quat="0 -1 0 0" mesh="motor_holder_so101_wrist_v1" material="so101_white" />
+            <geom type="mesh" class="collision" pos="-0.0648499 -0.032 0.018" quat="0 -1 0 0" mesh="motor_holder_so101_wrist_v1" material="so101_white" />
+            <geom type="mesh" class="visual" pos="-0.1224 0.0052 0.0187" quat="0 0 1 0" mesh="sts3215_03a_v1" material="servo_matte_black" />
+            <geom type="mesh" class="collision" pos="-0.1224 0.0052 0.0187" quat="0 0 1 0" mesh="sts3215_03a_v1" material="servo_matte_black" />
+            <body name="wrist" pos="-0.1349 0.0052 0" quat="0.707107 0 0 -0.707107">
+              <joint axis="0 0 1" name="wrist_flex" type="hinge" range="-1.658063 1.658063" class="sts3215" damping="0.0671" frictionloss="0.0883" armature="0.0280" />
+              <inertial pos="-0.000103312 -0.0386143 0.0281156" mass="0.079" fullinertia="3.68263e-05 2.5391e-05 2.1e-05 1.7893e-08 -5.28128e-08 3.6412e-06" />
+              <geom type="mesh" class="visual" pos="0 -0.0424 0.0306" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_03a_no_horn_v1" material="servo_matte_black" />
+              <geom type="mesh" class="collision" pos="0 -0.0424 0.0306" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_03a_no_horn_v1" material="servo_matte_black" />
+              <geom type="mesh" class="visual" pos="0 -0.028 0.0181" quat="0.5 -0.5 -0.5 -0.5" mesh="wrist_roll_pitch_so101_v2" material="so101_white" />
+              <geom type="mesh" class="collision" pos="0 -0.028 0.0181" quat="0.5 -0.5 -0.5 -0.5" mesh="wrist_roll_pitch_so101_v2" material="so101_white" />
+              <body name="gripper" pos="0 -0.0611 0.0181" quat="0.0172091 -0.0172091 0.706897 0.706897">
+                <joint axis="0 0 1" name="wrist_roll" type="hinge" range="-3.141593 3.141593" class="sts3215" damping="0.5096" frictionloss="0.1439" armature="0.0280" />
+                <inertial pos="0.000213627 0.000245138 -0.025187" mass="0.087" fullinertia="2.75087e-05 4.33657e-05 3.45059e-05 -3.35241e-07 -5.7352e-06 -5.17847e-08" />
+                <geom type="mesh" class="visual" pos="0.0077 0.0001 -0.0234" quat="0.707107 -0.707107 0 0" mesh="sts3215_03a_v1" material="servo_matte_black" />
+                <geom type="mesh" class="collision" pos="0.0077 0.0001 -0.0234" quat="0.707107 -0.707107 0 0" mesh="sts3215_03a_v1" material="servo_matte_black" />
+                <geom type="mesh" class="visual" pos="0 -0.000218214 0.000949706" quat="0 1 0 0" mesh="wrist_roll_follower_so101_v1" material="so101_white" />
+                <geom type="mesh" class="collision" pos="0 -0.000218214 0.000949706" quat="0 1 0 0" mesh="wrist_roll_follower_so101_v1" material="so101_white" />
+                <site group="3" name="gripperframe" pos="-0.0079 -0.000218121 -0.0981274" quat="0.707107 0 0.707107 0" />
+                <!-- Exact calibrated wrist camera extrinsic matching real SO-101 -->
+                <camera name="wrist" pos="0.00250 0.05848 -0.01006" mode="fixed" fovy="73.23" xyaxes="1 0 0 0 0.89757 -0.44088" />
+                <body name="wrist_camera_mount" pos="-0.0150 0.0240 -0.0315" quat="0.4997981226682881 -0.5001999599912927 0.4998017973423795 -0.5001999599912927">
+                  <inertial pos="0 0 0" mass="0.02" diaginertia="1e-5 1e-5 1e-5" />
+                  <geom type="mesh" class="visual" mesh="wrist_camera_mount_so101_v1" material="cam_mount_yellow" />
+                  <body name="wrist_camera" pos="-0.04941 -0.03813 0.0175" quat="0.37978693649389456 -0.5964584309361936 -0.37978833153177 -0.596456240026065">
+                    <inertial pos="0 0 0" mass="0.015" diaginertia="1e-5 1e-5 1e-5" />
+                    <geom type="mesh" class="visual" mesh="wrist_camera_so101_v1" material="servo_matte_black" />
+                  </body>
+                </body>
+                <body name="moving_jaw_so101_v1" pos="0.0202 0.0188 -0.0234" quat="0.707107 0.707107 0 0">
+                  <joint axis="0 0 1" name="gripper" type="hinge" range="-0.174533 2.088641" class="sts3215" />
+                  <inertial pos="-0.00157495 -0.0300244 0.0192755" mass="0.012" fullinertia="6.61427e-06 1.89032e-06 5.28738e-06 -3.19807e-07 -5.90717e-09 -1.09945e-07" />
+                  <geom type="mesh" class="visual" pos="0 0 0.0189" quat="1 0 0 0" mesh="moving_jaw_so101_v1" material="so101_white" />
+                  <geom type="mesh" class="collision" pos="0 0 0.0189" quat="1 0 0 0" mesh="moving_jaw_so101_v1" material="so101_white" />
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <!-- Free-Body YINHE CN-2 CS Ping-Pong Paddle resting dead-level on the desk cradle (handle cantilevered at x=0.195..0.278, z=0.057) -->
+    <body name="paddle" pos="0.195 0.0 0.057" quat="1 0 0 0">
+      <freejoint name="paddle_free" />
+      <inertial pos="0.138000 0.000000 0.002111" mass="0.118000" fullinertia="0.00014871 0.00038622 0.00053167 0 -5.59e-06 0" />
+      <geom name="paddle_vis_wood" type="mesh" class="visual" mesh="cn2_wood_core" material="cn2_wood_mat" mass="0" />
+      <geom name="paddle_vis_rubber" type="mesh" class="visual" mesh="cn2_red_rubber" material="cn2_rubber_mat" mass="0" />
+      <geom name="paddle_vis_handle" type="mesh" class="visual" mesh="cn2_handle" material="cn2_handle_mat" mass="0" />
+      <geom name="paddle_blade" type="mesh" class="collision" mesh="cn2_blade_col" rgba="0.90 0.15 0.15 0.45" mass="0" condim="4" friction="0.85 0.008 0.0002" solref="0.004 1" />
+      <geom name="paddle_handle_col" type="mesh" class="collision" mesh="cn2_handle_col" rgba="0.20 0.60 0.90 0.45" mass="0" condim="4" friction="0.90 0.01 0.0005" />
+      <site name="handle_grasp_center" pos="0.0488 0.0 0.0" size="0.006" group="4" rgba="0 0 0 0" />
+      <site name="blade_center" pos="0.16610 0 0.00670" size="0.006" group="4" rgba="0 0 0 0" />
+    </body>
+
+    <!-- 40 mm 2.7 g White Ping-Pong Ball (parked neatly beside the mat until user drags it onto the red rubber!) -->
+    <body name="ball" pos="-0.35 0.18 0.021">
+      <freejoint name="ball_joint" />
+      <inertial pos="0 0 0" mass="0.0027" diaginertia="7.2e-7 7.2e-7 7.2e-7" />
+      <geom name="ball_geom" type="sphere" size="0.020" material="ball_white_mat" condim="4" friction="0.60 0.004 0.0001" solref="0.004 1" />
+    </body>
+  </worldbody>
+
+  <asset>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.82 0.87 0.93" rgb2="0.95 0.96 0.98" width="512" height="512" />
+    <texture name="studio_grid" type="2d" builtin="checker" rgb1="0.46 0.50 0.56" rgb2="0.43 0.47 0.53" width="512" height="512" />
+    <material name="studio_mat" texture="studio_grid" texrepeat="28 28" reflectance="0.03" roughness="0.86" specular="0.05" />
+    <material name="pad_mat" rgba="0.25 0.30 0.36 1.0" roughness="0.90" specular="0.04" />
+    <material name="pad_trim" rgba="0.34 0.40 0.48 1.0" roughness="0.85" specular="0.05" />
+    <material name="cradle_dark" rgba="0.16 0.19 0.24 1.0" roughness="0.58" specular="0.14" />
+    <material name="cradle_rail" rgba="0.24 0.29 0.35 1.0" roughness="0.52" specular="0.16" />
+    <material name="cradle_accent" rgba="0.15 0.46 0.84 1.0" roughness="0.42" specular="0.22" />
+
+    <mesh file="waveshare_mounting_plate_so101_v2.stl" />
+    <mesh file="sts3215_03a_v1.stl" />
+    <mesh file="motor_holder_so101_base_v1.stl" />
+    <mesh file="wrist_roll_follower_so101_v1.stl" />
+    <mesh file="moving_jaw_so101_v1.stl" />
+    <mesh file="base_motor_holder_so101_v1.stl" />
+    <mesh file="upper_arm_so101_v1.stl" />
+    <mesh file="wrist_roll_pitch_so101_v2.stl" />
+    <mesh file="under_arm_so101_v1.stl" />
+    <mesh file="rotation_pitch_so101_v1.stl" />
+    <mesh file="motor_holder_so101_wrist_v1.stl" />
+    <mesh file="sts3215_03a_no_horn_v1.stl" />
+    <mesh file="base_so101_v2.stl" />
+    <mesh name="wrist_camera_mount_so101_v1" file="wrist_camera_mount_so101_v1.stl" scale="0.001 0.001 0.001" />
+    <mesh name="wrist_camera_so101_v1" file="wrist_camera_so101_v1.stl" />
+
+    <material name="so101_white" rgba="0.95 0.95 0.94 1.0" roughness="0.48" specular="0.18" />
+    <material name="servo_matte_black" rgba="0.12 0.13 0.15 1.0" roughness="0.52" specular="0.22" />
+    <material name="cam_mount_yellow" rgba="0.96 0.76 0.14 1.0" roughness="0.45" specular="0.20" />
+    <material name="ball_white_mat" rgba="0.98 0.98 0.98 1.0" emission="0.45" roughness="0.55" specular="0.08" />
+
+    <mesh name="cn2_wood_core" file="../../../../real2sim/assets/cn2_paddle/cn2_wood_core.stl" />
+    <mesh name="cn2_red_rubber" file="../../../../real2sim/assets/cn2_paddle/cn2_red_rubber.stl" />
+    <mesh name="cn2_handle" file="../../../../real2sim/assets/cn2_paddle/cn2_handle.stl" />
+    <mesh name="cn2_blade_col" file="../../../../real2sim/assets/cn2_paddle/cn2_blade_col.stl" />
+    <mesh name="cn2_handle_col" file="../../../../real2sim/assets/cn2_paddle/cn2_handle_col.stl" />
+    <material name="cn2_wood_mat" rgba="0.87 0.73 0.50 1.0" roughness="0.55" specular="0.12" />
+    <material name="cn2_rubber_mat" rgba="0.86 0.11 0.10 1.0" roughness="0.40" specular="0.24" />
+    <material name="cn2_handle_mat" rgba="0.74 0.57 0.42 1.0" roughness="0.62" specular="0.10" />
+  </asset>
+
+  <actuator>
+    <position class="sts3215" name="shoulder_pan" joint="shoulder_pan" forcerange="-1.348 1.348" ctrlrange="-1.983154 1.983154" kp="35.6483" kv="0.9241" />
+    <position class="sts3215" name="shoulder_lift" joint="shoulder_lift" forcerange="-1.348 1.348" ctrlrange="-1.763742 1.763742" kp="17.8716" kv="0.3006" />
+    <position class="sts3215" name="elbow_flex" joint="elbow_flex" forcerange="-1.348 1.348" ctrlrange="-1.69 1.69" kp="18.0172" kv="1.2577" />
+    <position class="sts3215" name="wrist_flex" joint="wrist_flex" forcerange="-1.348 1.348" ctrlrange="-1.570796 1.483530" kp="15.0319" kv="0.7538" />
+    <position class="sts3215" name="wrist_roll" joint="wrist_roll" forcerange="-1.348 1.348" ctrlrange="-3.141593 3.141593" kp="38.5830" kv="0.9517" />
+    <position class="sts3215" name="gripper" joint="gripper" forcerange="-0.40 0.40" ctrlrange="-0.174533 2.088641" kp="16.0" kv="0.5" />
+  </actuator>
+
+  <equality>
+    <weld name="grasp_weld" body1="gripper" body2="paddle" relpose="0.00559 -0.01637 -0.05197 0.595448 -0.376558 0.391882 0.591671" solref="0.002 1" solimp="0.99 0.999 0.0005" active="false" />
+  </equality>
+</mujoco>
