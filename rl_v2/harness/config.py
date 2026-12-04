@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+import os
 from pathlib import Path
+import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_M3_DIR = REPO_ROOT.parents[1] / "M3-Trained-Models" / "rl" / "cn2_direct_grasp_v2"
-DEFAULT_RUNS_ROOT = (
-    REPO_ROOT.parents[1] / "R1-Experiment" / "RL-PingPong-Balance-V2-2026-12-01" / "runs"
-)
+DEFAULT_BUNDLED_WEIGHTS_DIR = REPO_ROOT / "rl_v2" / "weights"
+DEFAULT_RUNS_ROOT = REPO_ROOT / "runs_local"
 DEFAULT_SCENE_XML = REPO_ROOT / "real2sim" / "assets" / "scene_cn2_direct_grasp.xml"
 DEFAULT_SIM_SCENE_XML = REPO_ROOT / "real2sim" / "assets" / "scene_sim_interactive.xml"
 DEFAULT_CN2_CONFIG = REPO_ROOT / "configs" / "cn2_paddle_default.json"
@@ -18,19 +18,39 @@ SIM_REST_Q_DEG: tuple[float, float, float, float, float] = (0.9, -100.5, 94.0, 7
 SIM_REST_GRIP_PCT: float = 70.0
 
 
+def default_follower_port() -> str:
+    if sys.platform.startswith("linux"):
+        return "/dev/ttyACM0"
+    if sys.platform == "win32":
+        return "COM3"
+    return ""
+
+
+def default_leader_port() -> str:
+    if sys.platform.startswith("linux"):
+        return "/dev/ttyACM1"
+    if sys.platform == "win32":
+        return "COM4"
+    return ""
+
+
 def resolve_default_weights_dir() -> Path:
-    if (DEFAULT_M3_DIR / "controller_v2.pt").exists():
-        return DEFAULT_M3_DIR
-    local_w = REPO_ROOT / "rl_v2" / "weights"
-    if (local_w / "controller_v2.pt").exists():
-        return local_w
-    return DEFAULT_M3_DIR
+    env_dir = os.environ.get("SO101_WEIGHTS_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser()
+    if (DEFAULT_BUNDLED_WEIGHTS_DIR / "controller_v2.pt").is_file():
+        return DEFAULT_BUNDLED_WEIGHTS_DIR
+    cwd_weights = Path.cwd() / "rl_v2" / "weights"
+    if (cwd_weights / "controller_v2.pt").is_file():
+        return cwd_weights
+    return DEFAULT_BUNDLED_WEIGHTS_DIR
 
 
 def resolve_default_session_dir(mode: str) -> Path:
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     prefix = "real" if mode == "real" else "sim"
-    root = DEFAULT_RUNS_ROOT if DEFAULT_RUNS_ROOT.parent.exists() else (REPO_ROOT / "runs_local")
+    env_runs = os.environ.get("SO101_RUNS_DIR", "").strip()
+    root = Path(env_runs).expanduser() if env_runs else DEFAULT_RUNS_ROOT
     return root / f"{prefix}_{stamp}"
 
 
@@ -51,8 +71,8 @@ class HarnessConfig:
     session_dir: Path | None = None
 
     # Real hardware arguments (used when mode == "real")
-    follower_port: str = "/dev/ttyACM0"
-    leader_port: str = "/dev/ttyACM1"
+    follower_port: str = field(default_factory=default_follower_port)
+    leader_port: str = field(default_factory=default_leader_port)
     follower_id: str = "so101-follower"
     leader_id: str = "so101-leader"
     follower_calibration_dir: Path | None = None
@@ -78,6 +98,15 @@ class HarnessConfig:
     volt_warn_v: float = 4.5
     volt_stop_v: float = 4.2
     cooldown_warn_s: float = 240.0  # 4-min elevated-torque duty-cycle warning
+
+    # Strict RUN RL & Leveling Admission Guardrails (Single Source of Truth)
+    rl_min_blade_consec_frames: int = 5
+    rl_max_tilt_deg: float = 15.0
+    rl_min_blade_z_mm: float = 120.0
+    rl_max_wrist_flex_deg: float = 85.0
+    rl_min_voltage_v: float = 4.4
+    rl_max_temp_c: float = 55.0
+    real_grip_hold_max_pct: float = 45.0
 
     # Sim sandbox defaults
     sim_start_pose: str = "rest"  # "rest" (default: matches resting physical Leader + free paddle on desk) | "ready"

@@ -26,11 +26,68 @@ class CartesianLeveler:
         self.v_adr = np.array([self.m.joint(j).dofadr[0] for j in ARM_JOINTS], dtype=np.int32)
         self.grip_qadr = int(self.m.joint("gripper").qposadr[0])
         self.blade_site = int(self.m.site("blade_center").id)
+        self.gripper_site = int(self.m.site("gripperframe").id)
         jids = [self.m.joint(j).id for j in ARM_JOINTS]
         self.q_lo = self.m.jnt_range[jids, 0].copy()
         self.q_hi = self.m.jnt_range[jids, 1].copy()
         self.q_lo[3] = max(self.q_lo[3], math.radians(-90.0))
         self.q_hi[3] = min(self.q_hi[3], math.radians(85.0))
+
+    def gripper_fk(self, q_deg: np.ndarray) -> dict[str, float]:
+        """Return world `gripperframe` xyz (mm) and gripper approach pitch/roll (deg) when not holding a paddle."""
+        mujoco.mj_resetData(self.m, self.d)
+        self.d.qpos[self.q_adr] = np.deg2rad(q_deg)
+        self.d.qpos[self.grip_qadr] = GRIPPER_CLAMPED_RAD
+        mujoco.mj_forward(self.m, self.d)
+        pos = self.d.site_xpos[self.gripper_site]
+        R = self.d.site_xmat[self.gripper_site].reshape(3, 3)
+        # gripperframe: x = approach, y = jaw opening normal, z = lateral
+        fwd_ax = R[:, 0]
+        lat_ax = R[:, 1]
+        pitch_deg = math.degrees(math.asin(float(np.clip(fwd_ax[2], -1.0, 1.0))))
+        roll_deg = math.degrees(math.asin(float(np.clip(lat_ax[2], -1.0, 1.0))))
+        return {
+            "x_mm": round(float(pos[0] * 1000.0), 1),
+            "y_mm": round(float(pos[1] * 1000.0), 1),
+            "z_mm": round(float(pos[2] * 1000.0), 1),
+            "pitch_deg": round(pitch_deg, 2),
+            "roll_deg": round(roll_deg, 2),
+        }
+
+    def solve_gripper_nudge(
+        self,
+        q_cur_deg: np.ndarray,
+        dx_m: float = 0.0,
+        dy_m: float = 0.0,
+        dz_m: float = 0.0,
+        damping: float = 0.03,
+        iters: int = 8,
+    ) -> tuple[bool, np.ndarray, str]:
+        """Solve a small bounded 3-DoF Cartesian XYZ step on `gripperframe` when ungrasped in HOLD."""
+        q_rad = np.deg2rad(np.asarray(q_cur_deg, dtype=np.float64)).copy()
+        mujoco.mj_resetData(self.m, self.d)
+        self.d.qpos[self.q_adr] = q_rad
+        self.d.qpos[self.grip_qadr] = GRIPPER_CLAMPED_RAD
+        mujoco.mj_forward(self.m, self.d)
+
+        p_tgt = self.d.site_xpos[self.gripper_site].copy() + np.array([dx_m, dy_m, dz_m], dtype=np.float64)
+        jacp = np.zeros((3, self.m.nv), dtype=np.float64)
+        jacr = np.zeros((3, self.m.nv), dtype=np.float64)
+        for _ in range(iters):
+            self.d.qpos[self.q_adr] = q_rad
+            mujoco.mj_forward(self.m, self.d)
+            e_p = p_tgt - self.d.site_xpos[self.gripper_site]
+            mujoco.mj_jacSite(self.m, self.d, jacp, jacr, self.gripper_site)
+            Jp = jacp[:, self.v_adr]  # (3, 5)
+            A = Jp @ Jp.T + (damping ** 2) * np.eye(3)
+            dq = Jp.T @ np.linalg.solve(A, e_p)
+            q_rad = np.clip(q_rad + dq, self.q_lo, self.q_hi)
+
+        q_out_deg = np.rad2deg(q_rad)
+        max_delta = float(np.max(np.abs(q_out_deg - q_cur_deg)))
+        if max_delta > 15.0:
+            return False, np.asarray(q_cur_deg, dtype=np.float64), f"已拒绝微调：关节跳变 {max_delta:.1f}° > 15°。"
+        return True, q_out_deg, f"夹爪末端 XYZ 逆解完成（最大关节步长 {max_delta:.2f}°）。"
 
     def blade_fk(self, q_deg: np.ndarray) -> dict[str, float]:
         """Return world blade_center xyz (mm) and surface pitch/roll/total tilt (deg)."""

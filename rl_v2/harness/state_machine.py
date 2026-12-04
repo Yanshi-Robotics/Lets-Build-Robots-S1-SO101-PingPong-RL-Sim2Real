@@ -215,9 +215,16 @@ class BalanceHarnessFSM:
         self.q_hold_deg = np.asarray(q_new_hold_deg, dtype=np.float64).copy()
         return True, "HOLD target updated."
 
-    def start_rl(self, q_cur_deg: np.ndarray, now_s: float) -> tuple[bool, str]:
+    def start_rl(
+        self,
+        q_cur_deg: np.ndarray,
+        now_s: float,
+        gate_blockers: list[str] | None = None,
+    ) -> tuple[bool, str]:
         if self.mode != HarnessMode.HOLD:
             return False, f"Must lock in HOLD mode first before clicking RUN RL (currently {self.mode.value})."
+        if gate_blockers:
+            return False, "无法开启 RL 平衡：" + "；".join(gate_blockers)
         self.mode = HarnessMode.RL_ARMED
         self.torque_enabled = True
         self.q_hold_deg = np.asarray(q_cur_deg, dtype=np.float64).copy()

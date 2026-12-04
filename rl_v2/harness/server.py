@@ -1,7 +1,8 @@
-"""Zero-dependency local HTTP + MJPEG server for the SO-101 5 V RL Balancing Harness."""
+"""Zero-dependency local HTTP + MJPEG + Range-MP4 server for the SO-101 5 V RL Balancing Harness."""
 from __future__ import annotations
 
 import json
+import re
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,7 +12,24 @@ from urllib.parse import urlparse
 
 from rl_v2.harness.backends import BaseHarnessController
 
-WEB_UI_PATH = Path(__file__).resolve().parent / "web_ui.html"
+STATIC_DIR = (Path(__file__).resolve().parent / "static").resolve()
+INDEX_HTML_PATH = STATIC_DIR / "index.html"
+
+_MIME_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".mp4": "video/mp4",
+}
+
+_RUN_TELEM_RE = re.compile(r"^/api/runs/(\d+)/telemetry$")
+_RUN_VIDEO_RE = re.compile(r"^/api/runs/(\d+)/video/(wrist|top)$")
+_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
 class HarnessHTTPServer(ThreadingHTTPServer):
@@ -20,7 +38,6 @@ class HarnessHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, server_address: tuple[str, int], controller: BaseHarnessController) -> None:
         self.controller = controller
-        self.ui_html = WEB_UI_PATH.read_bytes()
         super().__init__(server_address, HarnessRequestHandler)
 
 
@@ -49,6 +66,77 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
             return {}
         raw = self.rfile.read(min(length, 65_536))
         return json.loads(raw.decode("utf-8"))
+
+    def _serve_static(self, rel_path: str) -> None:
+        clean_rel = rel_path.lstrip("/")
+        if not clean_rel or ".." in Path(clean_rel).parts:
+            self._send_json({"error": "Forbidden"}, status=403)
+            return
+        try:
+            target = (STATIC_DIR / clean_rel).resolve()
+        except OSError:
+            self._send_json({"error": "Not found"}, status=404)
+            return
+        if not target.is_relative_to(STATIC_DIR) or not target.is_file():
+            self._send_json({"error": f"Static asset not found: {rel_path}"}, status=404)
+            return
+        ctype = _MIME_TYPES.get(target.suffix.lower(), "application/octet-stream")
+        self._send_bytes(target.read_bytes(), ctype, status=200)
+
+    def _serve_video_file(self, video_path: Path) -> None:
+        """Serve MP4 with full HTTP 206 Partial Content byte-range support for browser video seeking."""
+        total = video_path.stat().st_size
+        range_hdr = (self.headers.get("Range") or "").strip()
+        start = 0
+        end = total - 1
+        status = 200
+
+        if range_hdr:
+            m = _RANGE_RE.match(range_hdr)
+            if not m:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{total}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            s_str, e_str = m.group(1), m.group(2)
+            if s_str and e_str:
+                start, end = int(s_str), min(int(e_str), total - 1)
+            elif s_str:
+                start, end = int(s_str), total - 1
+            elif e_str:
+                suffix = int(e_str)
+                start, end = max(0, total - suffix), total - 1
+            if start < 0 or start > end or start >= total:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{total}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            status = 206
+
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", "no-store")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+        self.end_headers()
+
+        try:
+            with video_path.open("rb") as fh:
+                fh.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = fh.read(min(65_536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
 
     def _stream_mjpeg(self, stream_name: str, fps: float = 15.0) -> None:
         srv: HarnessHTTPServer = self.server  # type: ignore[assignment]
@@ -82,7 +170,10 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
 
         if path in ("/", "/index.html"):
-            self._send_bytes(srv.ui_html, "text/html; charset=utf-8")
+            self._send_bytes(INDEX_HTML_PATH.read_bytes(), "text/html; charset=utf-8")
+            return
+        if path.startswith("/static/"):
+            self._serve_static(path[len("/static/") :])
             return
         if path == "/api/state":
             self._send_json(srv.controller.get_snapshot())
@@ -106,6 +197,28 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+
+        m_tel = _RUN_TELEM_RE.match(path)
+        if m_tel:
+            rid = int(m_tel.group(1))
+            data = srv.controller.get_run_telemetry(rid)
+            if data is None:
+                self._send_json({"error": f"Run #{rid} telemetry not found"}, status=404)
+            else:
+                self._send_json(data, status=200)
+            return
+
+        m_vid = _RUN_VIDEO_RE.match(path)
+        if m_vid:
+            rid = int(m_vid.group(1))
+            stream = m_vid.group(2)
+            vpath = srv.controller.get_run_video_path(rid, stream)
+            if vpath is None:
+                self._send_json({"error": f"Run #{rid} {stream} video not found"}, status=404)
+            else:
+                self._serve_video_file(vpath)
+            return
+
         if path == "/stream/wrist":
             self._stream_mjpeg("wrist", fps=15.0)
             return
@@ -135,15 +248,25 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/preflight":
             if hasattr(srv.controller, "run_preflight"):
                 res = srv.controller.run_preflight(
+                    target=str(body.get("target", "real")),
                     deep_probe=bool(body.get("deep_probe", True)),
                     updates=body.get("config") if isinstance(body.get("config"), dict) else None,
                 )
                 self._send_json(res, status=200)
             else:
-                self._send_json({"verdict": "SHALL_NOT_PASS", "can_enter_real": False, "summary": "当前实例未启用模式切换管理器。", "items": []}, status=400)
+                self._send_json(
+                    {
+                        "verdict": "SHALL_NOT_PASS",
+                        "can_enter_real": False,
+                        "can_connect": False,
+                        "summary": "当前实例未启用模式切换管理器。",
+                        "items": [],
+                    },
+                    status=400,
+                )
             return
 
-        if path == "/api/switch_mode":
+        if path in ("/api/connect", "/api/switch_mode"):
             if hasattr(srv.controller, "switch_mode"):
                 res = srv.controller.switch_mode(
                     str(body.get("mode", "")),
@@ -152,7 +275,15 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
                 )
                 self._send_json(res, status=200 if res.get("ok") else 400)
             else:
-                self._send_json({"ok": False, "msg": "当前实例不支持热切 SIM/REAL 模式。"}, status=400)
+                self._send_json({"ok": False, "msg": "当前实例不支持模式连接与切换。"}, status=400)
+            return
+
+        if path == "/api/disconnect":
+            if hasattr(srv.controller, "disconnect"):
+                res = srv.controller.disconnect()
+                self._send_json(res, status=200 if res.get("ok") else 400)
+            else:
+                self._send_json({"ok": False, "msg": "当前实例不支持断开连接。"}, status=400)
             return
 
         if path == "/api/hardware_config":

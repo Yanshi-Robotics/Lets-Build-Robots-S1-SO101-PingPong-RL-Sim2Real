@@ -1,31 +1,39 @@
-"""Live SIM <-> REAL session orchestrator with Alice-style hardware preflight gating."""
+"""Live STANDBY <-> SIM / REAL session orchestrator with mandatory preflight and disconnect-first switching."""
 from __future__ import annotations
 
 import copy
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable
 
-from rl_v2.harness.backends import BaseHarnessController, RealHarnessBackend, SimHarnessBackend
+from rl_v2.harness.backends import (
+    BaseHarnessController,
+    RealHarnessBackend,
+    SimHarnessBackend,
+    _placeholder_jpg,
+)
 from rl_v2.harness.config import HarnessConfig, resolve_default_session_dir
 from rl_v2.harness.preflight import (
     auto_discover_calibration_dir,
     auto_discover_cameras_json,
     discover_serial_ports,
     run_real_hardware_preflight,
+    run_sim_preflight,
 )
+from rl_v2.harness.vision_diag import empty_vision_diag
 
 
 class HarnessSessionManager:
-    """Thread-safe runtime manager allowing seamless in-UI switching between SIM and REAL backends.
+    """Thread-safe runtime manager enforcing STANDBY -> Preflight PASS -> Connect -> Disconnect -> Switch.
 
     Guarantees:
-      - Switching SIM -> REAL runs strictly read-only Alice-style hardware preflight first;
-        if any required check fails (`SHALL_NOT_PASS`), refuses to switch and keeps SIM running.
-      - Switching SIM -> REAL (non-dry-run) connects the physical arm directly into `HOLD` (定住)
-        with zero jump. If Real startup fails for any reason, rolls back safely to SIM.
-      - Switching REAL -> SIM preserves physical torque on disconnect if the arm is elevated so
-        the paddle NEVER drops mid-air.
+      - Starting with `cfg.mode == "standby"` opens ZERO serial ports, ZERO cameras, and ZERO MuJoCo loops;
+        all operational commands are strictly refused (HTTP 400) until the user chooses SIM or REAL, passes
+        system preflight, and explicitly connects.
+      - Direct SIM <-> REAL switching while connected is strictly forbidden: the operator MUST explicitly
+        disconnect (`disconnect()`) back to STANDBY first to release serial/camera/EGL resources cleanly.
+      - Disconnecting from REAL while elevated preserves physical servo torque so the paddle NEVER drops.
     """
 
     def __init__(
@@ -35,39 +43,75 @@ class HarnessSessionManager:
         sim_factory: Callable[[HarnessConfig], BaseHarnessController] = SimHarnessBackend,
         real_factory: Callable[[HarnessConfig], BaseHarnessController] = RealHarnessBackend,
         preflight_fn: Callable[..., dict[str, Any]] = run_real_hardware_preflight,
+        sim_preflight_fn: Callable[..., dict[str, Any]] = run_sim_preflight,
     ) -> None:
         self.base_cfg = copy.deepcopy(cfg)
         self._sim_factory = sim_factory
         self._real_factory = real_factory
         self._preflight_fn = preflight_fn
+        self._sim_preflight_fn = sim_preflight_fn
         self._lock = threading.RLock()
         self._stop_evt = threading.Event()
         self._active: BaseHarnessController | None = None
         self._last_preflight: dict[str, Any] | None = None
+        self._last_status_msg: str = "系统待机中 — 请先在右侧选择 SIM 仿真或 REAL 真机，通过系统检测后点击连接。"
+
+        # Standby placeholder JPEGs (zero EGL / camera usage while disconnected)
+        self._standby_jpg_wrist = _placeholder_jpg(
+            "Ping-Pong Dashboard [STANDBY]",
+            "Select SIM or REAL on the right panel -> System Check -> Connect",
+            w=640,
+            h=480,
+        )
+        self._standby_jpg_mujoco = _placeholder_jpg(
+            "MuJoCo 3D Digital Twin [STANDBY]",
+            "Zero serial/camera held while in standby",
+            w=960,
+            h=720,
+        )
+        self._standby_jpg_top = _placeholder_jpg(
+            "Top Camera [STANDBY]",
+            "Waiting for connection...",
+            w=640,
+            h=480,
+        )
 
     @property
-    def active_backend(self) -> BaseHarnessController:
+    def active_backend(self) -> BaseHarnessController | None:
         with self._lock:
-            assert self._active is not None, "HarnessSessionManager has not been started."
             return self._active
 
     @property
+    def is_connected(self) -> bool:
+        with self._lock:
+            return self._active is not None
+
+    @property
     def session_dir(self) -> Path:
-        return self.active_backend.session_dir
+        with self._lock:
+            if self._active is not None:
+                return self._active.session_dir
+            if self.base_cfg.session_dir is not None:
+                return self.base_cfg.session_dir
+            return resolve_default_session_dir("sim")
 
     def _make_cfg(self, mode: str, *, dry_run: bool = False) -> HarnessConfig:
         c = copy.deepcopy(self.base_cfg)
         c.mode = mode
         c.dry_run = bool(dry_run) if mode == "real" else False
-        # Preserve explicit session_dir on initial launch; create clean mode-prefixed folder when hot-switching
-        if self._active is not None and self.base_cfg.session_dir is None:
+        if self.base_cfg.session_dir is None:
             c.session_dir = resolve_default_session_dir(mode)
         return c
 
     def start(self) -> None:
         with self._lock:
             self._stop_evt.clear()
-            c = self._make_cfg(self.base_cfg.mode, dry_run=self.base_cfg.dry_run)
+            init_mode = str(self.base_cfg.mode or "standby").strip().lower()
+            if init_mode == "standby":
+                self._active = None
+                self._last_status_msg = "系统已就绪（待机状态，零串口/相机占用）— 请在右侧选择 SIM 或 REAL 并完成系统检测。"
+                return
+            c = self._make_cfg(init_mode, dry_run=self.base_cfg.dry_run)
             backend = self._real_factory(c) if c.mode == "real" else self._sim_factory(c)
             backend.start()
             backend.ready_evt.wait(timeout=8.0)
@@ -84,7 +128,7 @@ class HarnessSessionManager:
                 self._active.stop()
                 self._active = None
 
-    # ---- Hardware Config & Alice-Style Preflight ----
+    # ---- Hardware Config & System Preflight (Both SIM & REAL) ----
 
     def get_hardware_config(self) -> dict[str, Any]:
         with self._lock:
@@ -132,20 +176,144 @@ class HarnessSessionManager:
             return str(snap["phys_leader_port"])
         return None
 
-    def run_preflight(self, *, deep_probe: bool = True, updates: dict[str, Any] | None = None) -> dict[str, Any]:
+    def run_preflight(
+        self,
+        *,
+        target: str = "real",
+        deep_probe: bool = True,
+        updates: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        tgt = str(target or "real").strip().lower()
         with self._lock:
             if updates:
                 self.update_hardware_config(updates)
             real_live = bool(self._active is not None and self._active.cfg.mode == "real")
             sim_l_port = self._verified_sim_leader_port()
             cfg_copy = copy.deepcopy(self.base_cfg)
-        kwargs: dict[str, Any] = {"deep_probe": deep_probe, "real_currently_active": real_live}
-        if sim_l_port:
-            kwargs["leader_already_verified_port"] = sim_l_port
-        res = self._preflight_fn(cfg_copy, **kwargs)
+
+        if tgt == "sim":
+            res = self._sim_preflight_fn(cfg_copy, deep_probe=deep_probe)
+        else:
+            kwargs: dict[str, Any] = {"deep_probe": deep_probe, "real_currently_active": real_live}
+            if sim_l_port:
+                kwargs["leader_already_verified_port"] = sim_l_port
+            res = self._preflight_fn(cfg_copy, **kwargs)
+            res.setdefault("target", "real")
+            res.setdefault("can_connect", bool(res.get("can_enter_real")))
+
         with self._lock:
             self._last_preflight = res
         return res
+
+    # ---- Strict Connect / Disconnect Lifecycle (Disconnect-First Mode Switching!) ----
+
+    def disconnect(self) -> dict[str, Any]:
+        """Safely stop the active SIM/REAL backend, release serial/camera resources, and return to STANDBY."""
+        with self._lock:
+            cur = self._active
+            if cur is None:
+                return {"ok": True, "mode": "standby", "msg": "当前已处于待机状态。"}
+            cur_mode = cur.cfg.mode
+            cur_snap = cur.get_snapshot()
+            was_real_torque = bool(cur_mode == "real" and cur_snap.get("torque_enabled"))
+            held_serial = bool(cur_mode == "real" or cur_snap.get("phys_leader_connected"))
+            cur.stop()
+            self._active = None
+            self._last_preflight = None
+            if held_serial:
+                # Allow Linux cdc_acm driver to release serial fds cleanly before next mode check/connect
+                time.sleep(0.15)
+            if cur_mode == "real":
+                msg = (
+                    "已断开 REAL 真机控制环并回到待机态（注：退出时保持舵机当前上电定住以防球拍坠落；如需断电请先手托稳球拍）。现在可重新选择 SIM 或 REAL。"
+                    if was_real_torque
+                    else "已断开 REAL 只读体检并释放串口/相机资源，返回待机态。现在可重新选择 SIM 或 REAL。"
+                )
+            else:
+                msg = "已断开 SIM 仿真并释放全部资源，返回待机态。现在可重新选择 SIM 或 REAL。"
+            self._last_status_msg = msg
+            return {"ok": True, "mode": "standby", "msg": msg}
+
+    def connect_mode(
+        self,
+        target_mode: str,
+        *,
+        dry_run: bool = False,
+        updates: dict[str, Any] | None = None,
+        skip_preflight: bool = False,
+    ) -> dict[str, Any]:
+        """Connect from STANDBY into SIM or REAL after mandatory read-only preflight PASS."""
+        mode = str(target_mode).strip().lower()
+        if mode not in ("sim", "real"):
+            return {"ok": False, "msg": f"不支持的模式：{target_mode}"}
+
+        with self._lock:
+            if updates:
+                self.update_hardware_config(updates)
+            if self._active is not None:
+                cur_m = self._active.cfg.mode.upper()
+                if self._active.cfg.mode == mode and bool(self._active.cfg.dry_run) == bool(dry_run if mode == "real" else False):
+                    return {"ok": True, "mode": mode, "dry_run": bool(self._active.cfg.dry_run), "msg": f"当前已处于 {cur_m} 连接状态。"}
+                return {
+                    "ok": False,
+                    "mode": self._active.cfg.mode,
+                    "msg": f"当前已连接 {cur_m} 模式，不可直接切换至 {mode.upper()}。请先点击「断开连接」回到待机态后再切换！",
+                }
+
+            preflight_report: dict[str, Any] | None = None
+            if not skip_preflight:
+                cfg_copy = copy.deepcopy(self.base_cfg)
+                if mode == "sim":
+                    preflight_report = self._sim_preflight_fn(cfg_copy, deep_probe=True)
+                    can_go = bool(preflight_report.get("can_connect", preflight_report.get("can_enter_sim")))
+                else:
+                    preflight_report = self._preflight_fn(cfg_copy, deep_probe=True, real_currently_active=False)
+                    preflight_report.setdefault("target", "real")
+                    can_go = bool(preflight_report.get("can_enter_real"))
+                    preflight_report.setdefault("can_connect", can_go)
+                self._last_preflight = preflight_report
+                if not can_go:
+                    return {
+                        "ok": False,
+                        "mode": "standby",
+                        "msg": preflight_report.get("summary", f"{mode.upper()} 系统检测未通过，拒绝连接。"),
+                        "preflight": preflight_report,
+                    }
+
+            next_cfg = self._make_cfg(mode, dry_run=dry_run)
+            nxt = self._real_factory(next_cfg) if mode == "real" else self._sim_factory(next_cfg)
+            nxt.start()
+            nxt.ready_evt.wait(timeout=8.0)
+
+            if nxt.startup_error or not nxt.ready_evt.is_set():
+                err_msg = nxt.startup_error or "后端启动超时（8 s）"
+                nxt.stop()
+                self._active = None
+                self._last_status_msg = f"连接 {mode.upper()} 失败（已留在待机态）：{err_msg}"
+                return {
+                    "ok": False,
+                    "mode": "standby",
+                    "msg": self._last_status_msg,
+                    "preflight": preflight_report,
+                }
+
+            self._active = nxt
+            if mode == "real":
+                msg = (
+                    "系统检测通过！已进入 REAL 只读体检模式 (Dry-Run)：零力矩写入，仅监测双摄、视觉与 5V 遥测。"
+                    if dry_run
+                    else "系统检测通过！已连接真机并立即进入原地定住 (HOLD)，后续控制已点亮。"
+                )
+            else:
+                msg = "系统检测通过！已连接 SIM 仿真沙盒，后续控制已点亮（如需切换 REAL 请先断开连接）。"
+            self._last_status_msg = msg
+            return {
+                "ok": True,
+                "mode": mode,
+                "dry_run": bool(dry_run) if mode == "real" else False,
+                "msg": msg,
+                "preflight": preflight_report,
+            }
 
     def switch_mode(
         self,
@@ -155,93 +323,118 @@ class HarnessSessionManager:
         updates: dict[str, Any] | None = None,
         skip_preflight: bool = False,
     ) -> dict[str, Any]:
+        """Unified mode endpoint: `standby` disconnects; `sim`/`real` only connects from STANDBY."""
         mode = str(target_mode).strip().lower()
-        if mode not in ("sim", "real"):
-            return {"ok": False, "msg": f"不支持的模式：{target_mode}"}
+        if mode == "standby":
+            return self.disconnect()
+        return self.connect_mode(mode, dry_run=dry_run, updates=updates, skip_preflight=skip_preflight)
 
-        with self._lock:
-            if updates:
-                self.update_hardware_config(updates)
-            cur = self._active
-            cur_mode = cur.cfg.mode if cur is not None else "sim"
-            cur_dry = bool(cur.cfg.dry_run) if cur is not None else False
+    # ---- Standby Snapshot & Delegated Controller API ----
 
-            if cur is not None and cur_mode == mode and cur_dry == bool(dry_run if mode == "real" else False):
-                return {"ok": True, "mode": mode, "dry_run": cur_dry, "msg": f"当前已处于 {mode.upper()} 模式。"}
-
-            # Gate SIM -> REAL through Alice-style read-only hardware preflight!
-            preflight_report: dict[str, Any] | None = None
-            if mode == "real" and not skip_preflight:
-                sim_l_port = self._verified_sim_leader_port()
-                pf_kw: dict[str, Any] = {"deep_probe": True, "real_currently_active": (cur_mode == "real")}
-                if sim_l_port:
-                    pf_kw["leader_already_verified_port"] = sim_l_port
-                preflight_report = self._preflight_fn(copy.deepcopy(self.base_cfg), **pf_kw)
-                self._last_preflight = preflight_report
-                if not preflight_report.get("can_enter_real"):
-                    return {
-                        "ok": False,
-                        "mode": cur_mode,
-                        "msg": preflight_report.get("summary", "真机硬件检测未通过，拒绝切换。"),
-                        "preflight": preflight_report,
-                    }
-
-            # Stop existing backend safely (Real keeps physical torque ON if elevated to prevent drops!)
-            was_real_torque = bool(cur is not None and cur_mode == "real" and cur.get_snapshot().get("torque_enabled"))
-            if cur is not None:
-                cur.stop()
-                self._active = None
-
-            # Start target backend
-            next_cfg = self._make_cfg(mode, dry_run=dry_run)
-            nxt = self._real_factory(next_cfg) if mode == "real" else self._sim_factory(next_cfg)
-            nxt.start()
-            nxt.ready_evt.wait(timeout=8.0)
-
-            if nxt.startup_error or not nxt.ready_evt.is_set():
-                err_msg = nxt.startup_error or "后端启动超时（8 s）"
-                nxt.stop()
-                # Roll back cleanly to SIM so Web UI stays alive
-                sim_cfg = self._make_cfg("sim", dry_run=False)
-                fallback = self._sim_factory(sim_cfg)
-                fallback.start()
-                fallback.ready_evt.wait(timeout=6.0)
-                self._active = fallback
-                return {
-                    "ok": False,
-                    "mode": "sim",
-                    "msg": f"切入真机模式失败（已安全回退 SIM）：{err_msg}",
-                    "preflight": preflight_report,
-                }
-
-            self._active = nxt
-            if mode == "real":
-                msg = (
-                    "已切入 REAL 只读体检模式 (Dry-Run)：零力矩写入，仅监测双摄与姿态。"
-                    if dry_run
-                    else "硬件检测通过！已连接真机并立即进入原地定住 (HOLD)，可笛卡尔微调或对齐后切 TELEOP。"
-                )
-            else:
-                msg = (
-                    "已切回 SIM 仿真沙盒（注：真机退出时仍保持上电定住以防坠落，如需断电请先手托球拍）。"
-                    if was_real_torque
-                    else "已切回 SIM 仿真沙盒（原地定住 HOLD，可直接拖拽白球测试）。"
-                )
-            return {
-                "ok": True,
-                "mode": mode,
-                "dry_run": bool(dry_run) if mode == "real" else False,
-                "msg": msg,
-                "preflight": preflight_report,
-            }
-
-    # ---- Delegated Controller API (Drop-in Compatible with HarnessHTTPServer) ----
+    def _standby_snapshot(self, pf: dict[str, Any] | None) -> dict[str, Any]:
+        blocker = "系统处于待机状态：请先在右侧选择 SIM 或 REAL 并完成系统检测后点击连接"
+        return {
+            "backend": "standby",
+            "connected": False,
+            "can_disconnect": False,
+            "can_select_mode": True,
+            "supports_mode_switch": True,
+            "mode": "STANDBY",
+            "dry_run": False,
+            "mapper_type": self.base_cfg.mapper_type,
+            "auto_stop_at_10s": self.base_cfg.auto_stop_at_10s,
+            "torque_enabled": False,
+            "gripper_holding": False,
+            "paddle_grasped": False,
+            "blade_visible_consec": 0,
+            "can_teleop": False,
+            "teleop_blockers": [blocker],
+            "can_cartesian": False,
+            "cartesian_allowed": False,
+            "cartesian_blockers": [blocker],
+            "can_level": False,
+            "level_blockers": [blocker],
+            "can_run_rl": False,
+            "rl_blockers": [blocker],
+            "rl_readiness_checks": [
+                {"key": "hold_mode", "label": "定住上电", "ok": False, "detail": "待机未连接"},
+                {"key": "paddle_grasped", "label": "已持拍", "ok": False, "detail": "待机未连接"},
+                {"key": "blade_visible", "label": "红胶皮入镜", "ok": False, "detail": "0/5 帧"},
+                {"key": "safe_pose", "label": "安全位姿", "ok": False, "detail": "待机未连接"},
+                {"key": "power_thermal", "label": "5V 供电/温控", "ok": False, "detail": "待机未连接"},
+            ],
+            "leader_connected": False,
+            "leader_source": "virtual",
+            "phys_leader_connected": False,
+            "phys_leader_port": "",
+            "phys_leader_msg": "待机未连接（零串口占用）",
+            "leader_deg": None,
+            "leader_max_diff_deg": None,
+            "leader_worst_joint": None,
+            "leader_joint_diffs_deg": [],
+            "leader_aligned": False,
+            "teleop_align_limit_deg": float(self.base_cfg.teleop_max_align_deg),
+            "leader_status_msg": "系统待机中（未打开任何串口）",
+            "session_dir": "",
+            "event_msg": self._last_status_msg,
+            "q_deg": [0.0] * 5,
+            "q_target_deg": [0.0] * 5,
+            "grip_pct": 0.0,
+            "gripper_locked": False,
+            "fk_frame": "gripper",
+            "blade_fk": None,
+            "gripper_fk": {"x_mm": 0.0, "y_mm": 0.0, "z_mm": 0.0, "pitch_deg": 0.0, "roll_deg": 0.0},
+            "ball_visible": False,
+            "blade_visible": False,
+            "ball_uw_mm": [0.0, 0.0],
+            "ball_vel_mm_s": [0.0, 0.0],
+            "dist_mm": 0.0,
+            "trail_mm": [],
+            "balance_s": 0.0,
+            "armed_wait_s": 0.0,
+            "sag_cal_progress": 0.0,
+            "arm_consec_count": 0,
+            "arm_consec_target": self.base_cfg.arm_consec_frames,
+            "lost_consec_count": 0,
+            "lost_drop_target": self.base_cfg.lost_drop_frames,
+            "passed_10s_live": False,
+            "voltage_v": [0.0] * 6,
+            "current_ma": [0.0] * 6,
+            "load_pct": [0.0] * 6,
+            "temp_c": [0.0] * 6,
+            "min_voltage_v": 0.0,
+            "max_temp_c": 0.0,
+            "loop_hz": 0.0,
+            "torque_duty_s": 0.0,
+            "cooldown_warn": False,
+            "safety_alerts": [],
+            "vision_diag": empty_vision_diag("系统待机中 — 连接 SIM 或 REAL 后开启实时视觉体检"),
+            "hw_health": {
+                "hw_fault": False,
+                "fault_msg": "",
+                "follower_ok": False,
+                "wrist_cam_ok": False,
+                "wrist_cam_age_ms": 0.0,
+                "top_cam_ok": False,
+            },
+            "sim_has_ball": False,
+            "sim_ball_gt_uw_mm": [0.0, 0.0],
+            "sim_paddle_grasped": False,
+            "sim_handle_dist_mm": 999.0,
+            "sim_grasp_hint": "",
+            "sim_grasp_state": {"status": "standby", "hint_zh": ""},
+            "sim_grasp_tilt_deg": 0.0,
+            "sim_torque_cap_nm": 1.348,
+            "last_preflight_verdict": pf.get("verdict") if pf else None,
+            "last_preflight_target": pf.get("target") if pf else None,
+        }
 
     def enqueue_command(self, cmd: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         with self._lock:
             b = self._active
         if b is None:
-            return {"ok": False, "msg": "后端正在切换中，请稍后再试。"}
+            msg = "系统处于待机状态：请先在右侧选择 SIM 或 REAL 并通过系统检测点击连接后再操作。"
+            return {"ok": False, "msg": msg, "blockers": [msg]}
         return b.enqueue_command(cmd, payload)
 
     def get_snapshot(self) -> dict[str, Any]:
@@ -249,16 +442,26 @@ class HarnessSessionManager:
             b = self._active
             pf = self._last_preflight
         if b is None:
-            return {"mode": "IDLE", "backend": "switching", "event_msg": "正在切换模式..."}
+            return self._standby_snapshot(pf)
         snap = b.get_snapshot()
+        snap["connected"] = True
+        snap["can_disconnect"] = True
+        snap["can_select_mode"] = False
         snap["supports_mode_switch"] = True
         snap["last_preflight_verdict"] = pf.get("verdict") if pf else None
+        snap["last_preflight_target"] = pf.get("target") if pf else snap.get("backend")
         return snap
 
     def get_jpeg(self, stream: str) -> bytes:
         with self._lock:
             b = self._active
-        return b.get_jpeg(stream) if b is not None else b""
+        if b is not None:
+            return b.get_jpeg(stream)
+        if stream == "wrist":
+            return self._standby_jpg_wrist
+        if stream == "mujoco":
+            return self._standby_jpg_mujoco
+        return self._standby_jpg_top
 
     def list_runs(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -269,3 +472,13 @@ class HarnessSessionManager:
         with self._lock:
             b = self._active
         return b.update_run_note(run_id, note) if b is not None else False
+
+    def get_run_telemetry(self, run_id: int) -> dict[str, Any] | None:
+        with self._lock:
+            b = self._active
+        return b.get_run_telemetry(run_id) if b is not None else None
+
+    def get_run_video_path(self, run_id: int, stream: str) -> Path | None:
+        with self._lock:
+            b = self._active
+        return b.get_run_video_path(run_id, stream) if b is not None else None

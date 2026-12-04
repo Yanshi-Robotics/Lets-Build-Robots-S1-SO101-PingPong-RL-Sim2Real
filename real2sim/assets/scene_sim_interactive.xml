@@ -34,16 +34,22 @@
     <light name="fill_light" pos="-0.55 0.65 1.15" dir="0.38 -0.45 -0.80" directional="false" castshadow="false" diffuse="0.22 0.25 0.30" specular="0.06 0.06 0.08" cutoff="75" />
 
     <!-- Clean Matte Lab Workbench + ESD Slate Cutting Mat (high contrast for white SO-101 links & white ping-pong ball; zero red spill!) -->
-    <geom name="desk" type="plane" size="2.2 2.2 0.01" material="studio_mat" condim="4" friction="0.75 0.005 0.0001" />
+    <!-- Collision bitmask stratification:
+         bit 1 (1): arm links & gripper jaws (collides with desk/cradle/ball, NEVER punts resting paddle during approach)
+         bit 2 (2): free-body paddle (collides with desk/cradle/ball with 100% real dynamics)
+         bits 1+2 (3): desk, cradle, and ping-pong ball -->
+    <geom name="desk" type="plane" size="2.4 2.4 0.01" material="studio_mat" contype="3" conaffinity="3" condim="4" friction="0.75 0.005 0.0001" />
     <geom name="work_pad" type="box" pos="0.23 0.0 0.0008" size="0.31 0.22 0.0008" material="pad_mat" contype="0" conaffinity="0" />
     <geom name="work_pad_border" type="box" pos="0.23 0.0 0.0004" size="0.315 0.225 0.0004" material="pad_trim" contype="0" conaffinity="0" />
 
-    <!-- Sleek Low Desk Cradle supporting the paddle blade evenly around COM (x~0.338) so handle cantilevers dead-level at z=0.057 m -->
+    <!-- Sleek Low Desk Cradle supporting the paddle blade evenly around COM (x~0.338) with side lips so handle cantilevers dead-level at z=0.057 m -->
     <body name="paddle_cradle" pos="0.342 0.0 0.0">
-      <geom name="cradle_base" type="box" pos="0.0 0.0 0.004" size="0.048 0.062 0.004" material="cradle_dark" condim="3" />
-      <geom name="cradle_rail_l" type="box" pos="0.0 0.042 0.029" size="0.042 0.008 0.025" material="cradle_rail" condim="4" friction="0.75 0.006 0.0002" />
-      <geom name="cradle_rail_r" type="box" pos="0.0 -0.042 0.029" size="0.042 0.008 0.025" material="cradle_rail" condim="4" friction="0.75 0.006 0.0002" />
-      <geom name="cradle_stop" type="box" pos="0.056 0.0 0.032" size="0.004 0.050 0.028" material="cradle_accent" condim="3" />
+      <geom name="cradle_base" type="box" pos="0.0 0.0 0.004" size="0.048 0.082 0.004" material="cradle_dark" contype="3" conaffinity="3" condim="3" />
+      <geom name="cradle_rail_l" type="box" pos="0.0 0.042 0.029" size="0.044 0.009 0.025" material="cradle_rail" contype="3" conaffinity="3" condim="4" friction="1.05 0.010 0.0004" />
+      <geom name="cradle_rail_r" type="box" pos="0.0 -0.042 0.029" size="0.044 0.009 0.025" material="cradle_rail" contype="3" conaffinity="3" condim="4" friction="1.05 0.010 0.0004" />
+      <geom name="cradle_lip_l" type="box" pos="0.0 0.079 0.036" size="0.034 0.0035 0.030" material="cradle_dark" contype="3" conaffinity="3" condim="3" />
+      <geom name="cradle_lip_r" type="box" pos="0.0 -0.079 0.036" size="0.034 0.0035 0.030" material="cradle_dark" contype="3" conaffinity="3" condim="3" />
+      <geom name="cradle_stop" type="box" pos="0.056 0.0 0.034" size="0.004 0.056 0.030" material="cradle_accent" contype="3" conaffinity="3" condim="3" />
     </body>
 
     <camera name="top" pos="0.24 0.0 0.72" mode="fixed" fovy="54" xyaxes="0 1 0 -1 0 0" />
@@ -126,17 +132,17 @@
       <geom name="paddle_vis_wood" type="mesh" class="visual" mesh="cn2_wood_core" material="cn2_wood_mat" mass="0" />
       <geom name="paddle_vis_rubber" type="mesh" class="visual" mesh="cn2_red_rubber" material="cn2_rubber_mat" mass="0" />
       <geom name="paddle_vis_handle" type="mesh" class="visual" mesh="cn2_handle" material="cn2_handle_mat" mass="0" />
-      <geom name="paddle_blade" type="mesh" class="collision" mesh="cn2_blade_col" rgba="0.90 0.15 0.15 0.45" mass="0" condim="4" friction="0.85 0.008 0.0002" solref="0.004 1" />
-      <geom name="paddle_handle_col" type="mesh" class="collision" mesh="cn2_handle_col" rgba="0.20 0.60 0.90 0.45" mass="0" condim="4" friction="0.90 0.01 0.0005" />
+      <geom name="paddle_blade" type="mesh" class="collision" mesh="cn2_blade_col" rgba="0.90 0.15 0.15 0.45" mass="0" contype="2" conaffinity="2" condim="4" friction="0.85 0.008 0.0002" solref="0.004 1" />
+      <geom name="paddle_handle_col" type="mesh" class="collision" mesh="cn2_handle_col" rgba="0.20 0.60 0.90 0.45" mass="0" contype="2" conaffinity="2" condim="4" friction="0.90 0.01 0.0005" />
       <site name="handle_grasp_center" pos="0.0488 0.0 0.0" size="0.006" group="4" rgba="0 0 0 0" />
       <site name="blade_center" pos="0.16610 0 0.00670" size="0.006" group="4" rgba="0 0 0 0" />
     </body>
 
-    <!-- 40 mm 2.7 g White Ping-Pong Ball (parked neatly beside the mat until user drags it onto the red rubber!) -->
-    <body name="ball" pos="-0.35 0.18 0.021">
+    <!-- 40 mm 2.7 g White Ping-Pong Ball (parked cleanly outside 3D/wrist/top FOV until user drags it onto the red rubber!) -->
+    <body name="ball" pos="1.60 -1.60 0.021">
       <freejoint name="ball_joint" />
       <inertial pos="0 0 0" mass="0.0027" diaginertia="7.2e-7 7.2e-7 7.2e-7" />
-      <geom name="ball_geom" type="sphere" size="0.020" material="ball_white_mat" condim="4" friction="0.60 0.004 0.0001" solref="0.004 1" />
+      <geom name="ball_geom" type="sphere" size="0.020" material="ball_white_mat" contype="3" conaffinity="3" condim="4" friction="0.60 0.004 0.0001" solref="0.004 1" />
     </body>
   </worldbody>
 
@@ -191,6 +197,6 @@
   </actuator>
 
   <equality>
-    <weld name="grasp_weld" body1="gripper" body2="paddle" relpose="0.00559 -0.01637 -0.05197 0.595448 -0.376558 0.391882 0.591671" solref="0.002 1" solimp="0.99 0.999 0.0005" active="false" />
+    <weld name="grasp_weld" body1="gripper" body2="paddle" relpose="0.00559 -0.01637 -0.05197 0.595448 -0.376558 0.391882 0.591671" solref="0.012 1" solimp="0.96 0.995 0.001" active="false" />
   </equality>
 </mujoco>

@@ -20,14 +20,24 @@ import sys
 import threading
 from pathlib import Path
 
-from rl_v2.harness.config import HarnessConfig, resolve_default_weights_dir
+from rl_v2.harness.config import (
+    HarnessConfig,
+    default_follower_port,
+    default_leader_port,
+    resolve_default_weights_dir,
+)
 from rl_v2.harness.manager import HarnessSessionManager
 from rl_v2.harness.server import HarnessHTTPServer
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Interactive Sim & Real 5 V RL Ping-Pong Balance Test Harness.")
-    p.add_argument("--mode", choices=["sim", "real"], default="sim", help="sim = MuJoCo sandbox; real = physical SO-101")
+    p.add_argument(
+        "--mode",
+        choices=["standby", "sim", "real"],
+        default="standby",
+        help="standby (default) = unified dashboard waiting for SIM/REAL selection & system check; sim = direct MuJoCo sandbox; real = direct physical SO-101",
+    )
     p.add_argument("--dry-run", action="store_true", help="[real] Read-only check: NO torque enabled, NO motor writes")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8180)
@@ -38,8 +48,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-rl-s", type=float, default=30.0, help="Max continuous RL seconds before auto-HOLD")
 
     # Hardware args
-    p.add_argument("--follower-port", default="/dev/ttyACM0")
-    p.add_argument("--leader-port", default="/dev/ttyACM1", help="Pass empty string '' to run without Leader arm")
+    p.add_argument("--follower-port", default=default_follower_port())
+    p.add_argument("--leader-port", default=default_leader_port(), help="Pass empty string '' to run without Leader arm")
     p.add_argument("--follower-id", default="so101-follower")
     p.add_argument("--leader-id", default="so101-leader")
     p.add_argument("--follower-calibration-dir", type=Path, default=None)
@@ -109,7 +119,10 @@ def main(argv: list[str] | None = None) -> None:
     print(f"  SO-101 5V RL Ping-Pong Balance Harness ({cfg.mode.upper()}{' DRY-RUN' if cfg.dry_run else ''})", flush=True)
     print(f"  Web UI      : http://{cfg.host}:{cfg.port}/", flush=True)
     print(f"  Weights     : {cfg.weights_dir} (mapper={cfg.mapper_type})", flush=True)
-    print(f"  Session Dir : {backend.session_dir}", flush=True)
+    if cfg.mode == "standby":
+        print(f"  Status      : STANDBY (zero serial/camera held — select SIM or REAL in browser)", flush=True)
+    else:
+        print(f"  Session Dir : {backend.session_dir}", flush=True)
     print(f"  Press Ctrl+C to stop safely.", flush=True)
     print(f"============================================================", flush=True)
 

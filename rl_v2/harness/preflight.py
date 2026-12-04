@@ -9,7 +9,6 @@ Safety Guarantees:
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import glob
 import json
 import os
@@ -17,11 +16,20 @@ import select
 import stat
 import struct
 import sys
-import termios
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
+try:
+    import fcntl  # type: ignore[import-not-found]
+except ImportError:  # Windows native Python
+    fcntl = None  # type: ignore[assignment]
+
+try:
+    import termios  # type: ignore[import-not-found]
+except ImportError:  # Windows native Python
+    termios = None  # type: ignore[assignment]
 
 import cv2
 
@@ -43,14 +51,26 @@ _V4L2_CAP_DEVICE_CAPS = 0x80000000
 
 
 def discover_serial_ports() -> list[dict[str, str]]:
-    """List available Linux/macOS serial devices (preferring stable /dev/serial/by-id bindings)."""
+    """List available Linux/macOS/Windows serial devices (preferring stable /dev/serial/by-id bindings)."""
     found: list[dict[str, str]] = []
     seen_real: set[str] = set()
+    if sys.platform == "win32":
+        try:
+            from serial.tools import list_ports  # type: ignore[import-untyped]
+
+            for info in sorted(list_ports.comports(), key=lambda x: x.device):
+                dev = str(info.device)
+                desc = f"{dev} ({info.description})" if getattr(info, "description", "") else dev
+                found.append({"path": dev, "real": dev, "label": desc})
+        except Exception:
+            pass
+        return found
+
     for p in sorted(glob.glob("/dev/serial/by-id/*")):
         real = os.path.realpath(p)
         seen_real.add(real)
         found.append({"path": p, "real": real, "label": f"{os.path.basename(p)} → {os.path.basename(real)}"})
-    for pattern in ("/dev/ttyACM*", "/dev/ttyUSB*", "/dev/cu.usbmodem*"):
+    for pattern in ("/dev/ttyACM*", "/dev/ttyUSB*", "/dev/cu.usbmodem*", "/dev/cu.usbserial*"):
         for p in sorted(glob.glob(pattern)):
             real = os.path.realpath(p)
             if real not in seen_real:
@@ -125,7 +145,7 @@ def validate_calibration_json(path: Path | None) -> tuple[bool, str, str]:
 
 def _query_v4l2_capture_capable(dev_real: str) -> bool:
     """Return True if Linux V4L2 device exposes V4L2_CAP_VIDEO_CAPTURE (filters out metadata nodes)."""
-    if not sys.platform.startswith("linux"):
+    if not sys.platform.startswith("linux") or fcntl is None:
         return True
     try:
         fd = os.open(dev_real, os.O_RDWR | os.O_NONBLOCK)
@@ -180,10 +200,10 @@ def probe_so101_servo_bus(
             "online_ids": [],
         }
 
-    if not hasattr(termios, "B1000000"):
+    if fcntl is None or termios is None or not hasattr(termios, "B1000000"):
         return {
             "ok": True,
-            "current_value": "系统 termios 未暴露 B1000000（跳过被动舵机探测）",
+            "current_value": "当前平台不支持 POSIX termios B1000000（跳过底层总线直探，交由 LeRobot 核验）",
             "fix_hint_zh": "",
             "online_ids": [],
         }
@@ -498,7 +518,7 @@ def run_real_hardware_preflight(
             "current_value": f"{cfg.weights_dir.name} (controller + {'poly2' if cfg.poly2_path.is_file() else 'mlp'})"
             if weights_ok
             else f"缺少权重文件 ({cfg.weights_dir})",
-            "fix_hint_zh": "" if weights_ok else "请检查 M3-Trained-Models/rl/cn2_direct_grasp_v2 或 --weights-dir。",
+            "fix_hint_zh": "" if weights_ok else "请检查 rl_v2/weights/ 或运行 `so101-download-weights`（也可通过 --weights-dir 指定目录）。",
         }
     )
 
@@ -517,7 +537,7 @@ def run_real_hardware_preflight(
             "required": True,
             "ok": lerobot_ok,
             "current_value": "lerobot + scservo_sdk 就绪" if lerobot_ok else f"缺少模块：{', '.join(missing_pkgs)}",
-            "fix_hint_zh": "" if lerobot_ok else "请用 scripts/launch_balance_harness.sh 启动（会自动选用含 lerobot 的统一 .venv）。",
+            "fix_hint_zh": "" if lerobot_ok else "请安装真机可选依赖 `pip install -e \".[hardware]\"` 或 `uv sync --extra hardware`。",
         }
     )
 
@@ -731,8 +751,10 @@ def run_real_hardware_preflight(
     all_required_pass = passed_required == len(required_items)
 
     return {
+        "target": "real",
         "verdict": "PASS" if all_required_pass else "SHALL_NOT_PASS",
         "can_enter_real": all_required_pass,
+        "can_connect": all_required_pass,
         "leader_ready": bool(leader_res["ok"]),
         "summary": (
             f"全部 {len(required_items)} 项真机必检通过（主臂{'就绪' if leader_res['ok'] else '未就绪，仅限 HOLD/笛卡尔/RL'}），可安全连接并立即原地定住 (HOLD)。"
@@ -748,6 +770,118 @@ def run_real_hardware_preflight(
             "follower_calibration_dir": str(f_cal_dir) if f_cal_dir else "",
             "leader_calibration_dir": str(l_cal_dir) if l_cal_dir else "",
             "cameras_json": str(cam_path) if cam_path else "",
+        },
+        "discovered_ports": discover_serial_ports(),
+        "checked_at": time.strftime("%H:%M:%S"),
+    }
+
+
+def run_sim_preflight(cfg: HarnessConfig, *, deep_probe: bool = False) -> dict[str, Any]:
+    """Read-only preflight for SIM sandbox mode (verifies frozen RL weights, MuJoCo assets, runtime, and optional Leader)."""
+    items: list[dict[str, Any]] = []
+
+    # 1. Frozen RL controller & vision mapper
+    ctrl_ok = cfg.controller_path.is_file()
+    mapper_ok = cfg.poly2_path.is_file() or cfg.mlp_path.is_file()
+    weights_ok = bool(ctrl_ok and mapper_ok)
+    items.append(
+        {
+            "key": "weights_ready",
+            "label": "冻结 RL 控制器与视觉映射器",
+            "required": True,
+            "ok": weights_ok,
+            "current_value": f"{cfg.weights_dir.name} (controller + {'poly2' if cfg.poly2_path.is_file() else 'mlp'})"
+            if weights_ok
+            else f"缺少权重文件 ({cfg.weights_dir})",
+            "fix_hint_zh": "" if weights_ok else "请检查 rl_v2/weights/ 或运行 `so101-download-weights`（也可通过 --weights-dir 指定目录）。",
+        }
+    )
+
+    # 2. MuJoCo / OpenCV / Torch runtime
+    missing_pkgs: list[str] = []
+    for mod in ("mujoco", "cv2", "torch", "numpy"):
+        try:
+            __import__(mod)
+        except Exception:
+            missing_pkgs.append(mod)
+    sim_rt_ok = len(missing_pkgs) == 0
+    items.append(
+        {
+            "key": "sim_runtime",
+            "label": "MuJoCo 仿真与推理运行环境",
+            "required": True,
+            "ok": sim_rt_ok,
+            "current_value": "mujoco + torch + opencv 就绪" if sim_rt_ok else f"缺少模块：{', '.join(missing_pkgs)}",
+            "fix_hint_zh": "" if sim_rt_ok else "请先执行 `uv sync` 或 `pip install -e .` 安装核心仿真依赖。",
+        }
+    )
+
+    # 3. Interactive MuJoCo XML scene & CN-2 paddle geometry assets
+    sim_xml_ok = cfg.sim_scene_xml.is_file()
+    base_xml_ok = cfg.scene_xml.is_file()
+    cn2_ok = cfg.cn2_config.is_file()
+    assets_ok = bool(sim_xml_ok and base_xml_ok and cn2_ok)
+    items.append(
+        {
+            "key": "sim_assets",
+            "label": "仿真场景 XML 与 CN-2 球拍资产",
+            "required": True,
+            "ok": assets_ok,
+            "current_value": f"{cfg.sim_scene_xml.name} + {cfg.cn2_config.name} 就绪"
+            if assets_ok
+            else "缺少仿真场景 XML 或 cn2_paddle_default.json",
+            "fix_hint_zh": "" if assets_ok else "请核查 real2sim/assets/ 与 configs/ 目录文件完整。",
+        }
+    )
+
+    # 4. Optional physical Leader arm detection (strictly read-only, never blocks SIM)
+    l_port = (cfg.leader_port or "").strip()
+    l_cal_dir = cfg.leader_calibration_dir or auto_discover_calibration_dir("leader", cfg.leader_id)
+    l_cal_file = (l_cal_dir / f"{cfg.leader_id}.json") if l_cal_dir is not None else None
+    l_cal_ok, _, _ = validate_calibration_json(l_cal_file)
+    l_disp, l_real, l_port_ok = summarize_device_binding(l_port)
+    leader_ready = False
+    if not l_port:
+        l_val = "未配置实体主臂（将使用网页虚拟 6 轴滑块）"
+    elif not l_port_ok or not l_real:
+        l_val = f"{l_disp}（未接入，将使用网页虚拟滑块）"
+    elif not l_cal_ok:
+        l_val = f"{l_disp}（缺少主臂标定档 {cfg.leader_id}.json，将使用虚拟滑块）"
+    else:
+        leader_ready = True
+        l_val = f"{l_disp} · 标定档就绪（启动 SIM 后可只读挂接实体主臂）"
+
+    items.append(
+        {
+            "key": "sim_leader_optional",
+            "label": "实体主臂遥操外设 (可选)",
+            "required": False,
+            "ok": leader_ready,
+            "current_value": l_val,
+            "fix_hint_zh": "",
+        }
+    )
+
+    required_items = [it for it in items if it["required"]]
+    passed_required = sum(1 for it in required_items if it["ok"])
+    all_required_pass = passed_required == len(required_items)
+
+    return {
+        "target": "sim",
+        "verdict": "PASS" if all_required_pass else "SHALL_NOT_PASS",
+        "can_enter_sim": all_required_pass,
+        "can_connect": all_required_pass,
+        "leader_ready": leader_ready,
+        "summary": (
+            f"全部 {len(required_items)} 项 SIM 仿真必检通过（{'检测到实体主臂，启动后自动零力矩挂接' if leader_ready else '无实体主臂，自动启用虚拟滑块/快捷持拍'}），可点击启动连接！"
+            if all_required_pass
+            else f"SIM 系统检测未通过（{passed_required}/{len(required_items)} 项必检通过），请先修复红色标示项。"
+        ),
+        "items": items,
+        "resolved_config": {
+            "leader_port": cfg.leader_port,
+            "leader_id": cfg.leader_id,
+            "leader_calibration_dir": str(l_cal_dir) if l_cal_dir else "",
         },
         "discovered_ports": discover_serial_ports(),
         "checked_at": time.strftime("%H:%M:%S"),
