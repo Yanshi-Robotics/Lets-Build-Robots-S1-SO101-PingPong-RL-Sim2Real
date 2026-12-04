@@ -221,10 +221,10 @@ def test_sim_backend_and_http_api_end_to_end():
             assert _post("/api/cmd", {"cmd": "cartesian_nudge", "dz_mm": 5.0})["ok"]
             time.sleep(0.25)
 
-            # 2. Click RUN RL -> RL_ARMED -> wait sag cal -> Drop virtual ball -> RL_ACTIVE
+            # 2. Click RUN RL -> RL_ARMED -> wait sag cal -> Drag/drop virtual ball with height_mm -> RL_ACTIVE
             assert _post("/api/cmd", {"cmd": "run_rl"})["ok"]
             time.sleep(0.40)
-            assert _post("/api/cmd", {"cmd": "sim_drop_ball", "u_mm": 5.0, "w_mm": -5.0})["ok"]
+            assert _post("/api/cmd", {"cmd": "sim_drop_ball", "u_mm": 5.0, "w_mm": -5.0, "height_mm": 12.0})["ok"]
 
             # Wait for RL_ACTIVE
             deadline = time.time() + 4.0
@@ -234,7 +234,11 @@ def test_sim_backend_and_http_api_end_to_end():
                     break
                 time.sleep(0.08)
             assert st["mode"] == "RL_ACTIVE", f"Expected RL_ACTIVE, got {st['mode']}"
-            time.sleep(0.5)
+            assert "sim_ball_gt_uw_mm" in st and len(st["sim_ball_gt_uw_mm"]) == 2
+            assert _post("/api/cmd", {"cmd": "sim_nudge_ball", "dv_u_mps": 0.04, "dv_w_mps": -0.03})["ok"]
+            assert _post("/api/cmd", {"cmd": "sim_camera_orbit", "d_azimuth": 15.0, "d_elevation": -4.0})["ok"]
+            assert _post("/api/cmd", {"cmd": "sim_camera_orbit", "reset": True})["ok"]
+            time.sleep(0.4)
 
             # 3. Remove virtual ball -> must auto-transition IMMEDIATELY to HOLD & record Run #1!
             assert _post("/api/cmd", {"cmd": "sim_remove_ball"})["ok"]

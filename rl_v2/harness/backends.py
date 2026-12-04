@@ -66,11 +66,11 @@ def _encode_jpg(bgr: np.ndarray, quality: int = 80) -> bytes:
 
 
 def _placeholder_jpg(title: str, subtitle: str = "", w: int = 480, h: int = 360) -> bytes:
-    img = np.full((h, w, 3), (22, 26, 34), dtype=np.uint8)
-    cv2.putText(img, title, (24, h // 2 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (210, 222, 238), 2, cv2.LINE_AA)
+    img = np.full((h, w, 3), (244, 246, 249), dtype=np.uint8)
+    cv2.putText(img, title, (28, h // 2 - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (42, 48, 58), 2, cv2.LINE_AA)
     if subtitle:
-        cv2.putText(img, subtitle, (24, h // 2 + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (140, 158, 180), 1, cv2.LINE_AA)
-    return _encode_jpg(img, quality=75)
+        cv2.putText(img, subtitle, (28, h // 2 + 24), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (110, 120, 136), 1, cv2.LINE_AA)
+    return _encode_jpg(img, quality=80)
 
 
 class _CamGrabber:
@@ -201,6 +201,9 @@ class BaseHarnessController:
             "cooldown_warn": False,
             "safety_alerts": [],
             "sim_has_ball": False,
+            "sim_ball_gt_uw_mm": [0.0, 0.0],
+            "sim_grasp_tilt_deg": 0.0,
+            "sim_torque_cap_nm": 1.348,
         }
 
     # ---- Thread-Safe Public API for HTTP Server & Tests ----
@@ -377,10 +380,21 @@ class SimHarnessBackend(BaseHarnessController):
         env.d.qvel[env.ball_vadr : env.ball_vadr + 6] = 0.0
         mujoco.mj_forward(env.m, env.d)
         self._sim_has_ball = False
+        self._trail_mm.clear()
 
-    def _spawn_ball(self, env: CN2DirectGraspEnv, u_mm: float = 0.0, w_mm: float = 0.0, speed_mps: float = 0.02) -> None:
+    def _spawn_ball(
+        self,
+        env: CN2DirectGraspEnv,
+        u_mm: float = 0.0,
+        w_mm: float = 0.0,
+        height_mm: float = 6.0,
+        speed_mps: float = 0.015,
+    ) -> None:
         c, n_ax, u_ax, w_ax = env.blade_frame()
-        pos = c + n_ax * (env.ball_radius + 0.004) + u_ax * (u_mm * 1e-3) + w_ax * (w_mm * 1e-3)
+        h_m = float(np.clip(height_mm, 2.0, 60.0)) * 1e-3
+        u_clamped = float(np.clip(u_mm, -68.0, 68.0)) * 1e-3
+        w_clamped = float(np.clip(w_mm, -68.0, 68.0)) * 1e-3
+        pos = c + n_ax * (env.ball_radius + h_m) + u_ax * u_clamped + w_ax * w_clamped
         env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = pos
         env.d.qpos[env.ball_qadr + 3 : env.ball_qadr + 7] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
         ang = float(env.rng.uniform(0.0, 2.0 * math.pi))
@@ -451,20 +465,38 @@ class SimHarnessBackend(BaseHarnessController):
                     elif cmd == "sim_drop_ball":
                         u_mm = float(pl.get("u_mm", env.rng.uniform(-16.0, 16.0)))
                         w_mm = float(pl.get("w_mm", env.rng.uniform(-16.0, 16.0)))
-                        self._spawn_ball(env, u_mm=u_mm, w_mm=w_mm, speed_mps=0.025)
-                        ok, msg = True, f"Dropped virtual ball at ({u_mm:+.0f}, {w_mm:+.0f}) mm."
+                        height_mm = float(pl.get("height_mm", 6.0))
+                        speed_mps = float(pl.get("speed_mps", 0.015))
+                        self._spawn_ball(env, u_mm=u_mm, w_mm=w_mm, height_mm=height_mm, speed_mps=speed_mps)
+                        ok, msg = True, f"已将白球放至拍面 ({u_mm:+.0f}, {w_mm:+.0f}) mm（落高 {height_mm:.0f} mm）"
                     elif cmd == "sim_nudge_ball":
                         if self._sim_has_ball:
                             _, _, u_ax, w_ax = env.blade_frame()
-                            ang = float(env.rng.uniform(0.0, 2.0 * math.pi))
-                            dv = float(pl.get("dv_mps", 0.14))
-                            env.d.qvel[env.ball_vadr : env.ball_vadr + 3] += dv * (math.cos(ang) * u_ax + math.sin(ang) * w_ax)
-                            ok, msg = True, f"Applied {dv:.2f} m/s disturbance impulse to virtual ball."
+                            if "dv_u_mps" in pl or "dv_w_mps" in pl:
+                                dv_u = float(np.clip(float(pl.get("dv_u_mps", 0.0)), -0.35, 0.35))
+                                dv_w = float(np.clip(float(pl.get("dv_w_mps", 0.0)), -0.35, 0.35))
+                                env.d.qvel[env.ball_vadr : env.ball_vadr + 3] += dv_u * u_ax + dv_w * w_ax
+                                ok, msg = True, f"已对白球施加定向弹拨 ({dv_u:+.2f}, {dv_w:+.2f}) m/s"
+                            else:
+                                ang = float(env.rng.uniform(0.0, 2.0 * math.pi))
+                                dv = float(pl.get("dv_mps", 0.14))
+                                env.d.qvel[env.ball_vadr : env.ball_vadr + 3] += dv * (math.cos(ang) * u_ax + math.sin(ang) * w_ax)
+                                ok, msg = True, f"已对白球施加 {dv:.2f} m/s 随机扰动"
                         else:
-                            ok, msg = False, "No virtual ball on paddle — click Drop Virtual Ball first."
+                            ok, msg = False, "拍面上还没有白球，请先拖动白球放到红胶皮上。"
+                    elif cmd == "sim_camera_orbit":
+                        if pl.get("reset"):
+                            cam3p.azimuth = 135.0
+                            cam3p.elevation = -22.0
+                            cam3p.distance = 0.62
+                        else:
+                            cam3p.azimuth = float((cam3p.azimuth + float(pl.get("d_azimuth", 0.0))) % 360.0)
+                            cam3p.elevation = float(np.clip(cam3p.elevation + float(pl.get("d_elevation", 0.0)), -80.0, -5.0))
+                            cam3p.distance = float(np.clip(cam3p.distance + float(pl.get("d_distance", 0.0)), 0.32, 1.15))
+                        ok, msg = True, "3D camera updated."
                     elif cmd == "sim_remove_ball":
                         self._park_ball(env)
-                        ok, msg = True, "Removed virtual ball (testing instant drop -> HOLD)."
+                        ok, msg = True, "已移走白球（验证落球立刻定住）"
                     elif cmd == "sim_randomize_grasp":
                         if self.fsm.mode == HarnessMode.RL_ACTIVE:
                             ok, msg = False, "Stop RL before randomizing simulated grasp."
@@ -552,7 +584,8 @@ class SimHarnessBackend(BaseHarnessController):
                 for _ in range(env.n_substeps):
                     mujoco.mj_step(env.m, env.d)
 
-                # Annotated wrist frame (non-occluding banner above!)
+                # Clean frame for modern Web UI (no clunky black OpenCV banner); keep banner on archived MP4
+                wrist_clean = draw_detection_overlay(wrist_bgr, det, label="", banner_above=False)
                 wrist_hud = draw_detection_overlay(
                     wrist_bgr,
                     det,
@@ -582,29 +615,19 @@ class SimHarnessBackend(BaseHarnessController):
                 if out.run_ended is not None:
                     self.recorder.end_run(out.run_ended)
 
-                # Encode MJPEG frames (wrist every tick; 3D twin at 15 Hz)
+                # Encode clean MJPEG frames (15 Hz)
                 if tick % 2 == 0:
                     ren3p.update_scene(env.d, camera=cam3p)
                     arm_bgr = cv2.cvtColor(ren3p.render(), cv2.COLOR_RGB2BGR)
-                    b3 = np.full((26, 480, 3), (18, 22, 30), dtype=np.uint8)
-                    cv2.putText(
-                        b3,
-                        f"MuJoCo 3D Twin (cap={env._torque_cap_nm:.2f}Nm | tiltDR={env._grasp_tilt_deg:.1f}deg)",
-                        (8, 18),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.48,
-                        (240, 248, 255),
-                        1,
-                        cv2.LINE_AA,
-                    )
-                    j_w = _encode_jpg(wrist_hud, 80)
-                    j_m = _encode_jpg(np.vstack([b3, arm_bgr]), 80)
+                    j_w = _encode_jpg(wrist_clean, 82)
+                    j_m = _encode_jpg(arm_bgr, 82)
                     with self._jpg_lock:
                         self._jpg_wrist = j_w
                         self._jpg_mujoco = j_m
 
                 # Update live telemetry snapshot
                 fk = self.leveler.blade_fk(q_meas_deg)
+                u_gt_m, w_gt_m, _, _ = env.ball_in_blade()
                 uw_mm = [round(float(out.ball_obs_4d[0] * BLADE_RADIUS_M * 1000.0), 1), round(float(out.ball_obs_4d[1] * BLADE_RADIUS_M * 1000.0), 1)]
                 if vis_ok:
                     self._trail_mm.append(uw_mm)
@@ -645,6 +668,9 @@ class SimHarnessBackend(BaseHarnessController):
                             "cooldown_warn": duty_s >= self.cfg.cooldown_warn_s,
                             "safety_alerts": [],
                             "sim_has_ball": self._sim_has_ball,
+                            "sim_ball_gt_uw_mm": [round(float(u_gt_m * 1000.0), 1), round(float(w_gt_m * 1000.0), 1)],
+                            "sim_grasp_tilt_deg": round(float(env._grasp_tilt_deg), 2),
+                            "sim_torque_cap_nm": round(float(env._torque_cap_nm), 2),
                         }
                     )
 
@@ -676,6 +702,9 @@ class RealHarnessBackend(BaseHarnessController):
         self._q_mirror_deg = np.rad2deg(load_nominal_ready_q_rad(cfg.cn2_config))
         self._grip_mirror_pct = 15.0
         self._ball_mirror_uw: tuple[float, float] | None = None
+        self._twin_cam_az = 135.0
+        self._twin_cam_el = -22.0
+        self._twin_cam_dist = 0.62
 
     def start(self) -> None:
         self._stop_evt.clear()
@@ -713,6 +742,9 @@ class RealHarnessBackend(BaseHarnessController):
                     q_deg = self._q_mirror_deg.copy()
                     g_pct = self._grip_mirror_pct
                     b_uw = self._ball_mirror_uw
+                    cam.azimuth = self._twin_cam_az
+                    cam.elevation = self._twin_cam_el
+                    cam.distance = self._twin_cam_dist
                 mujoco.mj_resetData(m, d)
                 d.qpos[q_adr] = np.deg2rad(q_deg)
                 # Map LeRobot 0..100% open to MuJoCo gripper angle roughly [0.05..1.6 rad]
@@ -727,9 +759,7 @@ class RealHarnessBackend(BaseHarnessController):
                 mujoco.mj_forward(m, d)
                 ren.update_scene(d, camera=cam)
                 arm_bgr = cv2.cvtColor(ren.render(), cv2.COLOR_RGB2BGR)
-                b3 = np.full((26, 480, 3), (18, 22, 30), dtype=np.uint8)
-                cv2.putText(b3, "MuJoCo Live 3D Digital Twin (Real Joint Mirror)", (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (240, 248, 255), 1, cv2.LINE_AA)
-                jpg = _encode_jpg(np.vstack([b3, arm_bgr]), 78)
+                jpg = _encode_jpg(arm_bgr, 80)
                 with self._jpg_lock:
                     self._jpg_mujoco = jpg
                 sleep_s = (1.0 / 15.0) - (time.perf_counter() - t0)
@@ -824,9 +854,21 @@ class RealHarnessBackend(BaseHarnessController):
                 while self._cmd_queue:
                     cmd, item = self._cmd_queue.popleft()
                     pl = item["payload"]
-                    if cmd == "hold" and self.fsm.torque_enabled:
-                        pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
-                    ok, msg = self._apply_common_command(cmd, pl, q_meas_deg, grip_meas_pct, leader_deg, t0, wall_s)
+                    if cmd == "sim_camera_orbit":
+                        with self._q_mirror_lock:
+                            if pl.get("reset"):
+                                self._twin_cam_az = 135.0
+                                self._twin_cam_el = -22.0
+                                self._twin_cam_dist = 0.62
+                            else:
+                                self._twin_cam_az = float((self._twin_cam_az + float(pl.get("d_azimuth", 0.0))) % 360.0)
+                                self._twin_cam_el = float(np.clip(self._twin_cam_el + float(pl.get("d_elevation", 0.0)), -80.0, -5.0))
+                                self._twin_cam_dist = float(np.clip(self._twin_cam_dist + float(pl.get("d_distance", 0.0)), 0.32, 1.15))
+                        ok, msg = True, "3D digital-twin camera updated."
+                    else:
+                        if cmd == "hold" and self.fsm.torque_enabled:
+                            pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
+                        ok, msg = self._apply_common_command(cmd, pl, q_meas_deg, grip_meas_pct, leader_deg, t0, wall_s)
                     item["res"]["ok"] = ok
                     item["res"]["msg"] = msg
                     item["evt"].set()
@@ -908,6 +950,7 @@ class RealHarnessBackend(BaseHarnessController):
                     self._ball_mirror_uw = (uw_mm[0], uw_mm[1]) if vis_ok else None
 
                 # Annotated frames & async recording
+                wrist_clean = draw_detection_overlay(wrist_bgr, det, label="", banner_above=False) if wrist_bgr is not None else None
                 wrist_hud = (
                     draw_detection_overlay(
                         wrist_bgr,
@@ -941,8 +984,8 @@ class RealHarnessBackend(BaseHarnessController):
                     self.recorder.end_run(out.run_ended)
 
                 if tick % 2 == 0:
-                    j_w = _encode_jpg(wrist_hud, 78) if wrist_hud is not None else None
-                    j_t = _encode_jpg(top_bgr, 75) if top_bgr is not None else None
+                    j_w = _encode_jpg(wrist_clean, 80) if wrist_clean is not None else None
+                    j_t = _encode_jpg(top_bgr, 78) if top_bgr is not None else None
                     with self._jpg_lock:
                         if j_w:
                             self._jpg_wrist = j_w
