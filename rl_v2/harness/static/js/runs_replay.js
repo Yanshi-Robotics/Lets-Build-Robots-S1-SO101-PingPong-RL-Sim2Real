@@ -1,11 +1,9 @@
-/** Run ledger table, H.264 video replay modal, and synchronized 4-channel SVG telemetry curves. */
-import { escHtml, fetchRunTelemetry, fetchRuns, saveRunNote, showAlert } from "./api.js";
+/** Compact RL sidebar Run history list, H.264 video replay modal, and synchronized 4-channel SVG telemetry curves. */
+import { escHtml, fetchRunTelemetry, fetchRuns, showAlert, showToast } from "./api.js";
 
 let cachedRuns = [];
 let lastRunsDigest = "";
 let activeReplayData = null;
-let activeStream = "wrist";
-let activeFilter = "all";
 let activeSpeed = 1.0;
 let rafHandle = null;
 
@@ -50,7 +48,7 @@ const CHART_SPECS = [
     key: "max_temp_c",
     title: "最高舵机温度",
     unit: "°C",
-    color: "#d9381e",
+    color: "#dc2626",
     minY: 22,
     maxY: 62,
     refs: [
@@ -63,6 +61,7 @@ const CHART_SPECS = [
 export function resetRunsCache() {
   lastRunsDigest = "";
   cachedRuns = [];
+  renderMiniRunsList();
 }
 
 export function getRunsCount() {
@@ -91,7 +90,8 @@ function updatePlayhead(tSec) {
   const frac = clamped / tMax;
   const xPx = 38 + frac * (520 - 46);
 
-  document.getElementById("replayTimeCursor").textContent = `t = ${clamped.toFixed(2)} s / ${tMax.toFixed(2)} s`;
+  const curEl = document.getElementById("replayTimeCursor");
+  if (curEl) curEl.textContent = `t = ${clamped.toFixed(2)} s / ${tMax.toFixed(2)} s`;
   document.querySelectorAll(".chart-playhead").forEach((line) => {
     line.setAttribute("x1", xPx.toFixed(1));
     line.setAttribute("x2", xPx.toFixed(1));
@@ -104,8 +104,10 @@ function updatePlayhead(tSec) {
     const v = (series.min_voltage_v || [])[idx];
     const l = (series.elbow_load_pct || [])[idx];
     const tc = (series.max_temp_c || [])[idx];
-    document.getElementById("replayCursorReadout").textContent =
-      `t=${ts[idx].toFixed(2)}s | 球距 ${d != null ? d.toFixed(1) : "--"} mm | 5V ${v != null ? v.toFixed(2) : "--"} V | 肘负载 ${l != null ? l.toFixed(1) : "--"}% | 温度 ${tc != null ? tc.toFixed(1) : "--"} °C`;
+    const rd = document.getElementById("replayCursorReadout");
+    if (rd) {
+      rd.textContent = `t=${ts[idx].toFixed(2)}s | 球距 ${d != null ? d.toFixed(1) : "--"} mm | 5V ${v != null ? v.toFixed(2) : "--"} V | 肘负载 ${l != null ? l.toFixed(1) : "--"}% | 温度 ${tc != null ? tc.toFixed(1) : "--"} °C`;
+    }
     CHART_SPECS.forEach((sp) => {
       const valEl = document.getElementById("chartVal_" + sp.key);
       const arr = series[sp.key] || [];
@@ -118,20 +120,21 @@ function updatePlayhead(tSec) {
 
 function renderCharts(data) {
   const wrap = document.getElementById("replayCharts");
+  if (!wrap) return;
   const series = data.series || {};
   const ts = series.t_s || [];
   if (!ts.length) {
-    wrap.innerHTML = `<div class="chart-card" style="text-align:center;color:var(--ink-muted);padding:18px">该 Run 无逐帧 NPZ 曲线记录</div>`;
+    wrap.innerHTML = `<div class="chart-card" style="text-align:center;color:var(--ink-muted);padding:16px">该 Run 无逐帧 NPZ 曲线记录</div>`;
     return;
   }
 
   const tMax = Math.max(0.1, ts[ts.length - 1]);
   const W = 520;
-  const H = 84;
+  const H = 80;
   const padL = 38;
   const padR = 8;
   const padT = 8;
-  const padB = 14;
+  const padB = 12;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
@@ -176,7 +179,6 @@ function renderCharts(data) {
     </div>`;
   }).join("");
 
-  // Click anywhere on any chart to seek the synchronized video
   wrap.querySelectorAll(".chart-card").forEach((card) => {
     card.addEventListener("click", (e) => {
       const svg = card.querySelector("svg");
@@ -195,12 +197,13 @@ function renderCharts(data) {
 }
 
 function loadVideoStream(runId, stream, hasWrist, hasTop) {
-  activeStream = stream;
   const btnW = document.getElementById("btnReplayWrist");
   const btnT = document.getElementById("btnReplayTop");
-  btnW.classList.toggle("active", stream === "wrist");
-  btnT.classList.toggle("active", stream === "top");
-  btnT.style.display = hasTop ? "inline-block" : "none";
+  if (btnW) btnW.classList.toggle("active", stream === "wrist");
+  if (btnT) {
+    btnT.classList.toggle("active", stream === "top");
+    btnT.style.display = hasTop ? "inline-block" : "none";
+  }
 
   const video = document.getElementById("replayVideo");
   const noVid = document.getElementById("replayNoVideo");
@@ -221,15 +224,18 @@ function loadVideoStream(runId, stream, hasWrist, hasTop) {
 
 export async function openRunReplay(runId) {
   const modal = document.getElementById("runReplayModal");
+  if (!modal) return;
   modal.style.display = "flex";
 
   const sel = document.getElementById("replayRunSelect");
-  sel.innerHTML = cachedRuns
-    .slice()
-    .reverse()
-    .map((r) => `<option value="${r.run_id}">Run #${r.run_id} · ${r.outcome} · ${Number(r.balance_s).toFixed(2)}s</option>`)
-    .join("");
-  sel.value = String(runId);
+  if (sel) {
+    sel.innerHTML = cachedRuns
+      .slice()
+      .reverse()
+      .map((r) => `<option value="${r.run_id}">Run #${r.run_id} · ${r.outcome} · ${Number(r.balance_s).toFixed(2)}s</option>`)
+      .join("");
+    sel.value = String(runId);
+  }
 
   try {
     const data = await fetchRunTelemetry(runId);
@@ -240,11 +246,9 @@ export async function openRunReplay(runId) {
       <span class="tag ${cls}">${escHtml(sum.outcome || "--")}</span>
       <span class="replay-kpi-pill">稳球 ${Number(sum.balance_s || 0).toFixed(2)} s</span>
       <span class="replay-kpi-pill">终距 ${Number(sum.final_dist_mm || 0).toFixed(1)} mm</span>
-      <span class="replay-kpi-pill">最低5V ${Number(sum.min_voltage_v || 0).toFixed(2)} V</span>
+      <span class="replay-kpi-pill">5V ${Number(sum.min_voltage_v || 0).toFixed(2)} V</span>
       <span class="replay-kpi-pill">肘负载 ${Number(sum.peak_elbow_load_pct || 0).toFixed(1)}%</span>
-      <span class="replay-kpi-pill">最高温 ${Number(sum.max_temp_c || 0).toFixed(1)} °C</span>
-      <span class="replay-kpi-pill">视觉 ${escHtml((sum.mapper_type || "--").toUpperCase())}</span>
-      ${sum.note ? `<span class="replay-kpi-pill">备注：${escHtml(sum.note)}</span>` : ""}
+      <span class="replay-kpi-pill">温度 ${Number(sum.max_temp_c || 0).toFixed(1)} °C</span>
     `;
     document.getElementById("replayReason").textContent =
       `结束原因：${sum.reason || "--"} · 帧数：${data.frames || sum.frames || 0}`;
@@ -253,13 +257,48 @@ export async function openRunReplay(runId) {
     loadVideoStream(runId, "wrist", !!data.has_wrist_mp4, !!data.has_top_mp4);
     updatePlayhead(0);
   } catch (e) {
-    showAlert(`加载 Run #${runId} 回放数据失败：${e}`);
+    showAlert(`加载 Run #${runId} 回放失败：${e}`);
   }
+}
+
+function renderMiniRunsList() {
+  const runs = cachedRuns || [];
+  const cntEl = document.getElementById("sumTotalRuns");
+  if (cntEl) cntEl.textContent = String(runs.length);
+
+  const list = document.getElementById("rlRunsMiniList");
+  if (!list) return;
+  if (!runs.length) {
+    list.innerHTML = '<div class="runs-empty">尚无记录 — 放白球上拍后自动归档视频与 5V 曲线</div>';
+    return;
+  }
+
+  list.innerHTML = runs
+    .slice()
+    .reverse()
+    .slice(0, 6)
+    .map((x) => {
+      const cls = x.outcome === "PASS_10S" ? "tag-pass" : x.outcome === "DROP" ? "tag-drop" : "tag-stop";
+      return `<div class="run-mini-item" data-replay-run="${x.run_id}">
+        <span class="mono"><strong>#${x.run_id}</strong> ${Number(x.balance_s).toFixed(2)}s</span>
+        <span class="tag ${cls}">${escHtml(x.outcome)}</span>
+        <span class="mono" style="color:var(--ink-muted)">${Number(x.min_voltage_v).toFixed(2)}V</span>
+      </div>`;
+    })
+    .join("");
+
+  list.querySelectorAll("[data-replay-run]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const rid = parseInt(row.dataset.replayRun, 10);
+      if (rid > 0) openRunReplay(rid);
+    });
+  });
 }
 
 export function initRunsReplay() {
   const modal = document.getElementById("runReplayModal");
   const video = document.getElementById("replayVideo");
+  if (!modal || !video) return;
 
   const stopRaf = () => {
     if (rafHandle != null) {
@@ -278,6 +317,17 @@ export function initRunsReplay() {
   modal.addEventListener("click", (e) => {
     if (e.target === modal) closeModal();
   });
+
+  const btnOpenAll = document.getElementById("btnOpenAllRuns");
+  if (btnOpenAll) {
+    btnOpenAll.addEventListener("click", () => {
+      if (!cachedRuns.length) {
+        showToast("尚无已归档的 Run 记录，放白球触发一次平衡后即可回放。");
+        return;
+      }
+      openRunReplay(cachedRuns[cachedRuns.length - 1].run_id);
+    });
+  }
 
   document.getElementById("replayRunSelect").addEventListener("change", (e) => {
     const rid = parseInt(e.target.value, 10);
@@ -305,16 +355,6 @@ export function initRunsReplay() {
     });
   });
 
-  document.querySelectorAll("#ledgerFilterBar button[data-run-filter]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeFilter = btn.dataset.runFilter || "all";
-      document.querySelectorAll("#ledgerFilterBar button[data-run-filter]").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
-      renderRunsTable();
-    });
-  });
-
   const syncLoop = () => {
     if (!video.paused && !video.ended) {
       updatePlayhead(video.currentTime);
@@ -331,97 +371,14 @@ export function initRunsReplay() {
   video.addEventListener("seeked", () => updatePlayhead(video.currentTime));
 }
 
-function renderRunsTable() {
-  const runs = cachedRuns || [];
-  const elTot = document.getElementById("sumTotalRuns");
-  const elPass = document.getElementById("sumPassRate");
-  const elBest = document.getElementById("sumBestSec");
-  if (elTot) elTot.textContent = String(runs.length);
-  if (elPass) {
-    if (!runs.length) elPass.textContent = "--";
-    else {
-      const pCnt = runs.filter((x) => x.outcome === "PASS_10S" || Number(x.balance_s) >= 10).length;
-      elPass.textContent = `${Math.round((pCnt / runs.length) * 100)}% (${pCnt}/${runs.length})`;
-    }
-  }
-  if (elBest) {
-    elBest.textContent = runs.length ? `${Math.max(...runs.map((x) => Number(x.balance_s || 0))).toFixed(1)} s` : "--";
-  }
-
-  const tbody = document.getElementById("runsBody");
-  if (!runs.length) {
-    tbody.innerHTML =
-      '<tr><td colspan="12" style="text-align:center;color:var(--ink-muted);padding:18px">尚无测试记录 — 持拍且 5 项准入全绿后点击「开启 RL 模式」并放上白球即可自动建档。</td></tr>';
-    return;
-  }
-
-  const filtered = runs.filter((x) => {
-    if (activeFilter === "pass") return x.outcome === "PASS_10S" || Number(x.balance_s) >= 10;
-    if (activeFilter === "drop") return x.outcome === "DROP";
-    if (activeFilter === "sim") return String(x.mode || "").toLowerCase() === "sim";
-    if (activeFilter === "real") return String(x.mode || "").toLowerCase() === "real";
-    return true;
-  });
-
-  if (!filtered.length) {
-    tbody.innerHTML =
-      '<tr><td colspan="12" style="text-align:center;color:var(--ink-muted);padding:18px">当前筛选条件下暂无 Run 记录（点击 All 查看全部）。</td></tr>';
-    return;
-  }
-
-  tbody.innerHTML = filtered
-    .slice()
-    .reverse()
-    .map((x) => {
-      const cls = x.outcome === "PASS_10S" ? "tag-pass" : x.outcome === "DROP" ? "tag-drop" : "tag-stop";
-      return `<tr class="run-row" data-run-id="${x.run_id}">
-        <td><strong>#${x.run_id}</strong></td>
-        <td style="font-family:var(--mono);color:var(--ink-secondary)">${escHtml((x.timestamp || "").slice(11))}</td>
-        <td>${escHtml(String(x.mode || "").toUpperCase())} · ${escHtml(x.mapper_type)}</td>
-        <td style="font-family:var(--mono)"><strong>${Number(x.balance_s).toFixed(2)} s</strong></td>
-        <td><span class="tag ${cls}">${escHtml(x.outcome)}</span></td>
-        <td style="font-family:var(--mono)">${Number(x.final_dist_mm).toFixed(1)} mm</td>
-        <td style="font-family:var(--mono)">${Number(x.min_voltage_v).toFixed(2)} V</td>
-        <td style="font-family:var(--mono)">${Number(x.peak_current_ma).toFixed(0)} mA</td>
-        <td style="font-family:var(--mono)">${Number(x.peak_elbow_load_pct).toFixed(1)}%</td>
-        <td style="font-family:var(--mono)">${Number(x.max_temp_c).toFixed(1)} °C</td>
-        <td><input class="note-input" data-note-run="${x.run_id}" type="text" value="${escHtml(x.note || "")}" placeholder="写备注回车" /></td>
-        <td><button class="btn btn-xs btn-violet" data-replay-run="${x.run_id}">▶ 回放</button></td>
-      </tr>`;
-    })
-    .join("");
-
-  tbody.querySelectorAll("input[data-note-run]").forEach((inp) => {
-    inp.addEventListener("click", (e) => e.stopPropagation());
-    inp.addEventListener("change", () => {
-      const rid = parseInt(inp.dataset.noteRun, 10);
-      if (rid > 0) saveRunNote(rid, inp.value);
-    });
-  });
-  tbody.querySelectorAll("button[data-replay-run]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const rid = parseInt(btn.dataset.replayRun, 10);
-      if (rid > 0) openRunReplay(rid);
-    });
-  });
-  tbody.querySelectorAll("tr.run-row").forEach((tr) => {
-    tr.addEventListener("click", () => {
-      const rid = parseInt(tr.dataset.runId, 10);
-      if (rid > 0) openRunReplay(rid);
-    });
-  });
-}
-
 export async function pollRuns() {
   try {
     const r = await fetchRuns();
-    document.getElementById("sessionPath").textContent = r.session_dir || "";
     const runs = r.runs || [];
     cachedRuns = runs;
-    const digest = runs.map((x) => `${x.run_id}:${x.note || ""}:${x.has_wrist_mp4 ? 1 : 0}`).join("|");
+    const digest = runs.map((x) => `${x.run_id}:${x.outcome}:${x.has_wrist_mp4 ? 1 : 0}`).join("|");
     if (digest === lastRunsDigest) return;
     lastRunsDigest = digest;
-    renderRunsTable();
+    renderMiniRunsList();
   } catch (_) {}
 }

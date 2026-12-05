@@ -58,14 +58,17 @@ so101-balance-harness
 
 Open **`http://127.0.0.1:8180/`** in your browser (click **`EN`** in the top-right bar or press `L` to switch to English, `T` for dark/light theme, `?` for shortcuts):
 
-1. **Unified `STANDBY` Landing**: Opens with zero serial ports, zero cameras, and zero MuJoCo threads; all downstream controls stay visibly locked.
-2. **Step 0 Mode & System Check**: Select **`SIM Sandbox`** on the right → read-only preflight validates bundled weights, runtime, and XML assets → click **Connect SIM**.
-3. **Exclusive Mode Lock**: Once connected, Step 0 collapses into a compact 1-row lock banner (`Disconnect to Switch`) and all downstream controls unlock. Direct `SIM ↔ REAL` switching is forbidden on both UI and backend (HTTP 400); click **`⏏ Disconnect`** to return to `STANDBY` first.
-4. **Balance & Replay**:
-   - Click **`🏓 Quick Grasp Ready`** (or switch to `TELEOP` and grasp the free paddle on the desk using the 6-axis Virtual Leader sliders or a physical SO-101 Leader arm).
-   - Confirm all **5/5 RL Admission Checks** turn green → click **`3 Start RL Balance`**.
-   - Drag or click on the red-rubber 2D paddle stage to drop a 40 mm ball, flick to perturb, or drag outside the rim to verify instant auto-`HOLD` on drop.
-   - Click any row in the **Run Ledger** to replay H.264 wrist video (`0.25× / 0.5× / 1×`) synchronized with 4-channel SVG telemetry curves (`dist_mm`, `5V min voltage`, `elbow load %`, `max temp °C`).
+Open **`http://127.0.0.1:8180/`** (zero-scroll `100dvh` studio workbench; click the top-right **`?`** button for the full usage guide, **`EN / 中文`** switch, and Light/Dark theme):
+
+1. **Step 1 · `Select Mode` (Standby)**: Opens with zero serial ports, zero cameras, and zero MuJoCo threads. The left workspace hosts MuJoCo 3D, Wrist Cam, **Vision-Only Radar**, and the **5V Motor Telemetry & Pose Dashboard**; the right sidebar shows only `SIM` / `REAL` selection and read-only preflight.
+2. **Step 2 · `Prepare Mode` (Grasp & Position → Auto RL)**: Arm starts at `REST` with only Prepare controls visible (`HOLD / TELEOP`, leader alignment, SIM Quick Grasp / virtual sliders, Cartesian nudge & `⚖️ Auto-Level`). Once all 5 safety gates pass (grasped, 5-frame red rubber, tilt `≤ 6°`, height `≥ 140 mm`, healthy 5V/temp) and stay steady for **`0.8 s`**, the workbench **automatically transitions into `RL Mode`** with zero manual RL clicks.
+3. **Step 3 · `RL Mode` (Locked Pose · 3D Ball Drag · Auto-Rearm Loop)**: All pose adjustments are locked on UI and backend (HTTP 400).
+   - **SIM**: Drag the 40 mm ball token straight onto the **MuJoCo 3D paddle** (or pick/reposition the ball directly in 3D view). The Vision Radar reflects **only the vision detector output** (decoupled from MuJoCo ground truth).
+   - **REAL**: Wrist viewport streams the real V4L2 camera while MuJoCo mirrors real joints as a 3D digital twin (simulated drops disabled); gently place a real ball on the blade.
+   - Ball drop freezes instantly to `HOLD`, archives H.264 video + 4-channel SVG telemetry curves, and automatically re-arms to `RL_ARMED` after **`1.5 s`** on a clean empty blade.
+4. **Persistent Bottom Safety Footer (Every Mode)**:
+   - **`🛑 Emergency Stop`** (`Space`): `<35 ms` immediate freeze with **Resume** or **Disconnect & Torque OFF**.
+   - **`⏹ Stop & Finish`**: **Return to REST** (Alice Harness 3-waypoint anti-scrape smooth retract) or **Disconnect & Torque OFF** back to `Select Mode`.
 
 ---
 

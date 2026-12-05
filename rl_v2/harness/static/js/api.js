@@ -1,6 +1,6 @@
-/** Shared HTTP client, command dispatch, alert banner, toast feedback, and formatting utilities. */
+/** Shared HTTP client, command dispatch, floating toast notifications, and formatting utilities. */
 
-export const JOINT_SHORT = ["肩转 Pan", "肩抬 Lift", "肘屈 Elbow", "腕俯 Wrist", "腕转 Roll", "夹爪 Grip"];
+export const JOINT_SHORT = ["F1 肩转", "F2 肩抬", "F3 肘屈", "F4 腕俯", "F5 腕转", "F6 夹爪"];
 
 export function escHtml(s) {
   return String(s == null ? "" : s)
@@ -17,19 +17,6 @@ export function fmtMMSS(sec) {
   return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
 }
 
-export function showAlert(msg) {
-  const b = document.getElementById("alertBar");
-  if (!b) return;
-  b.textContent = "⚠️ " + msg;
-  b.style.display = "block";
-}
-
-export function hideAlert() {
-  const b = document.getElementById("alertBar");
-  if (!b) return;
-  b.style.display = "none";
-}
-
 export function showToast(msg, kind = "info") {
   const stack = document.getElementById("toastStack");
   if (!stack || !msg) return;
@@ -43,10 +30,18 @@ export function showToast(msg, kind = "info") {
   setTimeout(() => {
     el.classList.add("fade-out");
     setTimeout(() => el.remove(), 220);
-  }, 2400);
+  }, kind === "err" ? 3600 : 2300);
 }
 
-export async function sendCmd(cmd, extra = {}, { toast = false } = {}) {
+export function showAlert(msg) {
+  showToast("⚠️ " + msg, "err");
+}
+
+export function hideAlert() {
+  // Zero top alert bar in Workbench v3; transient errors auto-dismiss as toasts.
+}
+
+export async function sendCmd(cmd, extra = {}, { toast = false, silent = false } = {}) {
   try {
     const res = await fetch("/api/cmd", {
       method: "POST",
@@ -55,14 +50,33 @@ export async function sendCmd(cmd, extra = {}, { toast = false } = {}) {
     });
     const data = await res.json();
     if (!data.ok) {
-      showAlert(data.msg || "命令被后端门控拒绝");
-    } else {
-      hideAlert();
-      if (toast && data.msg) showToast(data.msg, "ok");
+      if (!silent) showAlert(data.msg || "命令被后端门控拒绝");
+    } else if (toast && data.msg) {
+      showToast(data.msg, "ok");
     }
     return data;
   } catch (e) {
-    showAlert("通信异常: " + e);
+    if (!silent) showAlert("通信异常: " + e);
+    return { ok: false };
+  }
+}
+
+export async function disconnectTorqueOff(handSupported = false) {
+  try {
+    const res = await fetch("/api/disconnect_torque_off", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hand_supported: !!handSupported }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showAlert(data.msg || "断开卸力失败");
+    } else if (data.msg) {
+      showToast(data.msg, "ok");
+    }
+    return data;
+  } catch (e) {
+    showAlert("断开卸力通信异常: " + e);
     return { ok: false };
   }
 }
@@ -95,8 +109,6 @@ export function reconnectStreams() {
   const ts = Date.now();
   const w = document.getElementById("imgWrist");
   const m = document.getElementById("imgMujoco");
-  const t = document.getElementById("imgTop");
   if (w) w.src = "/stream/wrist?t=" + ts;
   if (m) m.src = "/stream/mujoco?t=" + ts;
-  if (t) t.src = "/stream/top?t=" + ts;
 }

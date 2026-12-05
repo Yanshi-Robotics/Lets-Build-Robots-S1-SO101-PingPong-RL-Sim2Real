@@ -5,7 +5,7 @@
 2. **双种子 PPO 训练与消融**（`ppo_v2.py`、`train_ppo_v2.py`、Colab L4 无头编排 `colab_cli_runner.py`、`build_colab_notebook.py`）
 3. **双路线红胶皮归一化视觉映射器**（`estimator_v2.py`：`Poly2Mapper` 14 参数零延迟 + `EstimatorV2` 40k 3 帧 MLP）
 4. **内置冻结权重与 HF 同步工具**（`weights/` + `weights_cli.py`）
-5. **交互式 Sim & Real 平衡测试台（UI v2）**（`harness/`：零外部 CDN 的本地 Web 工作台 `http://127.0.0.1:8180`）
+5. **交互式 Sim & Real 平衡测试台（Workbench UI v3）**（`harness/`：`100vh` 零滚动单屏工作台、`Select → Prepare → RL` 自动状态机、MuJoCo 3D 直接拖球与 Alice 防刮桌回 REST，`http://127.0.0.1:8180`）
 
 ---
 

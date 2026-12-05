@@ -235,7 +235,7 @@ def test_sim_backend_and_http_api_end_to_end():
                     break
                 time.sleep(0.1)
             assert st["mode"] == "HOLD"
-            assert b"SO-101 5V RL Ping-Pong Test Harness" in _get("/")
+            assert b"SO-101 5V RL Ping-Pong Workbench" in _get("/")
             assert b":root" in _get("/static/css/studio.css")
             assert b"bootstrap" in _get("/static/js/main.js")
             # Static path traversal must be strictly rejected
@@ -730,28 +730,25 @@ def test_sim_rest_startup_and_leader_paddle_grasp_flow():
                 time.sleep(0.08)
             assert st["mode"] == "RL_ACTIVE", f"Expected RL_ACTIVE after manual grasp & drop, got {st['mode']}"
 
-            # 5. Stop RL -> TELEOP -> open gripper trigger (>62%) -> release paddle back onto desk!
-            assert _post("/api/cmd", {"cmd": "hold"})["ok"]
-            assert _post("/api/cmd", {"cmd": "sim_align_leader"})["ok"]
-            assert _post("/api/cmd", {"cmd": "teleop"})["ok"]
-            assert _post("/api/cmd", {"cmd": "sim_teleop_pose", "grip_pct": 85.0})["ok"]
-            deadline = time.time() + 2.5
-            while time.time() < deadline:
-                st = json.loads(_get("/api/state"))
-                if not st["sim_paddle_grasped"]:
-                    break
-                time.sleep(0.08)
-            assert st["sim_paddle_grasped"] is False
+            # 5. In RL Mode, pose adjustments (TELEOP / Cartesian) are strictly locked (HTTP 400);
+            #    exiting via Stop & Finish -> Return to REST smoothly places paddle on desk and retracts!
+            code_tel, res_tel = _post_status("/api/cmd", {"cmd": "teleop"})
+            assert code_tel == 400 and not res_tel["ok"]
+            code_cart, res_cart = _post_status("/api/cmd", {"cmd": "cartesian_nudge", "dz_mm": 5.0})
+            assert code_cart == 400 and not res_cart["ok"]
 
-            # 6. Quick reset back to REST
-            assert _post("/api/cmd", {"cmd": "sim_reset_rest"})["ok"]
-            deadline = time.time() + 1.5
+            assert _post("/api/cmd", {"cmd": "return_to_rest"})["ok"]
+            deadline = time.time() + 12.0
             while time.time() < deadline:
                 st = json.loads(_get("/api/state"))
-                if st["mode"] == "HOLD":
+                if (not st["retract_state"]["active"]) and (not st["sim_paddle_grasped"]) and st["workflow_stage"] == "prepare":
                     break
-                time.sleep(0.05)
-            assert st["mode"] == "HOLD" and st["sim_paddle_grasped"] is False
+                time.sleep(0.10)
+            assert st["retract_state"]["active"] is False
+            assert st["sim_paddle_grasped"] is False
+            assert st["workflow_stage"] == "prepare" and st["mode"] == "HOLD"
+            q_end = np.array(st["q_deg"], dtype=np.float64)
+            assert float(np.max(np.abs(q_end - np.array(SIM_REST_Q_DEG)))) < 8.0
         finally:
             srv.shutdown()
             srv.server_close()
@@ -1086,7 +1083,14 @@ def test_sim_camera_presets_and_i18n_static_assets() -> None:
 
             with urllib.request.urlopen(f"{base}/", timeout=3.0) as r:
                 html = r.read().decode("utf-8")
-                assert "camPresetBar" in html and "miniHealthStrip" in html and "shortcutsModal" in html
+                assert (
+                    "camPresetBar" in html
+                    and "workflowRail" in html
+                    and "helpModal" in html
+                    and "motorDashCard" in html
+                    and "btnEstopFooter" in html
+                    and "btnStopEndFooter" in html
+                )
 
             for preset in ("top", "side", "front", "default"):
                 req = urllib.request.Request(
@@ -1135,3 +1139,228 @@ def test_launcher_python_discovery_priority() -> None:
         assert mod.detect_mujoco_gl(str(repo_py), platform="darwin", env={}) is None
         assert mod.detect_mujoco_gl(str(repo_py), platform="win32", env={}) is None
         assert mod.detect_mujoco_gl(str(repo_py), platform="darwin", env={"MUJOCO_GL": "glfw"}) == "glfw"
+
+
+def test_sim_skybox_high_angle_white_ball_detection() -> None:
+    """Bug #3 regression guard: dark slate skybox eliminates white-ball/sky fusion even at elevated/tilted angles."""
+    from rl_v2.harness.backends import _InteractiveSimWorld
+
+    cfg = HarnessConfig(mode="sim")
+    world = _InteractiveSimWorld(cfg.sim_scene_xml, cfg.cn2_config, seed=42)
+    try:
+        world.reset_to_ready_grasped()
+        # Replicate elevated forward-tilted user pose where sky fills upper wrist viewport behind the ball
+        q_high = np.array([-8.0, -32.0, 26.0, 22.0, -85.0], dtype=np.float64)
+        world.snap_arm_to_deg(q_high, 12.0)
+        world.spawn_ball_on_blade(u_mm=0.0, w_mm=20.0, height_mm=4.0, speed_mps=0.0)
+        bgr = world.render_wrist_bgr()
+        det = detect_white_ball_on_blade(bgr)
+        assert det.blade_found is True, "Red blade not detected at elevated angle"
+        assert det.ball_found is True, f"White ball fused with skybox! (score={det.ball_score})"
+        assert det.ball_score >= 0.35
+    finally:
+        world.close()
+
+
+def test_prepare_auto_enters_rl_and_scheme_b_auto_rearm() -> None:
+    """Verify automatic Prepare -> RL transition (zero manual RL click), RL pose lock, and Scheme B 1.5s auto-rearm."""
+    wdir = resolve_default_weights_dir()
+    if not (wdir / "controller_v2.pt").exists():
+        pytest.skip("Frozen controller_v2.pt not present")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = HarnessConfig(
+            mode="sim",
+            weights_dir=wdir,
+            session_dir=Path(tmp) / "auto_rl_test",
+            leader_port="",
+            sim_start_pose="rest",
+            sag_cal_s=0.15,
+            arm_consec_frames=3,
+            lost_drop_frames=4,
+            prepare_auto_rl_hold_s=0.35,
+            rl_auto_rearm_cooldown_s=0.45,
+            sim_dr_scale=0.0,
+        )
+        backend = SimHarnessBackend(cfg)
+        backend.start()
+        try:
+            assert backend.ready_evt.wait(timeout=6.0)
+            st = backend.get_snapshot()
+            assert st["workflow_stage"] == "prepare"
+
+            # Quick grasp to Ready in Prepare -> do NOT call run_rl -> must auto-enter RL Mode!
+            assert backend.enqueue_command("sim_quick_grasp_ready")["ok"]
+            deadline = time.time() + 4.0
+            while time.time() < deadline:
+                st = backend.get_snapshot()
+                if st["workflow_stage"] == "rl" and st["mode"] == "RL_ARMED" and st["sag_cal_progress"] >= 1.0:
+                    break
+                time.sleep(0.06)
+            assert st["workflow_stage"] == "rl" and st["mode"] == "RL_ARMED", f"Auto Prepare->RL failed: {st['event_msg']}"
+
+            # Pose adjustment commands strictly blocked inside RL Mode!
+            assert backend.enqueue_command("teleop")["ok"] is False
+            assert backend.enqueue_command("cartesian_nudge", {"dz_mm": 5.0})["ok"] is False
+            assert backend.enqueue_command("sim_reset_rest")["ok"] is False
+
+            # Drop ball -> RL_ACTIVE -> Remove ball -> immediate HOLD + Run #1 -> clean empty blade auto-rearms!
+            assert backend.enqueue_command("sim_drop_ball", {"u_mm": 0.0, "w_mm": 0.0, "height_mm": 6.0})["ok"]
+            deadline = time.time() + 3.0
+            while time.time() < deadline:
+                st = backend.get_snapshot()
+                if st["mode"] == "RL_ACTIVE":
+                    break
+                time.sleep(0.05)
+            assert st["mode"] == "RL_ACTIVE"
+            time.sleep(0.25)
+
+            assert backend.enqueue_command("sim_remove_ball")["ok"]
+            deadline = time.time() + 2.5
+            while time.time() < deadline:
+                st = backend.get_snapshot()
+                if st["mode"] == "HOLD" and len(backend.list_runs()) == 1:
+                    break
+                time.sleep(0.05)
+            assert st["mode"] == "HOLD" and st["workflow_stage"] == "rl" and st["rl_substate"] == "cooldown_hold"
+            assert len(backend.list_runs()) == 1
+
+            # Wait for Scheme B automatic re-arm back to RL_ARMED!
+            deadline = time.time() + 3.0
+            while time.time() < deadline:
+                st = backend.get_snapshot()
+                if st["mode"] == "RL_ARMED" and st["rl_substate"] == "armed":
+                    break
+                time.sleep(0.05)
+            assert st["mode"] == "RL_ARMED" and st["rl_substate"] == "armed"
+
+            # Second drop immediately triggers Run #2 without leaving RL Mode!
+            assert backend.enqueue_command("sim_drop_ball", {"u_mm": 4.0, "w_mm": -4.0, "height_mm": 6.0})["ok"]
+            deadline = time.time() + 3.0
+            while time.time() < deadline:
+                st = backend.get_snapshot()
+                if st["mode"] == "RL_ACTIVE":
+                    break
+                time.sleep(0.05)
+            assert st["mode"] == "RL_ACTIVE"
+        finally:
+            backend.stop()
+
+
+def test_3d_raycast_ball_drag_and_vision_only_separation() -> None:
+    """Verify exact MuJoCo 3D raycast drag/drop onto paddle center and off-paddle removal."""
+    from rl_v2.harness.backends import _InteractiveSimWorld
+
+    cfg = HarnessConfig(mode="sim")
+    world = _InteractiveSimWorld(cfg.sim_scene_xml, cfg.cn2_config, seed=77)
+    try:
+        world.reset_to_ready_grasped()
+        world.render_3d_bgr()
+        c, n_ax, _, _ = world.blade_frame()
+        target_pt = c + n_ax * (world.ball_radius + 0.016)
+        px = world.project_world_to_pixel(target_pt)
+        assert px is not None
+        nx = px[0] / float(world.ren_3d.width)
+        ny = px[1] / float(world.ren_3d.height)
+
+        hit = world.raycast_to_blade_plane(nx, ny, hover_height_mm=16.0)
+        assert hit["hit"] is True and hit["on_blade"] is True
+        assert abs(hit["u_mm"]) < 4.0 and abs(hit["w_mm"]) < 4.0
+
+        # Spawn ball at projected center -> verify 3D pick ray hits ball & wrist vision detects it!
+        world.spawn_ball_on_blade(u_mm=hit["u_mm"], w_mm=hit["w_mm"], height_mm=4.0, speed_mps=0.0)
+        world.render_3d_bgr()
+        assert world.raycast_hit_ball(nx, ny) is True
+        det = detect_white_ball_on_blade(world.render_wrist_bgr())
+        assert det.blade_found and det.ball_found
+
+        # Corner ray misses blade cleanly
+        miss = world.raycast_to_blade_plane(0.02, 0.02, hover_height_mm=16.0)
+        assert miss["on_blade"] is False
+    finally:
+        world.close()
+
+
+def test_estop_resume_and_system0_return_to_rest_retract() -> None:
+    """Verify Alice System 0 3-waypoint anti-scrape retract invariants + E-Stop/Resume + disconnect_torque_off."""
+    from rl_v2.harness.retract import RetractConfig, System0RetractPlanner
+
+    # 1. Pure unit test of System0RetractPlanner waypoints, <=1.2 deg/tick cap, and shoulder-lag abort
+    planner = System0RetractPlanner(RetractConfig())
+    q_cur = np.array([25.0, -25.0, 40.0, 55.0, -85.0], dtype=np.float64)
+    planner.start(q_cur, 15.0, is_sim_holding_paddle=False, open_gripper_first=True)
+    q_sim = q_cur.copy()
+    g_sim = 15.0
+    reached = False
+    for _ in range(400):
+        rt = planner.step(q_sim, g_sim)
+        assert float(np.max(np.abs(rt.q_target_deg - q_sim))) <= 1.25
+        q_sim = rt.q_target_deg.copy()
+        g_sim = rt.grip_target_pct
+        if rt.done:
+            reached = rt.reached_rest
+            break
+    assert reached is True
+    assert "s1_lift" in planner._phases_executed
+    assert "s3_hover_rest" in planner._phases_executed
+    assert "s4_touchdown" in planner._phases_executed
+    assert float(np.max(np.abs(q_sim - np.array(SIM_REST_Q_DEG)))) < 2.0
+
+    # Shoulder lag safety barrier aborts instead of scraping desk
+    planner_lag = System0RetractPlanner(RetractConfig(settle_max_ticks=5))
+    planner_lag.start(np.array([0.0, -30.0, 35.0, 50.0, -85.0]), 70.0)
+    aborted = False
+    for _ in range(300):
+        # Simulate stuck shoulder at -70 deg (> -101 + 6 deg) while commanding hover
+        rt = planner_lag.step(np.array([0.0, -70.0, 96.0, 25.0, -85.0]), 70.0)
+        if rt.aborted:
+            aborted = True
+            assert rt.reason == "shoulder_lag_hold"
+            break
+    assert aborted is True
+
+    # 2. Live SessionManager E-Stop -> Resume -> Disconnect & Torque OFF -> Select Mode
+    wdir = resolve_default_weights_dir()
+    if not (wdir / "controller_v2.pt").exists():
+        pytest.skip("Frozen controller_v2.pt not present")
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = HarnessConfig(
+            mode="standby",
+            weights_dir=wdir,
+            session_dir=Path(tmp) / "estop_sess",
+            leader_port="",
+            prepare_auto_rl_hold_s=0.30,
+            rl_auto_rearm_cooldown_s=0.40,
+            sim_dr_scale=0.0,
+        )
+        mgr = HarnessSessionManager(cfg)
+        mgr.start()
+        try:
+            assert mgr.get_snapshot()["workflow_stage"] == "select_mode"
+            assert mgr.connect_mode("sim")["ok"]
+            assert mgr.enqueue_command("sim_quick_grasp_ready")["ok"]
+
+            # Wait until auto-transitioned into RL Mode
+            deadline = time.time() + 4.0
+            while time.time() < deadline:
+                st = mgr.get_snapshot()
+                if st["workflow_stage"] == "rl":
+                    break
+                time.sleep(0.05)
+            assert mgr.get_snapshot()["workflow_stage"] == "rl"
+
+            # Trigger E-Stop -> locks estop_active & HOLD -> Resume returns cleanly to RL cooldown!
+            assert mgr.enqueue_command("estop")["ok"]
+            st_e = mgr.get_snapshot()
+            assert st_e["estop_active"] is True and st_e["mode"] == "HOLD"
+            assert mgr.enqueue_command("estop_resume")["ok"]
+            st_r = mgr.get_snapshot()
+            assert st_r["estop_active"] is False and st_r["workflow_stage"] == "rl"
+
+            # Disconnect & Torque OFF returns cleanly to Select Mode
+            res_off = mgr.disconnect_and_torque_off(hand_supported=True)
+            assert res_off["ok"] is True
+            assert mgr.get_snapshot()["workflow_stage"] == "select_mode"
+            assert mgr.get_snapshot()["connected"] is False
+        finally:
+            mgr.stop()
