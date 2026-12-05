@@ -286,6 +286,14 @@ class HarnessRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "msg": "当前实例不支持断开连接。"}, status=400)
             return
 
+        if path == "/api/disconnect_torque_off":
+            if hasattr(srv.controller, "disconnect_and_torque_off"):
+                res = srv.controller.disconnect_and_torque_off(hand_supported=bool(body.get("hand_supported", False)))
+                self._send_json(res, status=200 if res.get("ok") else 400)
+            else:
+                self._send_json({"ok": False, "msg": "当前实例不支持断开并卸力。"}, status=400)
+            return
+
         if path == "/api/hardware_config":
             if hasattr(srv.controller, "update_hardware_config"):
                 res = srv.controller.update_hardware_config(body)

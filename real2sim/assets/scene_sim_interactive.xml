@@ -147,7 +147,8 @@
   </worldbody>
 
   <asset>
-    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.82 0.87 0.93" rgb2="0.95 0.96 0.98" width="512" height="512" />
+    <!-- Matte slate-blue studio skybox (V <= 87) so 40 mm white ping-pong ball NEVER fuses with bright sky in wrist cam -->
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.24 0.28 0.34" rgb2="0.14 0.17 0.22" width="512" height="512" />
     <texture name="studio_grid" type="2d" builtin="checker" rgb1="0.46 0.50 0.56" rgb2="0.43 0.47 0.53" width="512" height="512" />
     <material name="studio_mat" texture="studio_grid" texrepeat="28 28" reflectance="0.03" roughness="0.86" specular="0.05" />
     <material name="pad_mat" rgba="0.25 0.30 0.36 1.0" roughness="0.90" specular="0.04" />

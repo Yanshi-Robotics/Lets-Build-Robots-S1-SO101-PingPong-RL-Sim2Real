@@ -38,6 +38,10 @@ class CapabilityInput:
     # 5 V Power & thermal
     min_voltage_v: float = 5.0
     max_temp_c: float = 30.0
+    # 3-Step Workflow & Safety Locks (Phase 3)
+    workflow_stage: str = "prepare"  # "select_mode" | "prepare" | "rl"
+    estop_active: bool = False
+    retract_active: bool = False
 
 
 @dataclass
@@ -97,6 +101,12 @@ def evaluate_capabilities(inp: CapabilityInput, cfg: HarnessConfig) -> Capabilit
 
     # ---- 1. TELEOP Gate ----
     teleop_blockers: list[str] = []
+    if inp.estop_active:
+        teleop_blockers.append("紧急停止已激活，请先点击「恢复」解除急停")
+    if inp.retract_active:
+        teleop_blockers.append("正在平滑回 REST 位姿中，暂不可切换遥操")
+    if inp.workflow_stage == "rl":
+        teleop_blockers.append("当前处于 RL 模式，姿态已锁定不可调整（如需重新定位请点「停止并结束」）")
     if inp.dry_run:
         teleop_blockers.append("当前为只读体检模式 (Dry-Run)，禁止驱动电机遥操")
     if inp.hw_fault:
@@ -113,8 +123,14 @@ def evaluate_capabilities(inp: CapabilityInput, cfg: HarnessConfig) -> Capabilit
         )
     can_teleop = len(teleop_blockers) == 0
 
-    # ---- 2. Cartesian Micro-Nudge Gate (HOLD-only) ----
+    # ---- 2. Cartesian Micro-Nudge Gate (HOLD-only in Prepare Mode) ----
     cartesian_blockers: list[str] = []
+    if inp.estop_active:
+        cartesian_blockers.append("紧急停止已激活，请先点击「恢复」解除急停")
+    if inp.retract_active:
+        cartesian_blockers.append("正在平滑回 REST 位姿中，暂不可笛卡尔微调")
+    if inp.workflow_stage == "rl":
+        cartesian_blockers.append("当前处于 RL 模式，姿态已锁定不可调整（如需重新定位请点「停止并结束」）")
     if inp.dry_run:
         cartesian_blockers.append("当前为只读体检模式 (Dry-Run)，禁止笛卡尔运动")
     if inp.hw_fault:
@@ -146,15 +162,23 @@ def evaluate_capabilities(inp: CapabilityInput, cfg: HarnessConfig) -> Capabilit
     rl_blockers: list[str] = []
     checks: list[ReadinessCheck] = []
 
-    # Check 4.1: HOLD + Torque + Non-dry-run + No HW fault
+    # Check 4.1: HOLD + Torque + Non-dry-run + No HW fault + Not E-Stopped/Retracting
     hold_ok = (
         (not inp.dry_run)
         and (not inp.hw_fault)
+        and (not inp.estop_active)
+        and (not inp.retract_active)
         and (inp.mode == HarnessMode.HOLD)
         and bool(inp.torque_enabled)
     )
     if hold_ok:
         hold_detail = "HOLD 定住 · 力矩已上电"
+    elif inp.estop_active:
+        hold_detail = "急停锁存中"
+        rl_blockers.append("紧急停止已激活，请先点击「恢复」")
+    elif inp.retract_active:
+        hold_detail = "正在回 REST"
+        rl_blockers.append("正在平滑回 REST 位姿中")
     elif inp.dry_run:
         hold_detail = "只读体检 (Dry-Run) 禁止 RL"
         rl_blockers.append("当前为只读体检模式 (Dry-Run)，禁止启动 RL")

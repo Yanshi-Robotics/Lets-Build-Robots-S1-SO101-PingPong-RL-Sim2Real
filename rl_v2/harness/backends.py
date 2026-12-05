@@ -54,6 +54,7 @@ from rl_v2.harness.cartesian_ik import CartesianLeveler
 from rl_v2.harness.config import HarnessConfig, SIM_REST_GRIP_PCT, SIM_REST_Q_DEG
 from rl_v2.harness.preflight import auto_discover_calibration_dir, auto_discover_cameras_json
 from rl_v2.harness.recorder import AsyncRunRecorder
+from rl_v2.harness.retract import System0RetractPlanner
 from rl_v2.harness.state_machine import BalanceHarnessFSM, HarnessMode, StepInput, compute_leader_alignment
 from rl_v2.harness.vision_diag import compute_wrist_vision_diag, empty_vision_diag
 from rl_v2.ppo_v2 import controller_action_v2, load_controller_v2
@@ -199,9 +200,31 @@ class BaseHarnessController:
         self._hw_fault: bool = False
         self._hw_fault_msg: str = ""
         self._last_vision_diag: dict[str, Any] = empty_vision_diag()
+
+        # Phase 3: 3-step workflow supervisor, E-Stop latch, Scheme-B auto-rearm & System0 Return-to-Rest
+        self._workflow_stage: str = "prepare"  # "prepare" | "rl"
+        self._rl_substate: str = ""  # "" | "sag_cal" | "armed" | "active" | "cooldown_hold" | "safety_locked"
+        self._prepare_stable_s: float = 0.0
+        self._rl_rearm_clear_s: float = 0.0
+        self._rl_safety_locked: bool = False
+        self._estop_active: bool = False
+        self._estop_return_stage: str = "prepare"
+        self._retract = System0RetractPlanner()
+        self._retract_torque_off_on_done: bool = False
+
         self._snapshot: dict[str, Any] = {
             "mode": HarnessMode.IDLE.value,
             "backend": cfg.mode,
+            "workflow_stage": "prepare",
+            "rl_substate": "",
+            "prepare_auto_rl_progress": 0.0,
+            "prepare_auto_rl_hold_s": float(cfg.prepare_auto_rl_hold_s),
+            "rl_rearm_progress": 0.0,
+            "rl_rearm_cooldown_s": float(cfg.rl_auto_rearm_cooldown_s),
+            "estop_active": False,
+            "estop_return_stage": "prepare",
+            "retract_state": self._retract.status_dict(),
+            "sim_dragging_ball_3d": False,
             "connected": True,
             "can_disconnect": False,
             "can_select_mode": False,
@@ -352,10 +375,153 @@ class BaseHarnessController:
         now_s: float,
         wall_s: float,
     ) -> tuple[bool, str, list[str]]:
+        if cmd == "estop":
+            self._retract.cancel("紧急停止已触发，中止回 REST 并原地定住")
+            self._retract_torque_off_on_done = False
+            self._ramp_queue.clear()
+            if not self._estop_active:
+                self._estop_return_stage = self._workflow_stage
+            self._estop_active = True
+            self._prepare_stable_s = 0.0
+            self._rl_rearm_clear_s = 0.0
+            if (not self.cfg.dry_run) and (not self._hw_fault):
+                q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
+                self.fsm.enter_hold(
+                    q_lock,
+                    grip_cur_pct,
+                    now_s=now_s,
+                    wall_s=wall_s,
+                    reason="🛑 紧急停止 (E-Stop) · 已原地定住",
+                    outcome_if_rl="MANUAL_STOP",
+                )
+            msg = "🛑 已触发紧急停止：机械臂已原地定住，请选择「恢复运行」或「断开并卸力」。"
+            with self._state_lock:
+                self._snapshot["estop_active"] = True
+                self._snapshot["estop_return_stage"] = self._estop_return_stage
+                self._snapshot["mode"] = self.fsm.mode.value
+                self._snapshot["retract_state"] = self._retract.status_dict()
+                self._snapshot["can_teleop"] = False
+                self._snapshot["can_cartesian"] = False
+                self._snapshot["cartesian_allowed"] = False
+                self._snapshot["can_level"] = False
+                self._snapshot["can_run_rl"] = False
+                self._snapshot["event_msg"] = msg
+            return True, msg, []
+
+        if cmd == "estop_resume":
+            if not self._estop_active:
+                return True, "当前未处于紧急停止状态。", []
+            if self._hw_fault:
+                m = f"硬件通信异常（{self._hw_fault_msg or '串口断连'}），无法恢复运行，请先断开检查硬件。"
+                return False, m, [m]
+            self._estop_active = False
+            self._rl_safety_locked = False
+            self._prepare_stable_s = 0.0
+            self._rl_rearm_clear_s = 0.0
+            checks_by_key = {c.key: c.ok for c in caps.rl_readiness_checks}
+            can_resume_rl = (
+                self._estop_return_stage == "rl"
+                and (not self.cfg.dry_run)
+                and self.fsm.mode == HarnessMode.HOLD
+                and self.fsm.torque_enabled
+                and checks_by_key.get("paddle_grasped", False)
+                and checks_by_key.get("blade_visible", False)
+                and checks_by_key.get("safe_pose", False)
+                and checks_by_key.get("power_thermal", False)
+            )
+            if can_resume_rl:
+                self._workflow_stage = "rl"
+                self._rl_substate = "cooldown_hold"
+                msg = "▶ 已解除急停并恢复 RL 模式（空拍稳定 1.5 s 后将自动进入待球就绪）。"
+            else:
+                self._workflow_stage = "prepare"
+                self._rl_substate = ""
+                if self._estop_return_stage == "rl":
+                    msg = "▶ 已解除急停：当前位姿/视觉未满足 RL 准入，已安全返回 Prepare 模式 (HOLD)。"
+                else:
+                    msg = "▶ 已解除急停，恢复至 Prepare 模式 (HOLD)。"
+            self.fsm._last_event = msg
+            with self._state_lock:
+                self._snapshot["estop_active"] = False
+                self._snapshot["workflow_stage"] = self._workflow_stage
+                self._snapshot["rl_substate"] = self._rl_substate
+                self._snapshot["event_msg"] = msg
+            return True, msg, []
+
+        if cmd == "return_to_rest":
+            if self.cfg.dry_run:
+                m = "当前为只读体检模式 (Dry-Run)，禁止驱动电机回 REST。"
+                return False, m, [m]
+            if self._hw_fault:
+                m = f"硬件通信异常（{self._hw_fault_msg or '串口断连'}），禁止执行回 REST。"
+                return False, m, [m]
+            is_sim = self.cfg.mode == "sim"
+            if (not is_sim) and caps.paddle_grasped and (not bool(payload.get("paddle_removed", False))):
+                m = "真机当前仍夹持球拍！请先单手取下球拍并勾选「我已取下球拍」后再执行回 REST。"
+                return False, m, [m]
+            self._ramp_queue.clear()
+            self._estop_active = False
+            self._rl_safety_locked = False
+            self._prepare_stable_s = 0.0
+            self._rl_rearm_clear_s = 0.0
+            q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
+            self.fsm.enter_hold(
+                q_lock,
+                grip_cur_pct,
+                now_s=now_s,
+                wall_s=wall_s,
+                reason="正在执行防刮桌 3 航点平滑回 REST...",
+                outcome_if_rl="MANUAL_STOP",
+            )
+            self._workflow_stage = "prepare"
+            self._rl_substate = ""
+            is_sim_holding = bool(payload.get("_sim_paddle_grasped", False)) if is_sim else False
+            self._retract.start(
+                q_cur_deg,
+                grip_cur_pct,
+                is_sim_holding_paddle=is_sim_holding,
+                open_gripper_first=(not is_sim),
+            )
+            self._retract_torque_off_on_done = (not is_sim) and bool(payload.get("torque_off_on_done", True))
+            msg = "🏠 已启动防刮桌 3 航点平滑回 REST 位姿（可随时按紧急停止中止）..."
+            with self._state_lock:
+                self._snapshot["workflow_stage"] = "prepare"
+                self._snapshot["rl_substate"] = ""
+                self._snapshot["estop_active"] = False
+                self._snapshot["retract_state"] = self._retract.status_dict()
+                self._snapshot["event_msg"] = msg
+            return True, msg, []
+
+        if cmd == "rl_rearm":
+            if self._workflow_stage != "rl" or self._estop_active or self._retract.active:
+                m = "当前不在可重新待球的 RL 模式。"
+                return False, m, [m]
+            if self.fsm.mode in (HarnessMode.RL_ARMED, HarnessMode.RL_ACTIVE):
+                return True, "当前已处于 RL 待球/平衡状态。", []
+            checks_by_key = {c.key: c.ok for c in caps.rl_readiness_checks}
+            if not (
+                checks_by_key.get("paddle_grasped", False)
+                and checks_by_key.get("blade_visible", False)
+                and checks_by_key.get("safe_pose", False)
+                and checks_by_key.get("power_thermal", False)
+            ):
+                m = "当前位姿/视觉/供电不满足安全准入，无法重新待球。"
+                return False, m, [m]
+            if self.est_runner is not None:
+                self.est_runner.reset()
+            self._trail_mm.clear()
+            ok, msg = self.fsm.rearm_rl_fast(self.fsm.q_hold_deg, now_s=now_s)
+            if ok:
+                self._rl_safety_locked = False
+                self._rl_substate = "armed"
+                self._rl_rearm_clear_s = 0.0
+            return ok, msg, ([] if ok else [msg])
+
         if cmd == "teleop":
             if not caps.can_teleop:
                 return False, "无法切换到遥操 (TELEOP)：" + "；".join(caps.teleop_blockers), list(caps.teleop_blockers)
             self._ramp_queue.clear()
+            self._prepare_stable_s = 0.0
             ok, msg = self.fsm.enter_teleop(
                 q_cur_deg,
                 grip_cur_pct,
@@ -381,7 +547,11 @@ class BaseHarnessController:
             if self._hw_fault:
                 m = f"硬件通信异常（{self._hw_fault_msg or '串口断连'}），已停止电机写入，请检查硬件后重连或切回 SIM。"
                 return False, m, [m]
+            if self._retract.active:
+                self._retract.cancel("已中止回 REST 并原地定住 (HOLD)")
+                self._retract_torque_off_on_done = False
             self._ramp_queue.clear()
+            self._prepare_stable_s = 0.0
             # Keep last commanded Goal_Position when torque was already ON -> ZERO gravity-sag dip on TELEOP/RL -> HOLD!
             q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
             ok, msg = self.fsm.enter_hold(q_lock, grip_cur_pct, now_s=now_s, wall_s=wall_s, reason="Operator HOLD")
@@ -390,12 +560,14 @@ class BaseHarnessController:
                     self._torque_on_since = now_s
                 with self._state_lock:
                     self._snapshot["mode"] = self.fsm.mode.value
-                    self._snapshot["can_cartesian"] = not self.cfg.dry_run
-                    self._snapshot["cartesian_allowed"] = not self.cfg.dry_run
+                    self._snapshot["can_cartesian"] = (not self.cfg.dry_run) and (self._workflow_stage != "rl") and (not self._estop_active)
+                    self._snapshot["cartesian_allowed"] = self._snapshot["can_cartesian"]
                     self._snapshot["event_msg"] = msg
             return ok, msg, ([] if ok else [msg])
 
         if cmd == "run_rl":
+            if self._workflow_stage == "rl" and self.fsm.mode in (HarnessMode.RL_ARMED, HarnessMode.RL_ACTIVE):
+                return True, "已处于 RL 平衡模式。", []
             if not caps.can_run_rl:
                 return False, "无法开启 RL 平衡：" + "；".join(caps.rl_blockers), list(caps.rl_blockers)
             self._ramp_queue.clear()
@@ -405,8 +577,16 @@ class BaseHarnessController:
             # Preserve exact q_hold_deg (which already includes gravity-sag feed-forward!) during RL_ARMED!
             ok, msg = self.fsm.start_rl(self.fsm.q_hold_deg, now_s=now_s, gate_blockers=caps.rl_blockers)
             if ok:
+                self._workflow_stage = "rl"
+                self._rl_substate = "sag_cal"
+                self._rl_safety_locked = False
+                self._prepare_stable_s = 0.0
+                self._rl_rearm_clear_s = 0.0
                 with self._state_lock:
+                    self._snapshot["workflow_stage"] = "rl"
+                    self._snapshot["rl_substate"] = "sag_cal"
                     self._snapshot["mode"] = self.fsm.mode.value
+                    self._snapshot["can_teleop"] = False
                     self._snapshot["can_cartesian"] = False
                     self._snapshot["cartesian_allowed"] = False
                     self._snapshot["can_level"] = False
@@ -418,12 +598,21 @@ class BaseHarnessController:
             if self.cfg.dry_run:
                 m = "当前为只读体检模式 (Dry-Run)，舵机未上电。"
                 return False, m, [m]
+            self._retract.cancel("已卸载力矩")
+            self._retract_torque_off_on_done = False
             self._ramp_queue.clear()
             hand_ok = bool(payload.get("hand_supported", False))
             ok, msg = self.fsm.request_torque_off(hand_supported=hand_ok)
             if ok:
                 self._torque_on_since = None
+                self._workflow_stage = "prepare"
+                self._rl_substate = ""
+                self._estop_active = False
+                self._prepare_stable_s = 0.0
                 with self._state_lock:
+                    self._snapshot["workflow_stage"] = "prepare"
+                    self._snapshot["rl_substate"] = ""
+                    self._snapshot["estop_active"] = False
                     self._snapshot["mode"] = self.fsm.mode.value
                     self._snapshot["can_cartesian"] = False
                     self._snapshot["cartesian_allowed"] = False
@@ -459,6 +648,7 @@ class BaseHarnessController:
                     dz_m=float(payload.get("dz_mm", 0.0)) * 1e-3,
                 )
             if ok:
+                self._prepare_stable_s = 0.0
                 for pt in self.leveler.cosine_ramp(q_start, q_end, fps=self.cfg.fps, max_speed_rad_s=0.35):
                     self._ramp_queue.append(pt)
             return ok, msg, ([] if ok else [msg])
@@ -467,16 +657,18 @@ class BaseHarnessController:
             if not caps.can_level:
                 return False, "无法一键调平：" + "；".join(caps.level_blockers), list(caps.level_blockers)
             q_start = self._ramp_queue[-1] if self._ramp_queue else self.fsm.q_hold_deg.copy()
-            fk = self.leveler.blade_fk(q_start)
+            # Use ACTUAL measured blade orientation (captures 5V gravity sag + grasp skew!)
+            fk = payload.get("_live_blade_fk") or self.leveler.blade_fk(q_cur_deg)
             ok, q_end, msg = self.leveler.solve_nudge(
                 q_start,
-                dpitch_deg=-fk["pitch_deg"],
-                droll_deg=-fk["roll_deg"],
+                dpitch_deg=-float(fk["pitch_deg"]),
+                droll_deg=-float(fk["roll_deg"]),
             )
             if ok:
+                self._prepare_stable_s = 0.0
                 for pt in self.leveler.cosine_ramp(q_start, q_end, fps=self.cfg.fps, max_speed_rad_s=0.35):
                     self._ramp_queue.append(pt)
-                return True, f"正在平滑调平拍面 (Pitch {-fk['pitch_deg']:+.1f}°, Roll {-fk['roll_deg']:+.1f}°)。", []
+                return True, f"正在平滑调平拍面 (Pitch {-float(fk['pitch_deg']):+.1f}°, Roll {-float(fk['roll_deg']):+.1f}°)。", []
             return False, msg, [msg]
 
         if cmd == "set_mapper":
@@ -500,6 +692,113 @@ class BaseHarnessController:
             return True, f"Options updated (auto_stop_10s={self.cfg.auto_stop_at_10s}, max_rl_s={self.cfg.max_rl_s:.0f}s).", []
 
         return False, f"Unknown command: {cmd}", []
+
+    def _step_workflow_supervisor(
+        self,
+        *,
+        dt: float,
+        now_s: float,
+        wall_s: float,
+        q_meas_deg: np.ndarray,
+        qd_meas_deg: np.ndarray,
+        grip_meas_pct: float,
+        q_hold_ref_deg: np.ndarray,
+        blade_fk_eval: dict[str, float] | None,
+        caps: CapabilityReport,
+        out: Any,
+        vis_ok: bool,
+        blade_found: bool,
+        wrist_cam_ok: bool,
+        min_v: float,
+        max_t: float,
+        dragging_3d: bool = False,
+    ) -> None:
+        """Unified 3-step workflow state machine (Auto Prepare -> RL + Scheme B RL auto-rearm)."""
+        if self._estop_active or self._retract.active or self.cfg.dry_run or self._hw_fault:
+            self._prepare_stable_s = 0.0
+            self._rl_rearm_clear_s = 0.0
+            return
+
+        # ---- Stage A: Prepare Mode -> Automatic transition into RL Mode once all 5 gates pass + steady 0.8s ----
+        if self._workflow_stage == "prepare":
+            self._rl_substate = ""
+            self._rl_rearm_clear_s = 0.0
+            checks = {c.key: c.ok for c in caps.rl_readiness_checks}
+            can_auto_arm = (
+                out.torque_enabled
+                and out.mode in (HarnessMode.HOLD, HarnessMode.TELEOP)
+                and checks.get("paddle_grasped", False)
+                and checks.get("blade_visible", False)
+                and checks.get("safe_pose", False)
+                and checks.get("power_thermal", False)
+                and (len(self._ramp_queue) == 0)
+                and (float(np.max(np.abs(qd_meas_deg))) <= float(self.cfg.prepare_max_joint_vel_deg_s))
+            )
+            if can_auto_arm:
+                self._prepare_stable_s += dt
+                if self._prepare_stable_s >= max(0.05, float(self.cfg.prepare_auto_rl_hold_s)):
+                    if self.fsm.mode != HarnessMode.HOLD:
+                        self.fsm.enter_hold(
+                            q_hold_ref_deg,
+                            grip_meas_pct,
+                            now_s=now_s,
+                            wall_s=wall_s,
+                            reason="Prepare 达标 · 自动锁姿进入 RL 模式",
+                        )
+                    if self.est_runner is not None:
+                        self.est_runner.reset()
+                    self._trail_mm.clear()
+                    ok_rl, _ = self.fsm.start_rl(self.fsm.q_hold_deg, now_s=now_s)
+                    if ok_rl:
+                        self._workflow_stage = "rl"
+                        self._rl_substate = "sag_cal"
+                        self._rl_safety_locked = False
+                        self._prepare_stable_s = 0.0
+                        self._rl_rearm_clear_s = 0.0
+                        self.fsm._last_event = "✓ Prepare 达标并稳持 · 已自动进入 RL 模式（重力校准中...）"
+            else:
+                self._prepare_stable_s = 0.0
+            return
+
+        # ---- Stage B: RL Mode (Scheme B automatic loop: RL_ARMED <-> RL_ACTIVE -> DROP HOLD -> 1.5s clean blade -> RL_ARMED) ----
+        if self._workflow_stage == "rl":
+            self._prepare_stable_s = 0.0
+            if out.mode == HarnessMode.RL_ACTIVE:
+                self._rl_substate = "active"
+                self._rl_rearm_clear_s = 0.0
+            elif out.mode == HarnessMode.RL_ARMED:
+                self._rl_substate = "sag_cal" if out.sag_cal_progress < 1.0 else "armed"
+                self._rl_rearm_clear_s = 0.0
+            elif out.mode == HarnessMode.HOLD:
+                safety_tripped = (
+                    (out.run_ended is not None and out.run_ended.outcome == "SAFETY_STOP")
+                    or (not wrist_cam_ok)
+                    or (min_v <= float(self.cfg.rl_min_voltage_v))
+                    or (max_t >= float(self.cfg.rl_max_temp_c))
+                )
+                if safety_tripped:
+                    self._rl_safety_locked = True
+                    self._rl_substate = "safety_locked"
+                    self._rl_rearm_clear_s = 0.0
+                elif not self._rl_safety_locked:
+                    self._rl_substate = "cooldown_hold"
+                    clean_empty_blade = (not vis_ok) and blade_found and (not dragging_3d) and caps.paddle_grasped
+                    if clean_empty_blade:
+                        self._rl_rearm_clear_s += dt
+                        if self._rl_rearm_clear_s >= max(0.2, float(self.cfg.rl_auto_rearm_cooldown_s)):
+                            if self.est_runner is not None:
+                                self.est_runner.reset()
+                            self._trail_mm.clear()
+                            ok_ra, _ = self.fsm.rearm_rl_fast(self.fsm.q_hold_deg, now_s=now_s)
+                            if ok_ra:
+                                self._rl_substate = "armed"
+                                self._rl_rearm_clear_s = 0.0
+                                self.fsm._last_event = "✓ 空拍冷却完成 · 已自动恢复 RL 待球就绪，可直接再次放球！"
+                    else:
+                        self._rl_rearm_clear_s = 0.0
+            else:
+                self._rl_substate = "safety_locked"
+                self._rl_rearm_clear_s = 0.0
 
     def start(self) -> None:
         raise NotImplementedError
@@ -604,6 +903,11 @@ class _InteractiveSimWorld:
         self.ren_wrist = mujoco.Renderer(self.m, height=480, width=640)
         self.ren_3d = mujoco.Renderer(self.m, height=720, width=960)
         self.cam3d = mujoco.MjvCamera()
+        self.ball_dragging: bool = False
+        self._drag_preview_pos: np.ndarray | None = None
+        self._drag_on_blade: bool = False
+        self._drag_uw_mm: tuple[float, float] = (0.0, 0.0)
+        self._cam_scene_ready: bool = False
         self.reset_camera()
 
     def reset_camera(self) -> None:
@@ -760,10 +1064,11 @@ class _InteractiveSimWorld:
         return c, R[:, 2].copy(), R[:, 1].copy(), R[:, 0].copy()
 
     def live_blade_fk(self) -> dict[str, float]:
-        c, n_ax, _, _ = self.blade_frame()
-        pitch_deg = float(math.degrees(math.atan2(n_ax[0], max(1e-6, abs(n_ax[2])))))
-        roll_deg = float(math.degrees(math.atan2(n_ax[1], max(1e-6, abs(n_ax[2])))))
-        tilt_deg = float(math.degrees(math.acos(float(np.clip(n_ax[2], -1.0, 1.0)))))
+        c, n_ax, u_ax, w_ax = self.blade_frame()
+        # Same blade-frame convention as CartesianLeveler.blade_fk: tip-up (+) pitch, left-up (+) roll
+        pitch_deg = math.degrees(math.asin(float(np.clip(w_ax[2], -1.0, 1.0))))
+        roll_deg = math.degrees(math.asin(float(np.clip(u_ax[2], -1.0, 1.0))))
+        tilt_deg = math.degrees(math.acos(float(np.clip(n_ax[2], -1.0, 1.0))))
         return {
             "x_mm": round(float(c[0] * 1000.0), 1),
             "y_mm": round(float(c[1] * 1000.0), 1),
@@ -954,13 +1259,149 @@ class _InteractiveSimWorld:
 
         return None, info
 
+    def force_release_paddle_onto_cradle(self) -> None:
+        """Cleanly release the SIM paddle weld so the paddle settles gently onto the desk cradle."""
+        self.d.eq_active[self.grasp_eq_id] = 0
+        self.paddle_grasped = False
+        self._weld_blend_tick = 0
+        self.d.qvel[self.paddle_vadr : self.paddle_vadr + 6] = 0.0
+
+    def _ensure_3d_scene(self) -> None:
+        if not self._cam_scene_ready:
+            self.ren_3d.update_scene(self.d, camera=self.cam3d)
+            self._cam_scene_ready = True
+
+    def _cam3d_basis(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, float, float]:
+        self._ensure_3d_scene()
+        cam = self.ren_3d.scene.camera[0]
+        eye = np.asarray(cam.pos, dtype=np.float64)
+        fwd = np.asarray(cam.forward, dtype=np.float64)
+        fwd = fwd / max(1e-12, float(np.linalg.norm(fwd)))
+        up = np.asarray(cam.up, dtype=np.float64)
+        up = up / max(1e-12, float(np.linalg.norm(up)))
+        right = np.cross(fwd, up)
+        right = right / max(1e-12, float(np.linalg.norm(right)))
+        up = np.cross(right, fwd)
+        half_h = 0.5 * (float(cam.frustum_top) - float(cam.frustum_bottom))
+        aspect = float(self.ren_3d.width) / max(1.0, float(self.ren_3d.height))
+        half_w = half_h * aspect
+        near = float(cam.frustum_near)
+        return eye, fwd, right, up, half_w, half_h, near
+
+    def screen_ray(self, nx: float, ny: float) -> tuple[np.ndarray, np.ndarray]:
+        """Cast exact perspective ray from MuJoCo `ren_3d.scene.camera[0]` at normalized viewport coords (nx, ny) in [0,1]."""
+        eye, fwd, right, up, half_w, half_h, near = self._cam3d_basis()
+        ndc_x = (float(np.clip(nx, 0.0, 1.0)) - 0.5) * 2.0
+        ndc_y = (0.5 - float(np.clip(ny, 0.0, 1.0))) * 2.0
+        ray_dir = fwd * near + right * (ndc_x * half_w) + up * (ndc_y * half_h)
+        ray_dir = ray_dir / max(1e-12, float(np.linalg.norm(ray_dir)))
+        return eye, ray_dir
+
+    def project_world_to_pixel(self, world_pos: np.ndarray) -> tuple[int, int] | None:
+        eye, fwd, right, up, half_w, half_h, near = self._cam3d_basis()
+        v = np.asarray(world_pos, dtype=np.float64) - eye
+        depth = float(v @ fwd)
+        if depth <= 1e-4:
+            return None
+        ndc_x = (float(v @ right) * near) / (depth * max(1e-9, half_w))
+        ndc_y = (float(v @ up) * near) / (depth * max(1e-9, half_h))
+        px = int(round((ndc_x * 0.5 + 0.5) * self.ren_3d.width))
+        py = int(round((0.5 - ndc_y * 0.5) * self.ren_3d.height))
+        if -100 <= px <= self.ren_3d.width + 100 and -100 <= py <= self.ren_3d.height + 100:
+            return px, py
+        return None
+
+    def raycast_to_blade_plane(self, nx: float, ny: float, hover_height_mm: float = 16.0) -> dict[str, Any]:
+        """Intersect 3D viewport cursor ray with the live paddle surface plane + ball hover height."""
+        eye, ray_dir = self.screen_ray(nx, ny)
+        c, n_ax, u_ax, w_ax = self.blade_frame()
+        h_m = float(np.clip(hover_height_mm, 2.0, 60.0)) * 1e-3
+        p0 = c + n_ax * (self.ball_radius + h_m)
+        denom = float(np.dot(ray_dir, n_ax))
+        if abs(denom) < 1e-6:
+            return {"hit": False, "on_blade": False, "u_mm": 0.0, "w_mm": 0.0, "dist_mm": 999.0, "world_pos": p0.tolist()}
+        t = float(np.dot(p0 - eye, n_ax) / denom)
+        if t <= 0.02:
+            return {"hit": False, "on_blade": False, "u_mm": 0.0, "w_mm": 0.0, "dist_mm": 999.0, "world_pos": p0.tolist()}
+        hit_pos = eye + t * ray_dir
+        rel = hit_pos - p0
+        u_mm = float(rel @ u_ax) * 1000.0
+        w_mm = float(rel @ w_ax) * 1000.0
+        dist_mm = float(math.hypot(u_mm, w_mm))
+        on_blade = bool(dist_mm <= 74.0)
+        # Keep floating preview ball inside a reasonable workspace halo if dragged far away
+        if dist_mm > 280.0:
+            scale = 280.0 / dist_mm
+            hit_pos = p0 + (rel * scale)
+        return {
+            "hit": True,
+            "on_blade": on_blade,
+            "u_mm": round(u_mm, 1),
+            "w_mm": round(w_mm, 1),
+            "dist_mm": round(dist_mm, 1),
+            "world_pos": hit_pos.tolist(),
+        }
+
+    def raycast_hit_ball(self, nx: float, ny: float, pad_m: float = 0.025) -> bool:
+        """Return True if the 3D cursor ray hits the white ping-pong ball (for picking it directly in 3D)."""
+        ball_pos = self.d.qpos[self.ball_qadr : self.ball_qadr + 3]
+        if float(np.linalg.norm(ball_pos - _BALL_PARK_POS)) < 0.08:
+            return False
+        eye, ray_dir = self.screen_ray(nx, ny)
+        v = ball_pos - eye
+        t = float(np.dot(v, ray_dir))
+        if t <= 0.02:
+            return False
+        perp = float(np.linalg.norm(v - t * ray_dir))
+        return perp <= (self.ball_radius + float(pad_m))
+
+    def set_ball_preview_3d(self, world_pos: np.ndarray, *, on_blade: bool, u_mm: float, w_mm: float) -> None:
+        self.ball_dragging = True
+        self._drag_preview_pos = np.asarray(world_pos, dtype=np.float64).copy()
+        self._drag_on_blade = bool(on_blade)
+        self._drag_uw_mm = (float(u_mm), float(w_mm))
+        self.apply_ball_drag_pin()
+        mujoco.mj_forward(self.m, self.d)
+
+    def apply_ball_drag_pin(self) -> None:
+        if self.ball_dragging and self._drag_preview_pos is not None:
+            self.d.qpos[self.ball_qadr : self.ball_qadr + 3] = self._drag_preview_pos
+            self.d.qpos[self.ball_qadr + 3 : self.ball_qadr + 7] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+            self.d.qvel[self.ball_vadr : self.ball_vadr + 6] = 0.0
+
+    def cancel_ball_drag(self, *, park: bool = False) -> None:
+        self.ball_dragging = False
+        self._drag_preview_pos = None
+        self._drag_on_blade = False
+        if park:
+            self.park_ball()
+
     def render_wrist_bgr(self) -> np.ndarray:
         self.ren_wrist.update_scene(self.d, camera="wrist")
         return cv2.cvtColor(self.ren_wrist.render(), cv2.COLOR_RGB2BGR)
 
     def render_3d_bgr(self) -> np.ndarray:
         self.ren_3d.update_scene(self.d, camera=self.cam3d)
-        return cv2.cvtColor(self.ren_3d.render(), cv2.COLOR_RGB2BGR)
+        self._cam_scene_ready = True
+        bgr = cv2.cvtColor(self.ren_3d.render(), cv2.COLOR_RGB2BGR)
+        if self.ball_dragging and self._drag_preview_pos is not None:
+            c, n_ax, u_ax, w_ax = self.blade_frame()
+            u_m, w_m = self._drag_uw_mm[0] * 1e-3, self._drag_uw_mm[1] * 1e-3
+            surf_pt = c + n_ax * 0.004 + u_ax * u_m + w_ax * w_m
+            p_ball = self.project_world_to_pixel(self._drag_preview_pos)
+            p_surf = self.project_world_to_pixel(surf_pt)
+            col = (72, 215, 110) if self._drag_on_blade else (70, 95, 240)
+            if p_ball is not None and p_surf is not None:
+                cv2.line(bgr, p_ball, p_surf, col, 2, cv2.LINE_AA)
+                cv2.circle(bgr, p_surf, 16, col, 2, cv2.LINE_AA)
+                cv2.circle(bgr, p_surf, 4, col, -1, cv2.LINE_AA)
+                lbl = (
+                    f"DROP ({self._drag_uw_mm[0]:+.0f}, {self._drag_uw_mm[1]:+.0f}) mm"
+                    if self._drag_on_blade
+                    else "OUTSIDE BLADE -> REMOVE"
+                )
+                cv2.putText(bgr, lbl, (max(12, p_surf[0] - 85), max(28, p_surf[1] - 24)), cv2.FONT_HERSHEY_SIMPLEX, 0.56, col, 2, cv2.LINE_AA)
+        return bgr
 
 
 class SimHarnessBackend(BaseHarnessController):
@@ -1159,6 +1600,9 @@ class SimHarnessBackend(BaseHarnessController):
                     wrist_flex_deg=float(q_cur[3]),
                     min_voltage_v=float(np.min(volt_now)),
                     max_temp_c=float(np.max(temp_now)),
+                    workflow_stage=self._workflow_stage,
+                    estop_active=self._estop_active,
+                    retract_active=self._retract.active,
                 ),
                 self.cfg,
             )
@@ -1208,6 +1652,17 @@ class SimHarnessBackend(BaseHarnessController):
                     cmd, item = self._cmd_queue.popleft()
                     pl = item["payload"]
                     blockers: list[str] = []
+                    extra_res: dict[str, Any] = {}
+                    pose_locked = (self._workflow_stage == "rl") or self._estop_active or self._retract.active
+                    pose_lock_msg = (
+                        "紧急停止已激活，禁止调整姿态（请先点击「恢复」）。"
+                        if self._estop_active
+                        else (
+                            "正在平滑回 REST 位姿中，暂不可调整姿态。"
+                            if self._retract.active
+                            else "当前处于 RL 模式，姿态已锁定不可调整（如需重新定位请点「停止并结束」）。"
+                        )
+                    )
                     if cmd == "check_leader":
                         if phys_leader is not None:
                             leader_source = "physical"
@@ -1220,26 +1675,30 @@ class SimHarnessBackend(BaseHarnessController):
                             else:
                                 ok, msg = False, phys_leader_msg
                     elif cmd == "set_sim_leader_source":
-                        want = str(pl.get("source", "virtual")).strip().lower()
-                        if want == "physical":
-                            if phys_leader is None:
-                                phys_leader, phys_leader_port, phys_leader_msg = _try_connect_phys_leader()
-                            if phys_leader is not None:
-                                leader_source = "physical"
-                                if self.fsm.mode == HarnessMode.TELEOP:
-                                    self.fsm.enter_hold(q_cmd_prev_deg, grip_meas_pct, reason="切换实体主臂 · 先定住 (HOLD)")
-                                ok, msg = True, f"已切换为实体主臂控制：{phys_leader_msg}"
+                        if pose_locked:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
+                        else:
+                            want = str(pl.get("source", "virtual")).strip().lower()
+                            if want == "physical":
+                                if phys_leader is None:
+                                    phys_leader, phys_leader_port, phys_leader_msg = _try_connect_phys_leader()
+                                if phys_leader is not None:
+                                    leader_source = "physical"
+                                    if self.fsm.mode == HarnessMode.TELEOP:
+                                        self.fsm.enter_hold(q_cmd_prev_deg, grip_meas_pct, reason="切换实体主臂 · 先定住 (HOLD)")
+                                    ok, msg = True, f"已切换为实体主臂控制：{phys_leader_msg}"
+                                else:
+                                    ok, msg = False, phys_leader_msg
                             else:
-                                ok, msg = False, phys_leader_msg
-                        else:
-                            leader_source = "virtual"
-                            self._virtual_leader_deg = q_meas_deg.copy()
-                            self._virtual_grip_pct = grip_meas_pct
-                            ok, msg = True, "已切换为网页虚拟主臂滑块（已同步当前仿真姿态）。"
+                                leader_source = "virtual"
+                                self._virtual_leader_deg = q_meas_deg.copy()
+                                self._virtual_grip_pct = grip_meas_pct
+                                ok, msg = True, "已切换为网页虚拟主臂滑块（已同步当前仿真姿态）。"
                     elif cmd == "sim_snap_to_leader":
-                        if self.fsm.mode == HarnessMode.RL_ACTIVE:
-                            ok, msg = False, "RL 运行中不可重置姿态，请先切回 HOLD。"
+                        if pose_locked or self.fsm.mode == HarnessMode.RL_ACTIVE:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
                         else:
+                            self._prepare_stable_s = 0.0
                             q_c = world.snap_arm_to_deg(active_leader_deg, active_leader_grip)
                             _reset_delay_to(q_c)
                             self.fsm.enter_hold(q_c, active_leader_grip, reason="仿真臂已同步到主臂当前姿态（偏差 0.0°）")
@@ -1247,9 +1706,11 @@ class SimHarnessBackend(BaseHarnessController):
                             grip_meas_pct = _grip_rad_to_pct(float(world.d.qpos[world.grip_qadr]))
                             ok, msg = True, "仿真臂已同步到主臂当前姿态（偏差 0.0°），现在点击「切换遥操 TELEOP」即可带动仿真！"
                     elif cmd == "sim_reset_rest":
-                        if self.fsm.mode == HarnessMode.RL_ACTIVE:
-                            ok, msg = False, "RL 运行中不可重置，请先切回 HOLD。"
+                        if pose_locked or self.fsm.mode == HarnessMode.RL_ACTIVE:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
                         else:
+                            self._prepare_stable_s = 0.0
+                            world.cancel_ball_drag(park=False)
                             q_rest, g_rest = world.reset_to_rest()
                             self._sim_has_ball = False
                             self._blade_visible_consec = 0
@@ -1263,9 +1724,11 @@ class SimHarnessBackend(BaseHarnessController):
                             grip_meas_pct = _grip_rad_to_pct(float(world.d.qpos[world.grip_qadr]))
                             ok, msg = True, "仿真已重置为 REST 休息姿态，自由球拍已放回桌面支架。"
                     elif cmd in ("sim_reset_ready", "sim_quick_grasp_ready"):
-                        if self.fsm.mode == HarnessMode.RL_ACTIVE:
-                            ok, msg = False, "RL 运行中不可重置，请先切回 HOLD。"
+                        if pose_locked or self.fsm.mode == HarnessMode.RL_ACTIVE:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
                         else:
+                            self._prepare_stable_s = 0.0
+                            world.cancel_ball_drag(park=False)
                             q_rdy, g_rdy = world.reset_to_ready_grasped()
                             self._sim_has_ball = False
                             self._blade_visible_consec = 0
@@ -1273,27 +1736,33 @@ class SimHarnessBackend(BaseHarnessController):
                             self._virtual_leader_deg = q_rdy.copy()
                             self._virtual_grip_pct = g_rdy
                             _reset_delay_to(q_rdy)
-                            self.fsm.enter_hold(q_rdy, g_rdy, reason="快捷持拍就绪 · 球拍已水平定住 (HOLD)，等待红胶皮锁帧后可开 RL")
+                            self.fsm.enter_hold(q_rdy, g_rdy, reason="快捷持拍就绪 · 稳持达标后将自动进入 RL 模式")
                             q_meas_deg = np.rad2deg(world.d.qpos[world.q_adr])
                             grip_meas_pct = _grip_rad_to_pct(float(world.d.qpos[world.grip_qadr]))
-                            ok, msg = True, "已快捷持拍到水平 Ready 姿态 (HOLD)，约 0.2 s 红胶皮锁帧后即可开启 RL。"
+                            ok, msg = True, "已快捷持拍到水平 Ready 姿态，稳持约 0.8 s 将自动进入 RL 模式。"
                     elif cmd == "sim_teleop_pose":
-                        if "q_deg" in pl and len(pl["q_deg"]) == 5:
-                            self._virtual_leader_deg = np.asarray(pl["q_deg"], dtype=np.float64)
-                            leader_source = "virtual"
-                        if "grip_pct" in pl:
-                            self._virtual_grip_pct = float(np.clip(float(pl["grip_pct"]), 0.0, 100.0))
-                            leader_source = "virtual"
-                        if pl.get("preset") == "ready":
-                            q_rdy, g_rdy = world.reset_to_ready_grasped()
-                            self._blade_visible_consec = 0
-                            self._virtual_leader_deg = q_rdy.copy()
-                            self._virtual_grip_pct = g_rdy
-                            _reset_delay_to(q_rdy)
-                            self.fsm.enter_hold(q_rdy, g_rdy, reason="已快捷持拍到水平 Ready 姿态 (HOLD)")
-                        ok, msg = True, "主臂目标姿态已更新。"
+                        if pose_locked:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
+                        else:
+                            self._prepare_stable_s = 0.0
+                            if "q_deg" in pl and len(pl["q_deg"]) == 5:
+                                self._virtual_leader_deg = np.asarray(pl["q_deg"], dtype=np.float64)
+                                leader_source = "virtual"
+                            if "grip_pct" in pl:
+                                self._virtual_grip_pct = float(np.clip(float(pl["grip_pct"]), 0.0, 100.0))
+                                leader_source = "virtual"
+                            if pl.get("preset") == "ready":
+                                q_rdy, g_rdy = world.reset_to_ready_grasped()
+                                self._blade_visible_consec = 0
+                                self._virtual_leader_deg = q_rdy.copy()
+                                self._virtual_grip_pct = g_rdy
+                                _reset_delay_to(q_rdy)
+                                self.fsm.enter_hold(q_rdy, g_rdy, reason="已快捷持拍到水平 Ready 姿态 (HOLD)")
+                            ok, msg = True, "主臂目标姿态已更新。"
                     elif cmd == "sim_align_leader":
-                        if leader_source == "physical" and phys_leader_deg is not None:
+                        if pose_locked:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
+                        elif leader_source == "physical" and phys_leader_deg is not None:
                             q_c = world.snap_arm_to_deg(phys_leader_deg, phys_leader_grip or grip_meas_pct)
                             _reset_delay_to(q_c)
                             self.fsm.enter_hold(q_c, grip_meas_pct, reason="仿真臂已同步对齐实体主臂姿态（偏差 0.0°）")
@@ -1303,17 +1772,80 @@ class SimHarnessBackend(BaseHarnessController):
                             self._virtual_leader_deg = q_meas_deg.copy()
                             ok, msg = True, "已将虚拟主臂对齐到从臂当前姿态（偏差 0.0°），可随时切入 TELEOP。"
                     elif cmd == "sim_offset_leader":
-                        leader_source = "virtual"
-                        off = float(pl.get("offset_deg", 24.0))
-                        signed_off = -abs(off) if (q_meas_deg[2] + abs(off) > 90.0) else abs(off)
-                        self._virtual_leader_deg = q_meas_deg.copy()
-                        self._virtual_leader_deg[2] = float(np.clip(q_meas_deg[2] + signed_off, -90.0, 90.0))
-                        ok, msg = True, f"已将虚拟主臂肘关节偏移 {signed_off:+.0f}°（可测试主从距离过远拒绝切换 TELEOP）。"
+                        if pose_locked:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
+                        else:
+                            leader_source = "virtual"
+                            off = float(pl.get("offset_deg", 24.0))
+                            signed_off = -abs(off) if (q_meas_deg[2] + abs(off) > 90.0) else abs(off)
+                            self._virtual_leader_deg = q_meas_deg.copy()
+                            self._virtual_leader_deg[2] = float(np.clip(q_meas_deg[2] + signed_off, -90.0, 90.0))
+                            ok, msg = True, f"已将虚拟主臂肘关节偏移 {signed_off:+.0f}°（可测试主从距离过远拒绝切换 TELEOP）。"
+                    elif cmd == "sim_pick_ball_3d":
+                        nx = float(pl.get("nx", 0.5))
+                        ny = float(pl.get("ny", 0.5))
+                        hit = world.raycast_hit_ball(nx, ny) if world.paddle_grasped else False
+                        extra_res["hit"] = bool(hit)
+                        ok, msg = True, ("已命中 3D 白球，可拖动" if hit else "未命中 3D 白球")
+                    elif cmd == "sim_drag_ball_3d":
+                        if not world.paddle_grasped:
+                            ok, msg = False, "尚未持拍，请先完成 Prepare 持拍后再拖放白球。"
+                            blockers = [msg]
+                        else:
+                            action = str(pl.get("action", "move")).strip().lower()
+                            nx = float(pl.get("nx", 0.5))
+                            ny = float(pl.get("ny", 0.5))
+                            hover_mm = float(pl.get("height_mm", 16.0))
+                            if action == "cancel":
+                                world.cancel_ball_drag(park=True)
+                                self._sim_has_ball = False
+                                ok, msg = True, "已取消 3D 拖球。"
+                            else:
+                                hit = world.raycast_to_blade_plane(nx, ny, hover_height_mm=hover_mm)
+                                extra_res.update(
+                                    {
+                                        "hit": hit["hit"],
+                                        "on_blade": hit["on_blade"],
+                                        "u_mm": hit["u_mm"],
+                                        "w_mm": hit["w_mm"],
+                                        "dist_mm": hit["dist_mm"],
+                                    }
+                                )
+                                if action == "move":
+                                    if hit["hit"]:
+                                        world.set_ball_preview_3d(
+                                            np.asarray(hit["world_pos"], dtype=np.float64),
+                                            on_blade=hit["on_blade"],
+                                            u_mm=hit["u_mm"],
+                                            w_mm=hit["w_mm"],
+                                        )
+                                        self._sim_has_ball = False
+                                    ok, msg = True, f"3D 预览 ({hit['u_mm']:+.0f}, {hit['w_mm']:+.0f}) mm"
+                                elif action == "drop":
+                                    world.cancel_ball_drag(park=False)
+                                    if hit["hit"] and hit["on_blade"]:
+                                        drop_h = float(pl.get("drop_height_mm", 8.0))
+                                        world.spawn_ball_on_blade(
+                                            u_mm=hit["u_mm"],
+                                            w_mm=hit["w_mm"],
+                                            height_mm=drop_h,
+                                            speed_mps=0.01,
+                                        )
+                                        self._sim_has_ball = True
+                                        ok, msg = True, f"已通过 3D 视图放球至拍面 ({hit['u_mm']:+.0f}, {hit['w_mm']:+.0f}) mm"
+                                    else:
+                                        world.park_ball()
+                                        self._sim_has_ball = False
+                                        self._trail_mm.clear()
+                                        ok, msg = True, "白球已拖离拍面并移走。"
+                                else:
+                                    ok, msg = False, f"不支持的 3D 拖球动作: {action}"
                     elif cmd == "sim_drop_ball":
                         if not world.paddle_grasped:
                             ok, msg = False, "尚未持拍，请先抓取桌面球拍（或点击「🏓 快捷持拍」）后再放白球到拍面。"
                             blockers = [msg]
                         else:
+                            world.cancel_ball_drag(park=False)
                             u_mm = float(pl.get("u_mm", world.rng.uniform(-16.0, 16.0)))
                             w_mm = float(pl.get("w_mm", world.rng.uniform(-16.0, 16.0)))
                             height_mm = float(pl.get("height_mm", 6.0))
@@ -1335,7 +1867,7 @@ class SimHarnessBackend(BaseHarnessController):
                                 world.d.qvel[world.ball_vadr : world.ball_vadr + 3] += dv * (math.cos(ang) * u_ax + math.sin(ang) * w_ax)
                                 ok, msg = True, f"已对白球施加 {dv:.2f} m/s 随机扰动"
                         else:
-                            ok, msg = False, "拍面上还没有白球，请先拖动白球放到红胶皮上。"
+                            ok, msg = False, "拍面上还没有白球，请在左侧 MuJoCo 3D 视图中拖放白球到拍面。"
                     elif cmd == "sim_camera_orbit":
                         if pl.get("reset"):
                             world.reset_camera()
@@ -1349,14 +1881,16 @@ class SimHarnessBackend(BaseHarnessController):
                         world.apply_camera_preset(preset)
                         ok, msg = True, f"3D camera preset: {preset}"
                     elif cmd == "sim_remove_ball":
-                        world.park_ball()
+                        world.cancel_ball_drag(park=True)
                         self._sim_has_ball = False
                         self._trail_mm.clear()
                         ok, msg = True, "已移走白球（验证落球立刻定住）"
                     elif cmd == "sim_randomize_grasp":
-                        if self.fsm.mode == HarnessMode.RL_ACTIVE:
-                            ok, msg = False, "请先切回 HOLD 再随机新抓姿。"
+                        if pose_locked or self.fsm.mode == HarnessMode.RL_ACTIVE:
+                            ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
                         else:
+                            self._prepare_stable_s = 0.0
+                            world.cancel_ball_drag(park=False)
                             new_seed = int(pl.get("seed", world.rng.integers(1, 999_999)))
                             q_rdy, g_rdy = world.reset_to_ready_grasped(dr_seed=new_seed)
                             self._sim_has_ball = False
@@ -1368,8 +1902,16 @@ class SimHarnessBackend(BaseHarnessController):
                             self.fsm.enter_hold(q_rdy, g_rdy, reason=f"随机夹紧抓姿 seed={new_seed}")
                             ok, msg = True, f"已随机物理夹紧抓姿（抓歪 {world.grasp_tilt_deg:.1f}° · 5V限幅 {world.torque_cap_nm:.2f} Nm）。"
                     else:
-                        if cmd == "hold" and self.fsm.torque_enabled:
+                        if cmd in ("hold", "estop", "return_to_rest") and self.fsm.torque_enabled:
                             pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
+                        if cmd == "level_paddle" and world.paddle_grasped:
+                            pl = {**pl, "_live_blade_fk": world.live_blade_fk()}
+                        if cmd == "return_to_rest":
+                            world.cancel_ball_drag(park=True)
+                            self._sim_has_ball = False
+                            pl = {**pl, "_sim_paddle_grasped": world.paddle_grasped}
+                        if cmd == "estop":
+                            world.cancel_ball_drag(park=False)
                         cur_l = phys_leader_deg if (leader_source == "physical" and phys_leader_deg is not None) else self._virtual_leader_deg
                         cmd_caps, _, _, _, _, _ = _compute_sim_caps(q_meas_deg, grip_meas_pct, cur_l, last_volt_6, last_temp_6)
                         ok, msg, blockers = self._apply_common_command(
@@ -1377,6 +1919,8 @@ class SimHarnessBackend(BaseHarnessController):
                         )
                     item["res"]["ok"] = ok
                     item["res"]["msg"] = msg
+                    if extra_res:
+                        item["res"].update(extra_res)
                     if blockers:
                         item["res"]["blockers"] = blockers
                     item["evt"].set()
@@ -1389,8 +1933,23 @@ class SimHarnessBackend(BaseHarnessController):
                     phys_leader_grip if (leader_source == "physical" and phys_leader_grip is not None) else self._virtual_grip_pct
                 )
 
-                # Pop next cosine-ramped HOLD target if Cartesian nudge is active
-                if self.fsm.mode == HarnessMode.HOLD and self._ramp_queue:
+                # Step Alice System 0 3-waypoint Return-to-Rest trajectory if active; else pop Cartesian ramp
+                if self._retract.active and self.fsm.mode == HarnessMode.HOLD:
+                    rt = self._retract.step(q_meas_deg, grip_meas_pct)
+                    self.fsm.q_hold_deg = rt.q_target_deg.copy()
+                    self.fsm.grip_hold_pct = float(rt.grip_target_pct)
+                    self.fsm._last_event = self._retract._last_msg
+                    if rt.release_sim_paddle_now and world.paddle_grasped:
+                        world.force_release_paddle_onto_cradle()
+                        world.park_ball()
+                        self._sim_has_ball = False
+                        self._trail_mm.clear()
+                    if rt.done:
+                        self._virtual_leader_deg = q_meas_deg.copy()
+                        self._virtual_grip_pct = grip_meas_pct
+                        self._retract_torque_off_on_done = False
+                        self._workflow_stage = "prepare"
+                elif self.fsm.mode == HarnessMode.HOLD and self._ramp_queue:
                     self.fsm.set_hold_target(self._ramp_queue.popleft())
 
                 # Render HD 640x480 wrist RGB -> run exact real white-ball detector + Poly2/MLP mapper
@@ -1475,7 +2034,12 @@ class SimHarnessBackend(BaseHarnessController):
                 q_cmd_prev_deg = q_cmd_now_deg
 
                 for _ in range(world.n_substeps):
+                    if world.ball_dragging:
+                        world.apply_ball_drag_pin()
                     mujoco.mj_step(world.m, world.d)
+                if world.ball_dragging:
+                    world.apply_ball_drag_pin()
+                    mujoco.mj_forward(world.m, world.d)
 
                 # Clean HD frames for Web UI; keep HUD banner on archived MP4
                 wrist_clean = draw_detection_overlay(wrist_bgr, det, label="", banner_above=False)
@@ -1530,14 +2094,49 @@ class SimHarnessBackend(BaseHarnessController):
                 caps, l_aligned, l_max_diff, l_worst, l_diffs, blade_fk_eval = _compute_sim_caps(
                     q_meas_deg, grip_meas_pct, active_leader_now, volt_6, temp_6
                 )
+                self._step_workflow_supervisor(
+                    dt=dt,
+                    now_s=t0,
+                    wall_s=wall_s,
+                    q_meas_deg=q_meas_deg,
+                    qd_meas_deg=qd_meas_deg,
+                    grip_meas_pct=grip_meas_pct,
+                    q_hold_ref_deg=q_cmd_prev_deg,
+                    blade_fk_eval=blade_fk_eval,
+                    caps=caps,
+                    out=out,
+                    vis_ok=bool(vis_ok),
+                    blade_found=bool(det.blade_found),
+                    wrist_cam_ok=True,
+                    min_v=float(np.min(volt_6)),
+                    max_t=float(np.max(temp_6)),
+                    dragging_3d=bool(world.ball_dragging),
+                )
+                # Refresh capabilities immediately if workflow supervisor just auto-entered RL or re-armed
+                if self.fsm.mode != out.mode:
+                    caps, l_aligned, l_max_diff, l_worst, l_diffs, blade_fk_eval = _compute_sim_caps(
+                        q_meas_deg, grip_meas_pct, active_leader_now, volt_6, temp_6
+                    )
                 src_label = "实体主臂" if leader_source == "physical" else "虚拟主臂"
                 grasp_pub = {k: v for k, v in grasp_state.items() if k != "proj_x"}
+                prep_prog = min(1.0, self._prepare_stable_s / max(0.05, float(self.cfg.prepare_auto_rl_hold_s)))
+                rearm_prog = min(1.0, self._rl_rearm_clear_s / max(0.2, float(self.cfg.rl_auto_rearm_cooldown_s)))
 
                 with self._state_lock:
                     self._snapshot.update(caps.to_state_dict())
                     self._snapshot.update(
                         {
-                            "mode": out.mode.value,
+                            "mode": self.fsm.mode.value,
+                            "workflow_stage": self._workflow_stage,
+                            "rl_substate": self._rl_substate,
+                            "prepare_auto_rl_progress": round(float(prep_prog), 2),
+                            "prepare_auto_rl_hold_s": float(self.cfg.prepare_auto_rl_hold_s),
+                            "rl_rearm_progress": round(float(rearm_prog), 2),
+                            "rl_rearm_cooldown_s": float(self.cfg.rl_auto_rearm_cooldown_s),
+                            "estop_active": bool(self._estop_active),
+                            "estop_return_stage": self._estop_return_stage,
+                            "retract_state": self._retract.status_dict(),
+                            "sim_dragging_ball_3d": bool(world.ball_dragging),
                             "mapper_type": self.cfg.mapper_type,
                             "auto_stop_at_10s": self.cfg.auto_stop_at_10s,
                             "torque_enabled": out.torque_enabled,
@@ -1557,7 +2156,7 @@ class SimHarnessBackend(BaseHarnessController):
                                 if l_aligned
                                 else f"{src_label}偏移过大：{l_worst} 差 {l_max_diff:.1f}° > {self.cfg.teleop_max_align_deg:.0f}°"
                             ),
-                            "event_msg": out.event_msg,
+                            "event_msg": self.fsm._last_event,
                             "q_deg": [round(float(x), 2) for x in q_meas_deg],
                             "q_target_deg": [round(float(x), 2) for x in q_cmd_now_deg],
                             "grip_pct": round(grip_meas_pct, 1),
@@ -1887,6 +2486,9 @@ class RealHarnessBackend(BaseHarnessController):
                         wrist_flex_deg=float(q_cur[3]),
                         min_voltage_v=float(np.min(v_now)),
                         max_temp_c=float(np.max(t_now)),
+                        workflow_stage=self._workflow_stage,
+                        estop_active=self._estop_active,
+                        retract_active=self._retract.active,
                     ),
                     self.cfg,
                 )
@@ -2105,8 +2707,11 @@ class RealHarnessBackend(BaseHarnessController):
                         else:
                             leader, leader_status_msg = _try_connect_leader()
                             ok, msg = (leader is not None), leader_status_msg
+                    elif cmd in ("sim_drop_ball", "sim_drag_ball_3d", "sim_pick_ball_3d", "sim_nudge_ball", "sim_remove_ball"):
+                        ok, msg = False, "真机模式下不支持模拟放球，请直接将实体乒乓球轻放至真机红胶皮拍面上。"
+                        blockers = [msg]
                     else:
-                        if cmd == "hold" and self.fsm.torque_enabled:
+                        if cmd in ("hold", "estop", "return_to_rest") and self.fsm.torque_enabled:
                             pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
                         cmd_caps, _, _, _, _, _ = _compute_real_caps(
                             q_meas_deg, grip_meas_pct, leader_deg, last_v, last_temp, wrist_cam_ok
@@ -2114,13 +2719,27 @@ class RealHarnessBackend(BaseHarnessController):
                         ok, msg, blockers = self._apply_common_command(
                             cmd, pl, q_meas_deg, grip_meas_pct, leader_deg, cmd_caps, t0, wall_s
                         )
+                        if cmd == "return_to_rest" and ok:
+                            self.guard.gripper_guard.reset()
                     item["res"]["ok"] = ok
                     item["res"]["msg"] = msg
                     if blockers:
                         item["res"]["blockers"] = blockers
                     item["evt"].set()
 
-                if self.fsm.mode == HarnessMode.HOLD and self._ramp_queue:
+                if self._retract.active and self.fsm.mode == HarnessMode.HOLD:
+                    rt = self._retract.step(q_meas_deg, grip_meas_pct)
+                    self.fsm.q_hold_deg = rt.q_target_deg.copy()
+                    self.fsm.grip_hold_pct = float(rt.grip_target_pct)
+                    self.fsm._last_event = self._retract._last_msg
+                    if rt.done:
+                        self._workflow_stage = "prepare"
+                        if rt.reached_rest and self._retract_torque_off_on_done:
+                            self.fsm.request_torque_off(hand_supported=True)
+                            self._torque_on_since = None
+                            self.fsm._last_event = "✓ 已安全回到 REST 位姿并完成卸力（可安心断开或重新开始）。"
+                        self._retract_torque_off_on_done = False
+                elif self.fsm.mode == HarnessMode.HOLD and self._ramp_queue:
                     self.fsm.set_hold_target(self._ramp_queue.popleft())
 
                 step_in = StepInput(
@@ -2188,6 +2807,28 @@ class RealHarnessBackend(BaseHarnessController):
                 caps, l_aligned, l_max_diff, l_worst, l_diffs, blade_fk_eval = _compute_real_caps(
                     q_meas_deg, grip_meas_pct, leader_deg, last_v, last_temp, wrist_cam_ok
                 )
+                self._step_workflow_supervisor(
+                    dt=dt,
+                    now_s=t0,
+                    wall_s=wall_s,
+                    q_meas_deg=q_meas_deg,
+                    qd_meas_deg=qd_meas_deg,
+                    grip_meas_pct=grip_meas_pct,
+                    q_hold_ref_deg=q_cmd_prev_deg,
+                    blade_fk_eval=blade_fk_eval,
+                    caps=caps,
+                    out=out,
+                    vis_ok=bool(vis_ok),
+                    blade_found=bool(det.blade_found),
+                    wrist_cam_ok=bool(wrist_cam_ok),
+                    min_v=float(np.min(last_v)),
+                    max_t=float(np.max(last_temp)),
+                    dragging_3d=False,
+                )
+                if self.fsm.mode != out.mode:
+                    caps, l_aligned, l_max_diff, l_worst, l_diffs, blade_fk_eval = _compute_real_caps(
+                        q_meas_deg, grip_meas_pct, leader_deg, last_v, last_temp, wrist_cam_ok
+                    )
                 grip_fk = self.leveler.gripper_fk(q_meas_deg)
 
                 # Publish joints to 3D digital-twin render thread
@@ -2252,11 +2893,23 @@ class RealHarnessBackend(BaseHarnessController):
                         else f"主从偏差过大：{l_worst} 差 {l_max_diff:.1f}° > {self.cfg.teleop_max_align_deg:.0f}°，拒绝切入 TELEOP"
                     )
                 all_alerts = list(safety_st.messages) + extra_alerts
+                prep_prog = min(1.0, self._prepare_stable_s / max(0.05, float(self.cfg.prepare_auto_rl_hold_s)))
+                rearm_prog = min(1.0, self._rl_rearm_clear_s / max(0.2, float(self.cfg.rl_auto_rearm_cooldown_s)))
                 with self._state_lock:
                     self._snapshot.update(caps.to_state_dict())
                     self._snapshot.update(
                         {
-                            "mode": out.mode.value,
+                            "mode": self.fsm.mode.value,
+                            "workflow_stage": self._workflow_stage,
+                            "rl_substate": self._rl_substate,
+                            "prepare_auto_rl_progress": round(float(prep_prog), 2),
+                            "prepare_auto_rl_hold_s": float(self.cfg.prepare_auto_rl_hold_s),
+                            "rl_rearm_progress": round(float(rearm_prog), 2),
+                            "rl_rearm_cooldown_s": float(self.cfg.rl_auto_rearm_cooldown_s),
+                            "estop_active": bool(self._estop_active),
+                            "estop_return_stage": self._estop_return_stage,
+                            "retract_state": self._retract.status_dict(),
+                            "sim_dragging_ball_3d": False,
                             "mapper_type": self.cfg.mapper_type,
                             "auto_stop_at_10s": self.cfg.auto_stop_at_10s,
                             "torque_enabled": out.torque_enabled and (not self.cfg.dry_run),
@@ -2272,7 +2925,7 @@ class RealHarnessBackend(BaseHarnessController):
                             "leader_aligned": bool(l_aligned),
                             "teleop_align_limit_deg": float(self.cfg.teleop_max_align_deg),
                             "leader_status_msg": l_msg,
-                            "event_msg": out.event_msg,
+                            "event_msg": self.fsm._last_event,
                             "q_deg": [round(float(x), 2) for x in q_meas_deg],
                             "q_target_deg": [round(float(x), 2) for x in q_safe_deg],
                             "grip_pct": round(grip_meas_pct, 1),

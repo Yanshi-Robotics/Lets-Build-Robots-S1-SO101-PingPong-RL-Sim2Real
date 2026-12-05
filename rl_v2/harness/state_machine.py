@@ -240,6 +240,24 @@ class BalanceHarnessFSM:
         self._last_event = f"RL ARMED: calibrating static sag ({self.cfg.sag_cal_s:.1f}s), then place white ball..."
         return True, self._last_event
 
+    def rearm_rl_fast(self, q_cur_deg: np.ndarray, now_s: float) -> tuple[bool, str]:
+        """Re-enter RL_ARMED after a clean empty-blade cooldown, reusing calibrated gravity-sag feed-forward."""
+        if self.mode != HarnessMode.HOLD:
+            return False, f"Re-arm requires HOLD mode (currently {self.mode.value})."
+        self.mode = HarnessMode.RL_ARMED
+        self.torque_enabled = True
+        self.q_hold_deg = np.asarray(q_cur_deg, dtype=np.float64).copy()
+        self.q_home_deg = self.q_hold_deg.copy()
+        # Back-date _armed_t0 past sag_cal_s so sag_cal_progress == 1.0 immediately (sag bias already calibrated!)
+        self._armed_t0 = float(now_s) - max(0.0, float(self.cfg.sag_cal_s)) - 0.05
+        self._arm_consec = 0
+        self._lost_consec = 0
+        self._fd.reset()
+        self._hist[:] = 0.0
+        self._last_ball_obs[:] = 0.0
+        self._last_event = "RL 已自动恢复待球：在拍面放上白球即刻开始平衡！"
+        return True, self._last_event
+
     def request_torque_off(self, hand_supported: bool = False) -> tuple[bool, str]:
         if self.torque_enabled and not hand_supported:
             return False, "Safety block: hold paddle firmly with your hand and confirm hand_supported=True first!"

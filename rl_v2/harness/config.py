@@ -99,14 +99,17 @@ class HarnessConfig:
     volt_stop_v: float = 4.2
     cooldown_warn_s: float = 240.0  # 4-min elevated-torque duty-cycle warning
 
-    # Strict RUN RL & Leveling Admission Guardrails (Single Source of Truth)
+    # Strict Prepare -> RL Auto-Transition & Leveling Guardrails (Single Source of Truth)
     rl_min_blade_consec_frames: int = 5
-    rl_max_tilt_deg: float = 15.0
-    rl_min_blade_z_mm: float = 120.0
+    rl_max_tilt_deg: float = 6.0  # Tightened from 15 deg so dropped balls never roll off before 5-frame trigger
+    rl_min_blade_z_mm: float = 140.0
     rl_max_wrist_flex_deg: float = 85.0
     rl_min_voltage_v: float = 4.4
     rl_max_temp_c: float = 55.0
     real_grip_hold_max_pct: float = 45.0
+    prepare_auto_rl_hold_s: float = 0.8  # Continuous steady-pose hold duration in Prepare before auto-entering RL
+    prepare_max_joint_vel_deg_s: float = 8.0  # Max joint speed to count as steady for auto-RL transition
+    rl_auto_rearm_cooldown_s: float = 1.5  # Clean empty-blade hold after ball drop before auto re-arming RL
 
     # Sim sandbox defaults
     sim_start_pose: str = "rest"  # "rest" (default: matches resting physical Leader + free paddle on desk) | "ready"

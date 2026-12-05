@@ -234,6 +234,35 @@ class HarnessSessionManager:
             self._last_status_msg = msg
             return {"ok": True, "mode": "standby", "msg": msg}
 
+    def disconnect_and_torque_off(self, *, hand_supported: bool = False) -> dict[str, Any]:
+        """Safely disable servo torque (with mandatory hand-support confirmation in REAL) then disconnect to STANDBY."""
+        with self._lock:
+            cur = self._active
+            if cur is None:
+                return {"ok": True, "mode": "standby", "msg": "当前已处于 Select Mode 待机状态。"}
+            cur_mode = cur.cfg.mode
+            cur_snap = cur.get_snapshot()
+            real_torque_on = bool(cur_mode == "real" and cur_snap.get("torque_enabled") and (not cur_snap.get("dry_run")))
+            if real_torque_on:
+                if not hand_supported:
+                    return {
+                        "ok": False,
+                        "mode": cur_mode,
+                        "msg": "真机舵机当前上电中！请先用手托稳机械臂与球拍，勾选确认后再点击「断开并卸力」。",
+                    }
+                res_off = cur.enqueue_command("torque_off", {"hand_supported": True})
+                if not res_off.get("ok"):
+                    return res_off
+                # Allow 30 Hz hardware control loop to execute disable_torque() before teardown
+                time.sleep(0.12)
+        res_disc = self.disconnect()
+        if res_disc.get("ok"):
+            msg = "⚡ 已完成安全卸力并断开连接，回到 Select Mode 待机状态。"
+            with self._lock:
+                self._last_status_msg = msg
+            return {"ok": True, "mode": "standby", "msg": msg}
+        return res_disc
+
     def connect_mode(
         self,
         target_mode: str,
@@ -335,6 +364,16 @@ class HarnessSessionManager:
         blocker = "系统处于待机状态：请先在右侧选择 SIM 或 REAL 并完成系统检测后点击连接"
         return {
             "backend": "standby",
+            "workflow_stage": "select_mode",
+            "rl_substate": "",
+            "prepare_auto_rl_progress": 0.0,
+            "prepare_auto_rl_hold_s": float(self.base_cfg.prepare_auto_rl_hold_s),
+            "rl_rearm_progress": 0.0,
+            "rl_rearm_cooldown_s": float(self.base_cfg.rl_auto_rearm_cooldown_s),
+            "estop_active": False,
+            "estop_return_stage": "select_mode",
+            "retract_state": {"active": False, "phase": "", "progress": 0.0, "msg": "", "phases_executed": [], "max_step_deg": 0.0},
+            "sim_dragging_ball_3d": False,
             "connected": False,
             "can_disconnect": False,
             "can_select_mode": True,
