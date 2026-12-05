@@ -130,6 +130,8 @@ class BalanceHarnessFSM:
         self.torque_enabled: bool = False
         self.q_hold_deg = np.zeros(5, dtype=np.float64)
         self.grip_hold_pct: float = 15.0
+        self._teleop_catchup_deg = np.zeros(5, dtype=np.float64)
+        self._teleop_catchup_active: bool = False
 
         # RL runtime buffers
         self.q_home_deg = np.zeros(5, dtype=np.float64)
@@ -185,7 +187,16 @@ class BalanceHarnessFSM:
         self.torque_enabled = True
         self.q_hold_deg = np.asarray(q_cur_deg, dtype=np.float64).copy()
         self.grip_hold_pct = float(grip_cur_pct)
-        self._last_event = "已进入 TELEOP 遥操模式：主臂实时跟随，到位后点击「原地定住 HOLD」解锁笛卡尔微调或 RL。"
+        self._teleop_catchup_deg = self.q_hold_deg.copy()
+        if leader_deg is not None:
+            _, max_diff, _, _ = compute_leader_alignment(q_cur_deg, leader_deg, max_align_deg=5.0)
+            self._teleop_catchup_active = bool(max_diff is not None and max_diff > 5.0)
+        else:
+            self._teleop_catchup_active = False
+        if self._teleop_catchup_active:
+            self._last_event = "已启动 TELEOP（正在平滑软追随主臂到位，完成后请点击 Prepare Complete）。"
+        else:
+            self._last_event = "已启动 TELEOP 遥操：请抓起球拍并摆好姿态，完成后点击「Prepare Complete」。"
         return True, self._last_event
 
     def enter_hold(
@@ -367,7 +378,24 @@ class BalanceHarnessFSM:
             )
 
         if self.mode == HarnessMode.TELEOP:
-            q_tgt = s.leader_deg.copy() if s.leader_deg is not None else self.q_hold_deg.copy()
+            if s.leader_deg is not None:
+                l_tgt = np.asarray(s.leader_deg, dtype=np.float64)
+                if self._teleop_catchup_active:
+                    deltas = l_tgt - self._teleop_catchup_deg
+                    deltas[4] = ((deltas[4] + 180.0) % 360.0) - 180.0
+                    peak = float(np.max(np.abs(deltas)))
+                    max_step = max(0.2, float(self.cfg.teleop_soft_catchup_deg_per_tick))
+                    if peak <= max(2.5, max_step):
+                        self._teleop_catchup_deg = l_tgt.copy()
+                        self._teleop_catchup_active = False
+                        q_tgt = l_tgt.copy()
+                    else:
+                        self._teleop_catchup_deg = self._teleop_catchup_deg + deltas * (max_step / peak)
+                        q_tgt = self._teleop_catchup_deg.copy()
+                else:
+                    q_tgt = l_tgt.copy()
+            else:
+                q_tgt = self.q_hold_deg.copy()
             g_tgt = float(s.leader_grip_pct) if s.leader_grip_pct is not None else self.grip_hold_pct
             self.q_hold_deg = s.q_meas_deg.copy()
             self.grip_hold_pct = s.grip_meas_pct

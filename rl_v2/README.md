@@ -5,7 +5,7 @@
 2. **双种子 PPO 训练与消融**（`ppo_v2.py`、`train_ppo_v2.py`、Colab L4 无头编排 `colab_cli_runner.py`、`build_colab_notebook.py`）
 3. **双路线红胶皮归一化视觉映射器**（`estimator_v2.py`：`Poly2Mapper` 14 参数零延迟 + `EstimatorV2` 40k 3 帧 MLP）
 4. **内置冻结权重与 HF 同步工具**（`weights/` + `weights_cli.py`）
-5. **交互式 Sim & Real 平衡测试台（Workbench UI v3）**（`harness/`：`100vh` 零滚动单屏工作台、`Select → Prepare → RL` 自动状态机、MuJoCo 3D 直接拖球与 Alice 防刮桌回 REST，`http://127.0.0.1:8180`）
+5. **交互式 Sim & Real 平衡测试台（Workbench UI v4）**（`harness/`：`100dvh` 零滚动单屏工作台、`Select Mode 示意图 → Prepare Mode (Start Teleop / Prepare Complete) → RL Mode (Start RL Mode / Cancel RL Mode)`、MuJoCo 3D 直接拖球与 Alice 防刮桌回 REST，`http://127.0.0.1:8180`）
 
 ---
 
@@ -40,22 +40,19 @@ so101-balance-harness --mode real --dry-run --cameras configs/cameras.json
 
 启动后在浏览器打开 **`http://127.0.0.1:8180/`**（仅监听本机回环，按 `Ctrl+C` 安全退出）。
 
-### 2. 模式锁与单源真值状态机（`capabilities.py` 前后端双重拦截）
+### 2. 三段式工作台状态机（`capabilities.py` 前后端单源真值）
 
-| 状态 | 机械臂与系统行为 | 允许迁移 |
+| 阶段 / 状态 | 机械臂与系统行为 | 允许迁移 |
 | --- | --- | --- |
-| `STANDBY` | 默认待机态：零串口、零相机、零仿真；右侧下游全部灰锁，`/api/cmd` 强制 HTTP 400 | 在右侧 Step 0 选择 `SIM` 或 `REAL` → 通过只读系统检测 → 点击连接 |
-| `IDLE` | 力矩关闭，只读遥测与视觉预览 | 点击「1 原地定住 HOLD」或满足偏差 `≤ 15°` 进入 `TELEOP` |
-| `TELEOP` | 30 Hz 主从遥操 + `gripper_guard.py` 四层护机（`F6 P=16/Torque=300` 咬合锁）；Sim 抓拍带朝向防瞬移门禁 | 夹紧拍柄抬平 → 点击「1 原地定住 HOLD」 |
-| `HOLD` | 锁定当前位置；未持拍时显示夹爪末端 `gripper_fk` 且仅解锁 `XYZ`；持拍后显示拍面 `blade_fk` 并解锁 `Pitch/Roll` 与 `⚖️ 一键调平` | 满足 **5 项 RL 准入**（`HOLD+力矩+非dry_run`、`已持拍`、`红胶皮≥5帧`、`倾角≤15° & z≥120mm & wrist_flex≤85°`、`5V >4.4V & <55°C`）→ 进入 `RL_ARMED`；或手托球拍二次确认卸力回 `IDLE`；或点击 `⏏ 断开连接` 回 `STANDBY` |
-| `RL_ARMED` | 原地稳持 `1.5 s` 重力下垂自校准后等待放球 | 红胶皮内连续 **5 帧（0.17 s）** 检出白球自动切入 `RL_ACTIVE` |
-| `RL_ACTIVE` | 30 Hz `Poly2Mapper/EstimatorV2 → FdVelV2 → controller_v2.pt` 稳球并异步录像记账 | 丢球 **10 帧** / 偏心 `> 68 mm` / 偏角 `> 25°` / 按 `Space` / 超温 `≥ 58 °C` / 断流 → **立刻定住回 `HOLD`** |
+| `Select Mode` (`STANDBY`) | 默认待机态：零串口、零相机、零仿真；左侧展示离线棚拍示意图，`/api/cmd` 强制 HTTP 400 | 在右侧选择 `SIM` 或 `REAL` → 通过只读系统检测 → 点击连接进入 Prepare Mode |
+| `Prepare Mode` (`HOLD` → `TELEOP`) | 自动核验能否继续 Prepare（5V/温控、腕摄、主臂）；点击 **`Start Teleop`** 以 `≤ 36°/s` 平滑软追随接管主从遥操 + `gripper_guard.py` 四层护机 | 夹紧球拍并摆至红胶皮入镜的理想位置 → 手动点击 **`Prepare Complete`** 锁定 `q_prepare` 进入 RL Mode（不自动跳转） |
+| `RL Mode` (`paused` / `RL_ARMED` / `RL_ACTIVE` / `returning_prepare`) | 姿态修改全程锁死，右侧仅留 **`Start RL Mode`** 与 **`Cancel RL Mode`** 两按钮。点击 `Start RL Mode` 后有球即 30 Hz RL 稳球、球离开后自动归档并**平滑恢复至 `q_prepare` 姿态**重新待球；点击 `Cancel RL Mode` 立刻原地定住不动 | 随时点击底部 **`🛑 紧急停止`**（`Space`，支持恢复或断开卸力）或 **`⏹ 停止并结束`**（支持 Alice 防刮桌回 REST 或手托后断开卸力） |
 
-> **跨模式排他锁**：一旦连入 `SIM` 或 `REAL`，`POST /api/connect` 强制拒绝直接切换至另一模式（HTTP 400）；必须点击 **`⏏ 断开连接`**（`POST /api/disconnect`）安全释放资源返回 `STANDBY` 后再选新模式。
+> **跨模式排他锁**：一旦连入 `SIM` 或 `REAL`，`POST /api/connect` 强制拒绝直接切换至另一模式（HTTP 400）；必须通过底部 **`⏹ 停止并结束` → `⚡ 断开并卸力`**（`POST /api/disconnect`）安全释放资源返回 `Select Mode` 后再选新模式。
 
 ### 3. 每轮 Run 归档与网页同步回放
 
-每次 `RL_ARMED → RL_ACTIVE → HOLD` 自动归档：`runs_summary.csv`、`runs_index.jsonl`、`run_NNN.npz`、`run_NNN_wrist.mp4`（系统存在 `ffmpeg` 时自动转码为浏览器兼容 H.264 + `faststart`）。点击网页台账任意行即可在回放弹窗同步查看视频（支持 `0.25× / 0.5× / 1×` 倍速与 HTTP `206` 分段拖动）及 4 联 SVG 曲线（`dist_mm`、`5V 最低电压`、`肘部负载`、`最高温度`）。
+每次 `RL_ARMED → RL_ACTIVE → HOLD` 自动归档：`runs_summary.csv`、`runs_index.jsonl`、`run_NNN.npz`、`run_NNN_wrist.mp4`（系统存在 `ffmpeg` 时自动转码为浏览器兼容 H.264 + `faststart`）。点击右上角 **`?`** 弹窗中的 Run 记录列表即可在回放弹窗同步查看视频（支持 `0.25× / 0.5× / 1×` 倍速与 HTTP `206` 分段拖动）及 4 联 SVG 曲线（`dist_mm`、`5V 最低电压`、`肘部负载`、`最高温度`）。
 
 ---
 

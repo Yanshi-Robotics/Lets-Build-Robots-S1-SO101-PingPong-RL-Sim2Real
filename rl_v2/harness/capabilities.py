@@ -38,10 +38,12 @@ class CapabilityInput:
     # 5 V Power & thermal
     min_voltage_v: float = 5.0
     max_temp_c: float = 30.0
-    # 3-Step Workflow & Safety Locks (Phase 3)
+    # 3-Step Workflow & Safety Locks (Phase 3 / Phase 4)
     workflow_stage: str = "prepare"  # "select_mode" | "prepare" | "rl"
     estop_active: bool = False
     retract_active: bool = False
+    prepare_started: bool = False
+    rl_policy_enabled: bool = False
 
 
 @dataclass
@@ -57,6 +59,12 @@ class CapabilityReport:
     gripper_holding: bool
     paddle_grasped: bool
     blade_visible_consec: int
+    can_prepare: bool
+    prepare_blockers: list[str]
+    can_complete_prepare: bool
+    complete_prepare_blockers: list[str]
+    can_start_rl_mode: bool
+    can_cancel_rl_mode: bool
     can_teleop: bool
     teleop_blockers: list[str]
     can_cartesian: bool
@@ -72,6 +80,12 @@ class CapabilityReport:
             "gripper_holding": self.gripper_holding,
             "paddle_grasped": self.paddle_grasped,
             "blade_visible_consec": self.blade_visible_consec,
+            "can_prepare": self.can_prepare,
+            "prepare_blockers": list(self.prepare_blockers),
+            "can_complete_prepare": self.can_complete_prepare,
+            "complete_prepare_blockers": list(self.complete_prepare_blockers),
+            "can_start_rl_mode": self.can_start_rl_mode,
+            "can_cancel_rl_mode": self.can_cancel_rl_mode,
             "can_teleop": self.can_teleop,
             "teleop_blockers": list(self.teleop_blockers),
             "can_cartesian": self.can_cartesian,
@@ -99,7 +113,35 @@ def evaluate_capabilities(inp: CapabilityInput, cfg: HarnessConfig) -> Capabilit
         gripper_holding = bool(inp.gripper_locked or (float(inp.grip_pct) <= float(cfg.real_grip_hold_max_pct)))
         paddle_grasped = bool(gripper_holding and blade_stable)
 
-    # ---- 1. TELEOP Gate ----
+    min_v = float(inp.min_voltage_v)
+    max_t = float(inp.max_temp_c)
+    volt_ok = min_v > float(cfg.rl_min_voltage_v)
+    temp_ok = max_t < float(cfg.rl_max_temp_c)
+    pwr_ok = volt_ok and temp_ok
+
+    # ---- 0. Can-Prepare Gate (checked immediately upon entering Prepare Mode; zero 15-deg alignment wall!) ----
+    prepare_blockers: list[str] = []
+    if inp.workflow_stage != "prepare":
+        prepare_blockers.append("当前不在 Prepare Mode")
+    if inp.estop_active:
+        prepare_blockers.append("紧急停止已激活，请先点击「恢复」")
+    if inp.retract_active:
+        prepare_blockers.append("正在平滑回 REST 位姿中")
+    if inp.dry_run:
+        prepare_blockers.append("当前为只读体检模式 (Dry-Run)，禁止驱动电机 Prepare")
+    if inp.hw_fault:
+        prepare_blockers.append(f"硬件通信异常（{inp.hw_fault_msg or '串口断连'}）")
+    if not inp.wrist_cam_ok:
+        prepare_blockers.append("腕部摄像头未就绪或断流")
+    if not volt_ok:
+        prepare_blockers.append(f"5V 供电电压过低（{min_v:.2f} V ≤ {cfg.rl_min_voltage_v:.1f} V）")
+    if not temp_ok:
+        prepare_blockers.append(f"舵机温度过高（{max_t:.1f} °C ≥ {cfg.rl_max_temp_c:.0f} °C）")
+    if not inp.leader_connected:
+        prepare_blockers.append("未检测到主臂 (Leader Arm)，请接入主臂后重试")
+    can_prepare = len(prepare_blockers) == 0
+
+    # ---- 1. TELEOP Gate (Start Teleop uses smooth soft-catchup; NO 15-deg refusal deadlock!) ----
     teleop_blockers: list[str] = []
     if inp.estop_active:
         teleop_blockers.append("紧急停止已激活，请先点击「恢复」解除急停")
@@ -112,16 +154,58 @@ def evaluate_capabilities(inp: CapabilityInput, cfg: HarnessConfig) -> Capabilit
     if inp.hw_fault:
         teleop_blockers.append(f"硬件通信异常（{inp.hw_fault_msg or '串口断连'}），禁止切入遥操")
     if inp.mode == HarnessMode.RL_ACTIVE:
-        teleop_blockers.append("当前正在 RL 平衡运行中，请先切回原地定住 (HOLD) 再切换遥操")
+        teleop_blockers.append("当前正在 RL 平衡运行中，请先停止 RL 再切换遥操")
     if not inp.leader_connected:
         teleop_blockers.append("未检测到主臂 (Leader Arm)，请先接入主臂并点击重新检测")
-    elif not inp.leader_aligned:
-        diff_txt = f"{inp.leader_max_diff_deg:.1f}°" if inp.leader_max_diff_deg is not None else "未知"
-        joint_txt = inp.leader_worst_joint or "关节"
-        teleop_blockers.append(
-            f"主从臂距离过远（最大偏差 {joint_txt} {diff_txt} > {cfg.teleop_max_align_deg:.0f}°），请先对齐主臂后再切换"
-        )
     can_teleop = len(teleop_blockers) == 0
+
+    # ---- 1b. Explicit Prepare Complete Gate (must have started Teleop + grasped + blade visible + healthy 5V) ----
+    complete_prepare_blockers: list[str] = []
+    if inp.workflow_stage != "prepare":
+        complete_prepare_blockers.append("当前不在 Prepare Mode")
+    if inp.estop_active:
+        complete_prepare_blockers.append("紧急停止已激活，请先点击「恢复」")
+    if inp.retract_active:
+        complete_prepare_blockers.append("正在平滑回 REST 位姿中")
+    if inp.dry_run:
+        complete_prepare_blockers.append("只读体检模式 (Dry-Run) 不可进入 RL Mode")
+    if inp.hw_fault:
+        complete_prepare_blockers.append(f"硬件通信异常（{inp.hw_fault_msg or '串口断连'}）")
+    if not inp.prepare_started:
+        complete_prepare_blockers.append("请先点击「Start Teleop」开始遥操抓拍并摆好位置")
+    if is_sim:
+        if not inp.sim_paddle_grasped:
+            complete_prepare_blockers.append("尚未持拍：请先用主臂抓取桌面球拍")
+    else:
+        if not (gripper_holding or inp.blade_visible):
+            complete_prepare_blockers.append("尚未检测到已持拍或红胶皮入镜")
+    if not inp.wrist_cam_ok:
+        complete_prepare_blockers.append("腕部摄像头断流")
+    elif not inp.blade_visible:
+        complete_prepare_blockers.append("腕部视野未检测到红胶皮，请调整拍面使其入镜")
+    if not volt_ok:
+        complete_prepare_blockers.append(f"5V 供电电压过低（{min_v:.2f} V）")
+    if not temp_ok:
+        complete_prepare_blockers.append(f"舵机温度过高（{max_t:.1f} °C）")
+    can_complete_prepare = len(complete_prepare_blockers) == 0
+
+    # ---- 1c. RL Mode 2-Button Gates (Start RL Mode / Cancel RL Mode) ----
+    rl_stage_healthy = (
+        inp.workflow_stage == "rl"
+        and (not inp.estop_active)
+        and (not inp.retract_active)
+        and (not inp.dry_run)
+        and (not inp.hw_fault)
+        and inp.wrist_cam_ok
+        and pwr_ok
+    )
+    can_start_rl_mode = bool(rl_stage_healthy and (not inp.rl_policy_enabled))
+    can_cancel_rl_mode = bool(
+        inp.workflow_stage == "rl"
+        and (not inp.estop_active)
+        and (not inp.retract_active)
+        and inp.rl_policy_enabled
+    )
 
     # ---- 2. Cartesian Micro-Nudge Gate (HOLD-only in Prepare Mode) ----
     cartesian_blockers: list[str] = []
@@ -277,6 +361,12 @@ def evaluate_capabilities(inp: CapabilityInput, cfg: HarnessConfig) -> Capabilit
         gripper_holding=gripper_holding,
         paddle_grasped=paddle_grasped,
         blade_visible_consec=blade_consec,
+        can_prepare=can_prepare,
+        prepare_blockers=prepare_blockers,
+        can_complete_prepare=can_complete_prepare,
+        complete_prepare_blockers=complete_prepare_blockers,
+        can_start_rl_mode=can_start_rl_mode,
+        can_cancel_rl_mode=can_cancel_rl_mode,
         can_teleop=can_teleop,
         teleop_blockers=teleop_blockers,
         can_cartesian=can_cartesian,

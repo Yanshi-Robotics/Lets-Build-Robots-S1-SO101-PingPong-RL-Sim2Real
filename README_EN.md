@@ -56,16 +56,13 @@ pip install -e .
 so101-balance-harness
 ```
 
-Open **`http://127.0.0.1:8180/`** in your browser (click **`EN`** in the top-right bar or press `L` to switch to English, `T` for dark/light theme, `?` for shortcuts):
+Open **`http://127.0.0.1:8180/`** (zero-scroll `100dvh` studio workbench; click the top-right **`?`** button for the full usage guide, **`Poly2 / MLP`** & `10s auto-stop` settings, Run replay & CSV export, **`EN / 中文`** switch, and Light/Dark theme):
 
-Open **`http://127.0.0.1:8180/`** (zero-scroll `100dvh` studio workbench; click the top-right **`?`** button for the full usage guide, **`EN / 中文`** switch, and Light/Dark theme):
-
-1. **Step 1 · `Select Mode` (Standby)**: Opens with zero serial ports, zero cameras, and zero MuJoCo threads. The left workspace hosts MuJoCo 3D, Wrist Cam, **Vision-Only Radar**, and the **5V Motor Telemetry & Pose Dashboard**; the right sidebar shows only `SIM` / `REAL` selection and read-only preflight.
-2. **Step 2 · `Prepare Mode` (Grasp & Position → Auto RL)**: Arm starts at `REST` with only Prepare controls visible (`HOLD / TELEOP`, leader alignment, SIM Quick Grasp / virtual sliders, Cartesian nudge & `⚖️ Auto-Level`). Once all 5 safety gates pass (grasped, 5-frame red rubber, tilt `≤ 6°`, height `≥ 140 mm`, healthy 5V/temp) and stay steady for **`0.8 s`**, the workbench **automatically transitions into `RL Mode`** with zero manual RL clicks.
-3. **Step 3 · `RL Mode` (Locked Pose · 3D Ball Drag · Auto-Rearm Loop)**: All pose adjustments are locked on UI and backend (HTTP 400).
-   - **SIM**: Drag the 40 mm ball token straight onto the **MuJoCo 3D paddle** (or pick/reposition the ball directly in 3D view). The Vision Radar reflects **only the vision detector output** (decoupled from MuJoCo ground truth).
-   - **REAL**: Wrist viewport streams the real V4L2 camera while MuJoCo mirrors real joints as a 3D digital twin (simulated drops disabled); gently place a real ball on the blade.
-   - Ball drop freezes instantly to `HOLD`, archives H.264 video + 4-channel SVG telemetry curves, and automatically re-arms to `RL_ARMED` after **`1.5 s`** on a clean empty blade.
+1. **Step 1 · `Select Mode` (Standby with Studio Preview Thumbnails)**: Opens with zero serial ports, zero cameras, and zero MuJoCo threads. The left workspace displays pre-rendered studio preview thumbnails for MuJoCo 3D & Wrist Cam alongside the **Vision-Only Radar** and **5V Motor Telemetry Dashboard**; the right sidebar shows only `SIM` / `REAL` selection and read-only preflight.
+2. **Step 2 · `Prepare Mode` (Minimal 2-Action Flow: `Start Teleop` → `Prepare Complete`)**: Arm starts at `REST` and verifies prepare readiness (5V/temp, camera, leader). Click **`🕹️ Start Teleop`** (with built-in `≤ 36°/s` smooth soft-catchup — no alignment deadlock) to grasp and position the paddle, then explicitly click **`✅ Prepare Complete`** to lock your exact posture as `q_prepare` and enter **`RL Mode`** (in SIM without a physical leader, expand the virtual sliders drawer for quick positioning).
+3. **Step 3 · `RL Mode` (Strictly 2 Actions: `Start RL Mode` / `Cancel RL Mode`)**: Arm enters stationary (`HOLD`) with all pose edits locked:
+   - **`▶ Start RL Mode`**: Enables RL balancing. In **SIM**, drag the 40 mm ball token straight onto the **MuJoCo 3D paddle** (Vision Radar strictly shows live vision detector output, decoupled from MuJoCo ground truth). In **REAL**, the wrist viewport streams the live V4L2 camera while MuJoCo mirrors real joints (simulated drops disabled). When a ball appears (5 frames), 30 Hz RL balances it; when the ball leaves, the Run archives H.264 video + 4-channel SVG telemetry and the arm **smoothly cosine-ramps back to your saved Prepare pose** before re-arming.
+   - **`⏹ Cancel RL Mode`**: Immediately stops RL/return motion and holds stationary (`HOLD`, ignoring balls).
 4. **Persistent Bottom Safety Footer (Every Mode)**:
    - **`🛑 Emergency Stop`** (`Space`): `<35 ms` immediate freeze with **Resume** or **Disconnect & Torque OFF**.
    - **`⏹ Stop & Finish`**: **Return to REST** (Alice Harness 3-waypoint anti-scrape smooth retract) or **Disconnect & Torque OFF** back to `Select Mode`.

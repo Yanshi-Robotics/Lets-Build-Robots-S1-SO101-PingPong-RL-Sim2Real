@@ -495,11 +495,20 @@ def test_preflight_and_session_manager_sim_real_switching():
                 return json.loads(resp.read().decode("utf-8"))
 
         try:
-            # 1. Starts in STANDBY: all control buttons & /api/cmd strictly locked (HTTP 400)!
+            # 1. Starts in STANDBY: all control buttons & /api/cmd strictly locked (HTTP 400),
+            #    and Select Mode serves crisp pre-rendered studio preview thumbnails!
             st0 = _get("/api/state")
             assert st0["backend"] == "standby" and st0["mode"] == "STANDBY"
             assert st0["connected"] is False and st0["can_select_mode"] is True and st0["can_disconnect"] is False
             assert not st0["can_teleop"] and not st0["can_cartesian"] and not st0["can_level"] and not st0["can_run_rl"]
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/snap/mujoco", timeout=3.0) as r_m:
+                mb = r_m.read()
+                m_thumb = cv2.imdecode(np.frombuffer(mb, np.uint8), cv2.IMREAD_COLOR)
+                assert len(mb) > 15000 and m_thumb is not None and m_thumb.shape[:2] == (720, 960)
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/snap/wrist", timeout=3.0) as r_w:
+                wb = r_w.read()
+                w_thumb = cv2.imdecode(np.frombuffer(wb, np.uint8), cv2.IMREAD_COLOR)
+                assert len(wb) > 15000 and w_thumb is not None and w_thumb.shape[:2] == (480, 640)
             code, res = _post("/api/cmd", {"cmd": "hold"})
             assert code == 400 and not res["ok"] and "待机" in res["msg"]
             code, res = _post("/api/cmd", {"cmd": "run_rl"})
@@ -514,19 +523,15 @@ def test_preflight_and_session_manager_sim_real_switching():
             st = _get("/api/state")
             assert st["backend"] == "sim" and st["connected"] is True and st["mode"] == "HOLD"
             assert st["can_select_mode"] is False and st["can_disconnect"] is True and st["cartesian_allowed"] is True
+            assert st["can_prepare"] is True and st["prepare_started"] is False and st["can_complete_prepare"] is False
 
-            # 3. Verify TELEOP alignment & HOLD-only Cartesian gates inside connected SIM
+            # 3. Verify smooth soft-catchup TELEOP (no 15 deg refusal deadlock) & HOLD-only Cartesian gates inside SIM
             assert _post("/api/cmd", {"cmd": "sim_offset_leader", "offset_deg": 24.0})[1]["ok"]
             code, res = _post("/api/cmd", {"cmd": "teleop"})
-            assert code == 400 and not res["ok"] and "距离过远" in res["msg"]
-            assert _get("/api/state")["mode"] == "HOLD"
-
-            assert _post("/api/cmd", {"cmd": "sim_snap_to_leader"})[1]["ok"]
-            assert _post("/api/cmd", {"cmd": "sim_reset_ready"})[1]["ok"]
-            assert _post("/api/cmd", {"cmd": "sim_align_leader"})[1]["ok"]
-            assert _post("/api/cmd", {"cmd": "teleop"})[1]["ok"]
-            assert _get("/api/state")["mode"] == "TELEOP"
-            assert _get("/api/state")["cartesian_allowed"] is False
+            assert code == 200 and res["ok"]
+            st_tel = _get("/api/state")
+            assert st_tel["mode"] == "TELEOP" and st_tel["prepare_started"] is True
+            assert st_tel["cartesian_allowed"] is False
             code, res = _post("/api/cmd", {"cmd": "cartesian_nudge", "dz_mm": 5.0})
             assert code == 400 and not res["ok"]
             assert _post("/api/cmd", {"cmd": "hold"})[1]["ok"]
@@ -1088,6 +1093,10 @@ def test_sim_camera_presets_and_i18n_static_assets() -> None:
                     and "workflowRail" in html
                     and "helpModal" in html
                     and "motorDashCard" in html
+                    and "btnStartTeleop" in html
+                    and "btnPrepareComplete" in html
+                    and "btnStartRlMode" in html
+                    and "btnCancelRlMode" in html
                     and "btnEstopFooter" in html
                     and "btnStopEndFooter" in html
                 )
@@ -1162,8 +1171,14 @@ def test_sim_skybox_high_angle_white_ball_detection() -> None:
         world.close()
 
 
-def test_prepare_auto_enters_rl_and_scheme_b_auto_rearm() -> None:
-    """Verify automatic Prepare -> RL transition (zero manual RL click), RL pose lock, and Scheme B 1.5s auto-rearm."""
+def test_manual_prepare_complete_and_two_button_rl_return_to_pose() -> None:
+    """Verify Phase 4 flow:
+    1) Prepare Mode NEVER auto-jumps to RL; requires Start Teleop -> manual Prepare Complete;
+    2) Prepare Complete locks `q_prepare_deg` and enters RL Mode stationary (`paused`, ignores balls);
+    3) `start_rl_mode` enables RL -> ball triggers `RL_ACTIVE` -> ball removal archives Run #1,
+       smoothly returns arm back to `q_prepare_deg`, and auto-rearms `RL_ARMED` for Run #2;
+    4) `cancel_rl_mode` freezes back to `paused` (`HOLD`) and ignores subsequent balls.
+    """
     wdir = resolve_default_weights_dir()
     if not (wdir / "controller_v2.pt").exists():
         pytest.skip("Frozen controller_v2.pt not present")
@@ -1172,14 +1187,13 @@ def test_prepare_auto_enters_rl_and_scheme_b_auto_rearm() -> None:
         cfg = HarnessConfig(
             mode="sim",
             weights_dir=wdir,
-            session_dir=Path(tmp) / "auto_rl_test",
+            session_dir=Path(tmp) / "phase4_rl_test",
             leader_port="",
             sim_start_pose="rest",
             sag_cal_s=0.15,
             arm_consec_frames=3,
             lost_drop_frames=4,
-            prepare_auto_rl_hold_s=0.35,
-            rl_auto_rearm_cooldown_s=0.45,
+            rl_auto_rearm_cooldown_s=0.30,
             sim_dr_scale=0.0,
         )
         backend = SimHarnessBackend(cfg)
@@ -1188,54 +1202,63 @@ def test_prepare_auto_enters_rl_and_scheme_b_auto_rearm() -> None:
             assert backend.ready_evt.wait(timeout=6.0)
             st = backend.get_snapshot()
             assert st["workflow_stage"] == "prepare"
+            assert st["can_prepare"] is True
+            assert st["prepare_started"] is False
+            assert st["can_complete_prepare"] is False
 
-            # Quick grasp to Ready in Prepare -> do NOT call run_rl -> must auto-enter RL Mode!
+            # Prepare Complete MUST be refused before Start Teleop!
+            assert backend.enqueue_command("complete_prepare")["ok"] is False
+
+            # Start Teleop + position paddle -> wait 0.9s and confirm NO auto-jump to RL!
+            assert backend.enqueue_command("teleop")["ok"]
             assert backend.enqueue_command("sim_quick_grasp_ready")["ok"]
-            deadline = time.time() + 4.0
+            deadline = time.time() + 3.0
             while time.time() < deadline:
                 st = backend.get_snapshot()
-                if st["workflow_stage"] == "rl" and st["mode"] == "RL_ARMED" and st["sag_cal_progress"] >= 1.0:
+                if st["can_complete_prepare"] is True:
                     break
                 time.sleep(0.06)
-            assert st["workflow_stage"] == "rl" and st["mode"] == "RL_ARMED", f"Auto Prepare->RL failed: {st['event_msg']}"
+            assert st["can_complete_prepare"] is True
+            time.sleep(0.90)
+            st_still_prep = backend.get_snapshot()
+            assert st_still_prep["workflow_stage"] == "prepare", "Prepare Mode must NOT auto-jump to RL!"
+
+            # Click Prepare Complete -> enters RL Mode stationary (`paused`, rl_policy_enabled=False)!
+            assert backend.enqueue_command("complete_prepare")["ok"]
+            st_rl0 = backend.get_snapshot()
+            assert st_rl0["workflow_stage"] == "rl"
+            assert st_rl0["mode"] == "HOLD"
+            assert st_rl0["rl_policy_enabled"] is False
+            assert st_rl0["rl_substate"] == "paused"
+            assert st_rl0["can_start_rl_mode"] is True and st_rl0["can_cancel_rl_mode"] is False
+            q_prep = np.array(st_rl0["q_prepare_deg"], dtype=np.float64)
+            assert q_prep.shape == (5,)
 
             # Pose adjustment commands strictly blocked inside RL Mode!
             assert backend.enqueue_command("teleop")["ok"] is False
             assert backend.enqueue_command("cartesian_nudge", {"dz_mm": 5.0})["ok"] is False
             assert backend.enqueue_command("sim_reset_rest")["ok"] is False
 
-            # Drop ball -> RL_ACTIVE -> Remove ball -> immediate HOLD + Run #1 -> clean empty blade auto-rearms!
+            # Dropping a ball while RL is paused MUST NOT activate RL!
             assert backend.enqueue_command("sim_drop_ball", {"u_mm": 0.0, "w_mm": 0.0, "height_mm": 6.0})["ok"]
-            deadline = time.time() + 3.0
-            while time.time() < deadline:
-                st = backend.get_snapshot()
-                if st["mode"] == "RL_ACTIVE":
-                    break
-                time.sleep(0.05)
-            assert st["mode"] == "RL_ACTIVE"
-            time.sleep(0.25)
-
+            time.sleep(0.35)
+            assert backend.get_snapshot()["mode"] == "HOLD"
             assert backend.enqueue_command("sim_remove_ball")["ok"]
-            deadline = time.time() + 2.5
-            while time.time() < deadline:
-                st = backend.get_snapshot()
-                if st["mode"] == "HOLD" and len(backend.list_runs()) == 1:
-                    break
-                time.sleep(0.05)
-            assert st["mode"] == "HOLD" and st["workflow_stage"] == "rl" and st["rl_substate"] == "cooldown_hold"
-            assert len(backend.list_runs()) == 1
+            time.sleep(0.15)
 
-            # Wait for Scheme B automatic re-arm back to RL_ARMED!
+            # Click Start RL Mode -> sag_cal -> RL_ARMED!
+            assert backend.enqueue_command("start_rl_mode")["ok"]
             deadline = time.time() + 3.0
             while time.time() < deadline:
                 st = backend.get_snapshot()
                 if st["mode"] == "RL_ARMED" and st["rl_substate"] == "armed":
                     break
                 time.sleep(0.05)
-            assert st["mode"] == "RL_ARMED" and st["rl_substate"] == "armed"
+            assert st["mode"] == "RL_ARMED" and st["rl_policy_enabled"] is True
+            assert st["can_start_rl_mode"] is False and st["can_cancel_rl_mode"] is True
 
-            # Second drop immediately triggers Run #2 without leaving RL Mode!
-            assert backend.enqueue_command("sim_drop_ball", {"u_mm": 4.0, "w_mm": -4.0, "height_mm": 6.0})["ok"]
+            # Drop ball -> RL_ACTIVE -> Remove ball -> archives Run #1, returns smoothly to q_prepare_deg, and auto-rearms!
+            assert backend.enqueue_command("sim_drop_ball", {"u_mm": 6.0, "w_mm": -4.0, "height_mm": 6.0})["ok"]
             deadline = time.time() + 3.0
             while time.time() < deadline:
                 st = backend.get_snapshot()
@@ -1243,6 +1266,38 @@ def test_prepare_auto_enters_rl_and_scheme_b_auto_rearm() -> None:
                     break
                 time.sleep(0.05)
             assert st["mode"] == "RL_ACTIVE"
+            time.sleep(0.30)
+
+            assert backend.enqueue_command("sim_remove_ball")["ok"]
+            deadline = time.time() + 4.5
+            while time.time() < deadline:
+                st = backend.get_snapshot()
+                if len(backend.list_runs()) == 1 and st["mode"] == "RL_ARMED" and st["rl_substate"] == "armed":
+                    break
+                time.sleep(0.06)
+            assert len(backend.list_runs()) == 1
+            assert st["mode"] == "RL_ARMED" and st["rl_substate"] == "armed"
+            q_back = np.array(st["q_deg"], dtype=np.float64)
+            assert float(np.max(np.abs(q_back - q_prep))) < 3.5, f"Did not return to q_prepare_deg: {q_back} vs {q_prep}"
+
+            # Second ball immediately triggers Run #2!
+            assert backend.enqueue_command("sim_drop_ball", {"u_mm": -4.0, "w_mm": 4.0, "height_mm": 6.0})["ok"]
+            deadline = time.time() + 3.0
+            while time.time() < deadline:
+                st = backend.get_snapshot()
+                if st["mode"] == "RL_ACTIVE":
+                    break
+                time.sleep(0.05)
+            assert st["mode"] == "RL_ACTIVE"
+
+            # Click Cancel RL Mode -> immediately freezes stationary in HOLD (`paused`) and ignores balls!
+            assert backend.enqueue_command("cancel_rl_mode")["ok"]
+            st_c = backend.get_snapshot()
+            assert st_c["workflow_stage"] == "rl" and st_c["mode"] == "HOLD"
+            assert st_c["rl_policy_enabled"] is False and st_c["rl_substate"] == "paused"
+            assert st_c["can_start_rl_mode"] is True and st_c["can_cancel_rl_mode"] is False
+            time.sleep(0.30)
+            assert backend.get_snapshot()["mode"] == "HOLD"
         finally:
             backend.stop()
 
@@ -1340,22 +1395,25 @@ def test_estop_resume_and_system0_return_to_rest_retract() -> None:
             assert mgr.connect_mode("sim")["ok"]
             assert mgr.enqueue_command("sim_quick_grasp_ready")["ok"]
 
-            # Wait until auto-transitioned into RL Mode
+            # Wait for red rubber visible, then manually click Prepare Complete -> Start RL Mode
             deadline = time.time() + 4.0
             while time.time() < deadline:
                 st = mgr.get_snapshot()
-                if st["workflow_stage"] == "rl":
+                if st["can_complete_prepare"] is True:
                     break
                 time.sleep(0.05)
+            assert mgr.enqueue_command("complete_prepare")["ok"]
             assert mgr.get_snapshot()["workflow_stage"] == "rl"
+            assert mgr.enqueue_command("start_rl_mode")["ok"]
 
-            # Trigger E-Stop -> locks estop_active & HOLD -> Resume returns cleanly to RL cooldown!
+            # Trigger E-Stop -> locks estop_active & HOLD -> Resume returns safely to RL paused (`HOLD`)!
             assert mgr.enqueue_command("estop")["ok"]
             st_e = mgr.get_snapshot()
             assert st_e["estop_active"] is True and st_e["mode"] == "HOLD"
             assert mgr.enqueue_command("estop_resume")["ok"]
             st_r = mgr.get_snapshot()
             assert st_r["estop_active"] is False and st_r["workflow_stage"] == "rl"
+            assert st_r["rl_substate"] == "paused" and st_r["rl_policy_enabled"] is False
 
             # Disconnect & Torque OFF returns cleanly to Select Mode
             res_off = mgr.disconnect_and_torque_off(hand_supported=True)

@@ -201,12 +201,19 @@ class BaseHarnessController:
         self._hw_fault_msg: str = ""
         self._last_vision_diag: dict[str, Any] = empty_vision_diag()
 
-        # Phase 3: 3-step workflow supervisor, E-Stop latch, Scheme-B auto-rearm & System0 Return-to-Rest
+        # Phase 3/4: 3-step workflow supervisor, explicit Prepare Complete, 2-button RL Mode, E-Stop & System0 Retract
         self._workflow_stage: str = "prepare"  # "prepare" | "rl"
-        self._rl_substate: str = ""  # "" | "sag_cal" | "armed" | "active" | "cooldown_hold" | "safety_locked"
+        self._rl_substate: str = ""  # "" | "paused" | "sag_cal" | "armed" | "active" | "returning_prepare" | "safety_locked"
+        self._prepare_started: bool = False
+        self._rl_policy_enabled: bool = False
+        self._q_prepare_deg: np.ndarray | None = None
+        self._grip_prepare_pct: float = 15.0
+        self._sag_cal_done_for_prepare: bool = False
+        self._returning_to_prepare: bool = False
         self._prepare_stable_s: float = 0.0
         self._rl_rearm_clear_s: float = 0.0
         self._rl_safety_locked: bool = False
+        self._low_v_consec: int = 0
         self._estop_active: bool = False
         self._estop_return_stage: str = "prepare"
         self._retract = System0RetractPlanner()
@@ -217,6 +224,15 @@ class BaseHarnessController:
             "backend": cfg.mode,
             "workflow_stage": "prepare",
             "rl_substate": "",
+            "prepare_started": False,
+            "rl_policy_enabled": False,
+            "can_prepare": False,
+            "prepare_blockers": ["系统初始化中"],
+            "can_complete_prepare": False,
+            "complete_prepare_blockers": ["请先点击 Start Teleop"],
+            "can_start_rl_mode": False,
+            "can_cancel_rl_mode": False,
+            "q_prepare_deg": None,
             "prepare_auto_rl_progress": 0.0,
             "prepare_auto_rl_hold_s": float(cfg.prepare_auto_rl_hold_s),
             "rl_rearm_progress": 0.0,
@@ -431,19 +447,24 @@ class BaseHarnessController:
             )
             if can_resume_rl:
                 self._workflow_stage = "rl"
-                self._rl_substate = "cooldown_hold"
-                msg = "▶ 已解除急停并恢复 RL 模式（空拍稳定 1.5 s 后将自动进入待球就绪）。"
+                self._rl_policy_enabled = False
+                self._returning_to_prepare = False
+                self._rl_substate = "paused"
+                msg = "▶ 已解除急停并回到 RL 模式（定住不动），可点击「Start RL Mode」重新启动策略。"
             else:
                 self._workflow_stage = "prepare"
+                self._rl_policy_enabled = False
+                self._returning_to_prepare = False
                 self._rl_substate = ""
                 if self._estop_return_stage == "rl":
-                    msg = "▶ 已解除急停：当前位姿/视觉未满足 RL 准入，已安全返回 Prepare 模式 (HOLD)。"
+                    msg = "▶ 已解除急停：已安全返回 Prepare 模式（HOLD）。"
                 else:
-                    msg = "▶ 已解除急停，恢复至 Prepare 模式 (HOLD)。"
+                    msg = "▶ 已解除急停，恢复至 Prepare 模式（HOLD）。"
             self.fsm._last_event = msg
             with self._state_lock:
                 self._snapshot["estop_active"] = False
                 self._snapshot["workflow_stage"] = self._workflow_stage
+                self._snapshot["rl_policy_enabled"] = self._rl_policy_enabled
                 self._snapshot["rl_substate"] = self._rl_substate
                 self._snapshot["event_msg"] = msg
             return True, msg, []
@@ -462,6 +483,11 @@ class BaseHarnessController:
             self._ramp_queue.clear()
             self._estop_active = False
             self._rl_safety_locked = False
+            self._prepare_started = False
+            self._rl_policy_enabled = False
+            self._returning_to_prepare = False
+            self._q_prepare_deg = None
+            self._sag_cal_done_for_prepare = False
             self._prepare_stable_s = 0.0
             self._rl_rearm_clear_s = 0.0
             q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
@@ -486,9 +512,137 @@ class BaseHarnessController:
             msg = "🏠 已启动防刮桌 3 航点平滑回 REST 位姿（可随时按紧急停止中止）..."
             with self._state_lock:
                 self._snapshot["workflow_stage"] = "prepare"
+                self._snapshot["prepare_started"] = False
+                self._snapshot["rl_policy_enabled"] = False
                 self._snapshot["rl_substate"] = ""
+                self._snapshot["q_prepare_deg"] = None
                 self._snapshot["estop_active"] = False
                 self._snapshot["retract_state"] = self._retract.status_dict()
+                self._snapshot["event_msg"] = msg
+            return True, msg, []
+
+        if cmd == "complete_prepare":
+            if not caps.can_complete_prepare:
+                return (
+                    False,
+                    "无法完成 Prepare：" + "；".join(caps.complete_prepare_blockers),
+                    list(caps.complete_prepare_blockers),
+                )
+            self._ramp_queue.clear()
+            q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
+            self.fsm.enter_hold(
+                q_lock,
+                grip_cur_pct,
+                now_s=now_s,
+                wall_s=wall_s,
+                reason="Prepare Complete · 已锁定当前姿态并进入 RL Mode",
+            )
+            if self._torque_on_since is None:
+                self._torque_on_since = now_s
+            self._q_prepare_deg = q_lock.copy()
+            self._grip_prepare_pct = float(grip_cur_pct)
+            self._sag_cal_done_for_prepare = False
+            self._workflow_stage = "rl"
+            self._rl_policy_enabled = False
+            self._returning_to_prepare = False
+            self._rl_safety_locked = False
+            self._rl_substate = "paused"
+            self._rl_rearm_clear_s = 0.0
+            msg = "✓ Prepare 已完成！已锁定当前姿态进入 RL Mode（定住不动），点击「Start RL Mode」启动策略。"
+            self.fsm._last_event = msg
+            with self._state_lock:
+                self._snapshot["workflow_stage"] = "rl"
+                self._snapshot["rl_policy_enabled"] = False
+                self._snapshot["rl_substate"] = "paused"
+                self._snapshot["q_prepare_deg"] = [round(float(x), 2) for x in self._q_prepare_deg]
+                self._snapshot["mode"] = self.fsm.mode.value
+                self._snapshot["can_teleop"] = False
+                self._snapshot["can_cartesian"] = False
+                self._snapshot["cartesian_allowed"] = False
+                self._snapshot["can_level"] = False
+                self._snapshot["can_start_rl_mode"] = True
+                self._snapshot["can_cancel_rl_mode"] = False
+                self._snapshot["event_msg"] = msg
+            return True, msg, []
+
+        if cmd == "start_rl_mode":
+            if self._workflow_stage != "rl":
+                m = "当前不在 RL Mode，请先在 Prepare Mode 点击「Prepare Complete」。"
+                return False, m, [m]
+            if self._rl_policy_enabled:
+                return True, "RL 策略已在运行中（有球即动，无球恢复 Prepare 姿态）。", []
+            if not caps.can_start_rl_mode:
+                m = "当前硬件/供电/视觉状态不满足启动 RL 策略条件，请检查安全状态。"
+                return False, m, [m]
+            self._ramp_queue.clear()
+            if self.est_runner is not None:
+                self.est_runner.reset()
+            self._trail_mm.clear()
+            self._rl_policy_enabled = True
+            self._rl_safety_locked = False
+            self._low_v_consec = 0
+            self._rl_rearm_clear_s = 0.0
+            q_prep = self._q_prepare_deg.copy() if self._q_prepare_deg is not None else self.fsm.q_hold_deg.copy()
+            self._q_prepare_deg = q_prep.copy()
+            diff_prep = float(np.max(np.abs(self.fsm.q_hold_deg - q_prep)))
+            if diff_prep > 2.0:
+                for pt in self.leveler.cosine_ramp(self.fsm.q_hold_deg, q_prep, fps=self.cfg.fps, max_speed_rad_s=0.35):
+                    self._ramp_queue.append(pt)
+                self._returning_to_prepare = True
+                self._rl_substate = "returning_prepare"
+                msg = "▶ 已启动 RL Mode：正在平滑回到 Prepare 姿态，到位后放球即动！"
+                self.fsm._last_event = msg
+            else:
+                self._returning_to_prepare = False
+                if self._sag_cal_done_for_prepare:
+                    ok, msg = self.fsm.rearm_rl_fast(q_prep, now_s=now_s)
+                    self._rl_substate = "armed" if ok else "paused"
+                else:
+                    ok, msg = self.fsm.start_rl(q_prep, now_s=now_s)
+                    self._rl_substate = "sag_cal" if ok else "paused"
+                if not ok:
+                    self._rl_policy_enabled = False
+                    return False, msg, [msg]
+                msg = "▶ 已启动 RL Mode：拍面识别到白球即刻平衡，无球时自动恢复 Prepare 姿态！"
+                self.fsm._last_event = msg
+            with self._state_lock:
+                self._snapshot["rl_policy_enabled"] = True
+                self._snapshot["rl_substate"] = self._rl_substate
+                self._snapshot["mode"] = self.fsm.mode.value
+                self._snapshot["can_start_rl_mode"] = False
+                self._snapshot["can_cancel_rl_mode"] = True
+                self._snapshot["event_msg"] = msg
+            return True, msg, []
+
+        if cmd == "cancel_rl_mode":
+            if self._workflow_stage != "rl":
+                m = "当前不在 RL Mode。"
+                return False, m, [m]
+            if self._estop_active or self._retract.active:
+                m = "当前处于急停或回位状态。"
+                return False, m, [m]
+            self._ramp_queue.clear()
+            self._rl_policy_enabled = False
+            self._returning_to_prepare = False
+            self._rl_rearm_clear_s = 0.0
+            q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
+            self.fsm.enter_hold(
+                q_lock,
+                grip_cur_pct,
+                now_s=now_s,
+                wall_s=wall_s,
+                reason="Cancel RL Mode · 恢复定住不动",
+                outcome_if_rl="MANUAL_STOP",
+            )
+            self._rl_substate = "paused"
+            msg = "⏹ 已取消 RL Mode：机械臂已原地定住不动（HOLD）。"
+            self.fsm._last_event = msg
+            with self._state_lock:
+                self._snapshot["rl_policy_enabled"] = False
+                self._snapshot["rl_substate"] = "paused"
+                self._snapshot["mode"] = self.fsm.mode.value
+                self._snapshot["can_start_rl_mode"] = True
+                self._snapshot["can_cancel_rl_mode"] = False
                 self._snapshot["event_msg"] = msg
             return True, msg, []
 
@@ -498,41 +652,38 @@ class BaseHarnessController:
                 return False, m, [m]
             if self.fsm.mode in (HarnessMode.RL_ARMED, HarnessMode.RL_ACTIVE):
                 return True, "当前已处于 RL 待球/平衡状态。", []
-            checks_by_key = {c.key: c.ok for c in caps.rl_readiness_checks}
-            if not (
-                checks_by_key.get("paddle_grasped", False)
-                and checks_by_key.get("blade_visible", False)
-                and checks_by_key.get("safe_pose", False)
-                and checks_by_key.get("power_thermal", False)
-            ):
-                m = "当前位姿/视觉/供电不满足安全准入，无法重新待球。"
-                return False, m, [m]
             if self.est_runner is not None:
                 self.est_runner.reset()
             self._trail_mm.clear()
-            ok, msg = self.fsm.rearm_rl_fast(self.fsm.q_hold_deg, now_s=now_s)
+            q_prep = self._q_prepare_deg.copy() if self._q_prepare_deg is not None else self.fsm.q_hold_deg.copy()
+            ok, msg = self.fsm.rearm_rl_fast(q_prep, now_s=now_s)
             if ok:
+                self._rl_policy_enabled = True
                 self._rl_safety_locked = False
+                self._returning_to_prepare = False
                 self._rl_substate = "armed"
                 self._rl_rearm_clear_s = 0.0
             return ok, msg, ([] if ok else [msg])
 
         if cmd == "teleop":
             if not caps.can_teleop:
-                return False, "无法切换到遥操 (TELEOP)：" + "；".join(caps.teleop_blockers), list(caps.teleop_blockers)
+                return False, "无法启动遥操 (Start Teleop)：" + "；".join(caps.teleop_blockers), list(caps.teleop_blockers)
             self._ramp_queue.clear()
             self._prepare_stable_s = 0.0
+            # Soft-catchup teleop (<= 36 deg/s) replaces the old 15-deg alignment wall so Prepare never deadlocks!
             ok, msg = self.fsm.enter_teleop(
                 q_cur_deg,
                 grip_cur_pct,
                 leader_deg=leader_deg,
-                allow_align_bypass=False,
+                allow_align_bypass=True,
             )
             if ok:
+                self._prepare_started = True
                 if self._torque_on_since is None:
                     self._torque_on_since = now_s
                 with self._state_lock:
                     self._snapshot["mode"] = self.fsm.mode.value
+                    self._snapshot["prepare_started"] = True
                     self._snapshot["can_cartesian"] = False
                     self._snapshot["cartesian_allowed"] = False
                     self._snapshot["can_level"] = False
@@ -552,6 +703,10 @@ class BaseHarnessController:
                 self._retract_torque_off_on_done = False
             self._ramp_queue.clear()
             self._prepare_stable_s = 0.0
+            if self._workflow_stage == "rl":
+                self._rl_policy_enabled = False
+                self._returning_to_prepare = False
+                self._rl_substate = "paused"
             # Keep last commanded Goal_Position when torque was already ON -> ZERO gravity-sag dip on TELEOP/RL -> HOLD!
             q_lock = np.asarray(payload.get("_q_hold_ref_deg", q_cur_deg), dtype=np.float64)
             ok, msg = self.fsm.enter_hold(q_lock, grip_cur_pct, now_s=now_s, wall_s=wall_s, reason="Operator HOLD")
@@ -577,14 +732,21 @@ class BaseHarnessController:
             # Preserve exact q_hold_deg (which already includes gravity-sag feed-forward!) during RL_ARMED!
             ok, msg = self.fsm.start_rl(self.fsm.q_hold_deg, now_s=now_s, gate_blockers=caps.rl_blockers)
             if ok:
+                self._q_prepare_deg = self.fsm.q_hold_deg.copy()
+                self._grip_prepare_pct = float(grip_cur_pct)
+                self._sag_cal_done_for_prepare = False
                 self._workflow_stage = "rl"
+                self._rl_policy_enabled = True
+                self._returning_to_prepare = False
                 self._rl_substate = "sag_cal"
                 self._rl_safety_locked = False
                 self._prepare_stable_s = 0.0
                 self._rl_rearm_clear_s = 0.0
                 with self._state_lock:
                     self._snapshot["workflow_stage"] = "rl"
+                    self._snapshot["rl_policy_enabled"] = True
                     self._snapshot["rl_substate"] = "sag_cal"
+                    self._snapshot["q_prepare_deg"] = [round(float(x), 2) for x in self._q_prepare_deg]
                     self._snapshot["mode"] = self.fsm.mode.value
                     self._snapshot["can_teleop"] = False
                     self._snapshot["can_cartesian"] = False
@@ -713,91 +875,112 @@ class BaseHarnessController:
         max_t: float,
         dragging_3d: bool = False,
     ) -> None:
-        """Unified 3-step workflow state machine (Auto Prepare -> RL + Scheme B RL auto-rearm)."""
+        """Explicit 3-step workflow supervisor:
+        - Prepare Mode: NEVER auto-switches to RL; operator clicks `Start Teleop` -> `Prepare Complete`.
+        - RL Mode:
+          * `rl_policy_enabled == False` -> stays strictly stationary (`paused` / HOLD).
+          * `rl_policy_enabled == True` -> ball present -> `RL_ACTIVE`; ball leaves -> smoothly returns
+            to saved `q_prepare_deg`, settles briefly on clean blade, then automatically re-arms `RL_ARMED`.
+        """
         if self._estop_active or self._retract.active or self.cfg.dry_run or self._hw_fault:
             self._prepare_stable_s = 0.0
             self._rl_rearm_clear_s = 0.0
             return
 
-        # ---- Stage A: Prepare Mode -> Automatic transition into RL Mode once all 5 gates pass + steady 0.8s ----
+        # ---- Stage A: Prepare Mode (strictly manual Prepare Complete; zero auto-RL jump!) ----
         if self._workflow_stage == "prepare":
             self._rl_substate = ""
+            self._rl_policy_enabled = False
+            self._returning_to_prepare = False
+            self._prepare_stable_s = 0.0
             self._rl_rearm_clear_s = 0.0
-            checks = {c.key: c.ok for c in caps.rl_readiness_checks}
-            can_auto_arm = (
-                out.torque_enabled
-                and out.mode in (HarnessMode.HOLD, HarnessMode.TELEOP)
-                and checks.get("paddle_grasped", False)
-                and checks.get("blade_visible", False)
-                and checks.get("safe_pose", False)
-                and checks.get("power_thermal", False)
-                and (len(self._ramp_queue) == 0)
-                and (float(np.max(np.abs(qd_meas_deg))) <= float(self.cfg.prepare_max_joint_vel_deg_s))
-            )
-            if can_auto_arm:
-                self._prepare_stable_s += dt
-                if self._prepare_stable_s >= max(0.05, float(self.cfg.prepare_auto_rl_hold_s)):
-                    if self.fsm.mode != HarnessMode.HOLD:
-                        self.fsm.enter_hold(
-                            q_hold_ref_deg,
-                            grip_meas_pct,
-                            now_s=now_s,
-                            wall_s=wall_s,
-                            reason="Prepare 达标 · 自动锁姿进入 RL 模式",
-                        )
-                    if self.est_runner is not None:
-                        self.est_runner.reset()
-                    self._trail_mm.clear()
-                    ok_rl, _ = self.fsm.start_rl(self.fsm.q_hold_deg, now_s=now_s)
-                    if ok_rl:
-                        self._workflow_stage = "rl"
-                        self._rl_substate = "sag_cal"
-                        self._rl_safety_locked = False
-                        self._prepare_stable_s = 0.0
-                        self._rl_rearm_clear_s = 0.0
-                        self.fsm._last_event = "✓ Prepare 达标并稳持 · 已自动进入 RL 模式（重力校准中...）"
-            else:
-                self._prepare_stable_s = 0.0
             return
 
-        # ---- Stage B: RL Mode (Scheme B automatic loop: RL_ARMED <-> RL_ACTIVE -> DROP HOLD -> 1.5s clean blade -> RL_ARMED) ----
+        # ---- Stage B: RL Mode (2-button Start RL Mode / Cancel RL Mode) ----
         if self._workflow_stage == "rl":
             self._prepare_stable_s = 0.0
+            if not self._rl_policy_enabled:
+                self._rl_substate = "safety_locked" if self._rl_safety_locked else "paused"
+                self._returning_to_prepare = False
+                self._rl_rearm_clear_s = 0.0
+                return
+
             if out.mode == HarnessMode.RL_ACTIVE:
+                self._sag_cal_done_for_prepare = True
                 self._rl_substate = "active"
+                self._returning_to_prepare = False
                 self._rl_rearm_clear_s = 0.0
             elif out.mode == HarnessMode.RL_ARMED:
+                if out.sag_cal_progress >= 1.0:
+                    self._sag_cal_done_for_prepare = True
                 self._rl_substate = "sag_cal" if out.sag_cal_progress < 1.0 else "armed"
+                self._returning_to_prepare = False
                 self._rl_rearm_clear_s = 0.0
             elif out.mode == HarnessMode.HOLD:
+                if min_v <= float(self.cfg.rl_min_voltage_v):
+                    self._low_v_consec += 1
+                else:
+                    self._low_v_consec = 0
                 safety_tripped = (
                     (out.run_ended is not None and out.run_ended.outcome == "SAFETY_STOP")
                     or (not wrist_cam_ok)
-                    or (min_v <= float(self.cfg.rl_min_voltage_v))
+                    or (self._low_v_consec >= 10)
                     or (max_t >= float(self.cfg.rl_max_temp_c))
                 )
                 if safety_tripped:
                     self._rl_safety_locked = True
+                    self._rl_policy_enabled = False
+                    self._returning_to_prepare = False
                     self._rl_substate = "safety_locked"
                     self._rl_rearm_clear_s = 0.0
-                elif not self._rl_safety_locked:
-                    self._rl_substate = "cooldown_hold"
-                    clean_empty_blade = (not vis_ok) and blade_found and (not dragging_3d) and caps.paddle_grasped
-                    if clean_empty_blade:
-                        self._rl_rearm_clear_s += dt
-                        if self._rl_rearm_clear_s >= max(0.2, float(self.cfg.rl_auto_rearm_cooldown_s)):
-                            if self.est_runner is not None:
-                                self.est_runner.reset()
-                            self._trail_mm.clear()
-                            ok_ra, _ = self.fsm.rearm_rl_fast(self.fsm.q_hold_deg, now_s=now_s)
-                            if ok_ra:
-                                self._rl_substate = "armed"
-                                self._rl_rearm_clear_s = 0.0
-                                self.fsm._last_event = "✓ 空拍冷却完成 · 已自动恢复 RL 待球就绪，可直接再次放球！"
+                    return
+
+                q_prep = self._q_prepare_deg.copy() if self._q_prepare_deg is not None else self.fsm.q_hold_deg.copy()
+                if not self._returning_to_prepare:
+                    # Smoothly return from drop posture back to exact Prepare Complete posture!
+                    self._ramp_queue.clear()
+                    diff_prep = float(np.max(np.abs(self.fsm.q_hold_deg - q_prep)))
+                    if diff_prep > 1.2:
+                        for pt in self.leveler.cosine_ramp(self.fsm.q_hold_deg, q_prep, fps=self.cfg.fps, max_speed_rad_s=0.35):
+                            self._ramp_queue.append(pt)
                     else:
-                        self._rl_rearm_clear_s = 0.0
+                        self.fsm.q_hold_deg = q_prep.copy()
+                    self._returning_to_prepare = True
+                    self._rl_substate = "returning_prepare"
+                    self._rl_rearm_clear_s = 0.0
+                    self.fsm._last_event = "拍面无球 · 正在平滑恢复至 Prepare 姿态..."
+                    return
+
+                self._rl_substate = "returning_prepare"
+                if len(self._ramp_queue) > 0:
+                    self._rl_rearm_clear_s = 0.0
+                    return
+
+                # Arrived at q_prepare_deg -> brief clean empty-blade settle, then back to RL_ARMED!
+                self.fsm.q_hold_deg = q_prep.copy()
+                clean_empty_blade = (not vis_ok) and blade_found and (not dragging_3d)
+                if clean_empty_blade:
+                    self._rl_rearm_clear_s += dt
+                    if self._rl_rearm_clear_s >= max(0.15, float(self.cfg.rl_auto_rearm_cooldown_s)):
+                        if self.est_runner is not None:
+                            self.est_runner.reset()
+                        self._trail_mm.clear()
+                        self._returning_to_prepare = False
+                        if self._sag_cal_done_for_prepare:
+                            ok_ra, _ = self.fsm.rearm_rl_fast(q_prep, now_s=now_s)
+                            next_sub = "armed"
+                        else:
+                            ok_ra, _ = self.fsm.start_rl(q_prep, now_s=now_s)
+                            next_sub = "sag_cal"
+                        if ok_ra:
+                            self._rl_substate = next_sub
+                            self._rl_rearm_clear_s = 0.0
+                            self.fsm._last_event = "✓ 已恢复至 Prepare 姿态 · RL 待球就绪，放球即动！"
+                else:
+                    self._rl_rearm_clear_s = 0.0
             else:
-                self._rl_substate = "safety_locked"
+                self._rl_policy_enabled = False
+                self._rl_substate = "paused"
                 self._rl_rearm_clear_s = 0.0
 
     def start(self) -> None:
@@ -1603,6 +1786,8 @@ class SimHarnessBackend(BaseHarnessController):
                     workflow_stage=self._workflow_stage,
                     estop_active=self._estop_active,
                     retract_active=self._retract.active,
+                    prepare_started=self._prepare_started,
+                    rl_policy_enabled=self._rl_policy_enabled,
                 ),
                 self.cfg,
             )
@@ -1710,6 +1895,7 @@ class SimHarnessBackend(BaseHarnessController):
                             ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
                         else:
                             self._prepare_stable_s = 0.0
+                            self._prepare_started = False
                             world.cancel_ball_drag(park=False)
                             q_rest, g_rest = world.reset_to_rest()
                             self._sim_has_ball = False
@@ -1736,10 +1922,12 @@ class SimHarnessBackend(BaseHarnessController):
                             self._virtual_leader_deg = q_rdy.copy()
                             self._virtual_grip_pct = g_rdy
                             _reset_delay_to(q_rdy)
-                            self.fsm.enter_hold(q_rdy, g_rdy, reason="快捷持拍就绪 · 稳持达标后将自动进入 RL 模式")
+                            leader_source = "virtual"
+                            self._prepare_started = True
+                            self.fsm.enter_hold(q_rdy, g_rdy, reason="已快捷持拍就绪 · 请点击「Prepare Complete」进入 RL Mode")
                             q_meas_deg = np.rad2deg(world.d.qpos[world.q_adr])
                             grip_meas_pct = _grip_rad_to_pct(float(world.d.qpos[world.grip_qadr]))
-                            ok, msg = True, "已快捷持拍到水平 Ready 姿态，稳持约 0.8 s 将自动进入 RL 模式。"
+                            ok, msg = True, "已快捷持拍到 Ready 姿态，现在请点击「Prepare Complete」进入 RL Mode！"
                     elif cmd == "sim_teleop_pose":
                         if pose_locked:
                             ok, msg, blockers = False, pose_lock_msg, [pose_lock_msg]
@@ -1902,7 +2090,7 @@ class SimHarnessBackend(BaseHarnessController):
                             self.fsm.enter_hold(q_rdy, g_rdy, reason=f"随机夹紧抓姿 seed={new_seed}")
                             ok, msg = True, f"已随机物理夹紧抓姿（抓歪 {world.grasp_tilt_deg:.1f}° · 5V限幅 {world.torque_cap_nm:.2f} Nm）。"
                     else:
-                        if cmd in ("hold", "estop", "return_to_rest") and self.fsm.torque_enabled:
+                        if cmd in ("hold", "estop", "return_to_rest", "complete_prepare", "cancel_rl_mode") and self.fsm.torque_enabled:
                             pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
                         if cmd == "level_paddle" and world.paddle_grasped:
                             pl = {**pl, "_live_blade_fk": world.live_blade_fk()}
@@ -1961,13 +2149,14 @@ class SimHarnessBackend(BaseHarnessController):
                 if tick % 2 == 0:
                     self._last_vision_diag = compute_wrist_vision_diag(wrist_bgr, det, self._blade_visible_consec)
 
-                # Simulated 5 V telemetry derived directly from MuJoCo actuator forces
+                # Simulated 5 V telemetry derived directly from MuJoCo actuator forces (with 5 V rail RC smoothing)
                 frc_nm = np.abs(world.d.actuator_force[world.act_ids])
                 load_5 = np.clip(frc_nm / max(0.2, world.torque_cap_nm) * 100.0, 0.0, 100.0)
                 g_load = 22.0 if world.paddle_grasped else 6.0
                 load_6 = np.r_[load_5, g_load]
                 cur_6 = load_6 * 8.5
-                v_sag = max(4.35, 5.05 - 0.00028 * float(np.sum(cur_6)))
+                v_raw = max(4.35, 5.05 - 0.00022 * float(np.sum(cur_6)))
+                v_sag = 0.80 * float(last_volt_6[0]) + 0.20 * v_raw
                 volt_6 = np.full(6, v_sag, dtype=np.float64)
                 temp_6 = np.full(6, 33.5 + 0.05 * float(load_6[2]), dtype=np.float64)
                 last_volt_6 = volt_6
@@ -2129,6 +2318,13 @@ class SimHarnessBackend(BaseHarnessController):
                             "mode": self.fsm.mode.value,
                             "workflow_stage": self._workflow_stage,
                             "rl_substate": self._rl_substate,
+                            "prepare_started": bool(self._prepare_started),
+                            "rl_policy_enabled": bool(self._rl_policy_enabled),
+                            "q_prepare_deg": (
+                                [round(float(x), 2) for x in self._q_prepare_deg]
+                                if self._q_prepare_deg is not None
+                                else None
+                            ),
                             "prepare_auto_rl_progress": round(float(prep_prog), 2),
                             "prepare_auto_rl_hold_s": float(self.cfg.prepare_auto_rl_hold_s),
                             "rl_rearm_progress": round(float(rearm_prog), 2),
@@ -2489,6 +2685,8 @@ class RealHarnessBackend(BaseHarnessController):
                         workflow_stage=self._workflow_stage,
                         estop_active=self._estop_active,
                         retract_active=self._retract.active,
+                        prepare_started=self._prepare_started,
+                        rl_policy_enabled=self._rl_policy_enabled,
                     ),
                     self.cfg,
                 )
@@ -2711,7 +2909,7 @@ class RealHarnessBackend(BaseHarnessController):
                         ok, msg = False, "真机模式下不支持模拟放球，请直接将实体乒乓球轻放至真机红胶皮拍面上。"
                         blockers = [msg]
                     else:
-                        if cmd in ("hold", "estop", "return_to_rest") and self.fsm.torque_enabled:
+                        if cmd in ("hold", "estop", "return_to_rest", "complete_prepare", "cancel_rl_mode") and self.fsm.torque_enabled:
                             pl = {**pl, "_q_hold_ref_deg": q_cmd_prev_deg}
                         cmd_caps, _, _, _, _, _ = _compute_real_caps(
                             q_meas_deg, grip_meas_pct, leader_deg, last_v, last_temp, wrist_cam_ok
@@ -2902,6 +3100,13 @@ class RealHarnessBackend(BaseHarnessController):
                             "mode": self.fsm.mode.value,
                             "workflow_stage": self._workflow_stage,
                             "rl_substate": self._rl_substate,
+                            "prepare_started": bool(self._prepare_started),
+                            "rl_policy_enabled": bool(self._rl_policy_enabled),
+                            "q_prepare_deg": (
+                                [round(float(x), 2) for x in self._q_prepare_deg]
+                                if self._q_prepare_deg is not None
+                                else None
+                            ),
                             "prepare_auto_rl_progress": round(float(prep_prog), 2),
                             "prepare_auto_rl_hold_s": float(self.cfg.prepare_auto_rl_hold_s),
                             "rl_rearm_progress": round(float(rearm_prog), 2),

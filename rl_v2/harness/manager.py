@@ -56,18 +56,19 @@ class HarnessSessionManager:
         self._last_preflight: dict[str, Any] | None = None
         self._last_status_msg: str = "系统待机中 — 请先在右侧选择 SIM 仿真或 REAL 真机，通过系统检测后点击连接。"
 
-        # Standby placeholder JPEGs (zero EGL / camera usage while disconnected)
-        self._standby_jpg_wrist = _placeholder_jpg(
-            "Ping-Pong Dashboard [STANDBY]",
-            "Select SIM or REAL on the right panel -> System Check -> Connect",
-            w=640,
-            h=480,
+        # High-craft offline MuJoCo studio preview thumbnails for Select Mode (zero EGL/camera usage while in standby)
+        static_img_dir = Path(__file__).resolve().parent / "static" / "img"
+        mj_thumb = static_img_dir / "standby_mujoco_thumb.jpg"
+        wr_thumb = static_img_dir / "standby_wrist_thumb.jpg"
+        self._standby_jpg_wrist = (
+            wr_thumb.read_bytes()
+            if wr_thumb.is_file()
+            else _placeholder_jpg("Wrist Camera [STANDBY]", "Select SIM or REAL on the right panel", w=640, h=480)
         )
-        self._standby_jpg_mujoco = _placeholder_jpg(
-            "MuJoCo 3D Digital Twin [STANDBY]",
-            "Zero serial/camera held while in standby",
-            w=960,
-            h=720,
+        self._standby_jpg_mujoco = (
+            mj_thumb.read_bytes()
+            if mj_thumb.is_file()
+            else _placeholder_jpg("MuJoCo 3D Twin [STANDBY]", "Select SIM or REAL on the right panel", w=960, h=720)
         )
         self._standby_jpg_top = _placeholder_jpg(
             "Top Camera [STANDBY]",
@@ -366,6 +367,15 @@ class HarnessSessionManager:
             "backend": "standby",
             "workflow_stage": "select_mode",
             "rl_substate": "",
+            "rl_policy_enabled": False,
+            "prepare_started": False,
+            "can_prepare": False,
+            "prepare_blockers": [blocker],
+            "can_complete_prepare": False,
+            "complete_prepare_blockers": [blocker],
+            "can_start_rl_mode": False,
+            "can_cancel_rl_mode": False,
+            "q_prepare_deg": None,
             "prepare_auto_rl_progress": 0.0,
             "prepare_auto_rl_hold_s": float(self.base_cfg.prepare_auto_rl_hold_s),
             "rl_rearm_progress": 0.0,

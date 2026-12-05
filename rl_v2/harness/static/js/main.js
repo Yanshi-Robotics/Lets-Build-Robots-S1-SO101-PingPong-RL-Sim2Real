@@ -1,10 +1,10 @@
-/** Workbench UI v3 bootstrap: binds 3-step workflow, E-Stop / Stop&Finish modals, Help modal, and polling. */
+/** Workbench UI bootstrap: binds minimal Prepare (Start Teleop -> Prepare Complete), 2-button RL Mode, safety modals, and ? Help/Settings. */
 import { disconnectTorqueOff, fetchState, reconnectStreams, sendCmd, showAlert, showToast } from "./api.js";
 import { applyStaticTranslations, toggleLang } from "./i18n.js";
 import { initPaddleArena } from "./paddle_arena.js";
 import { initPreflightUI, resetPreflightSelection } from "./preflight_ui.js";
 import { initRunsReplay, pollRuns, resetRunsCache } from "./runs_replay.js";
-import { renderState, resetSimSliders, switchPrepTab } from "./state_view.js";
+import { renderState, resetSimSliders } from "./state_view.js";
 import { initVisionPanel, resetVisionPanelPreference } from "./vision_panel.js";
 
 const THEME_KEY = "so101_harness_theme";
@@ -103,10 +103,11 @@ async function handleDisconnectTorqueOff(handSupported) {
 }
 
 function bindControls() {
-  // Help (?) Modal + Inline Theme & Language Controls
+  // Help (?) Modal + Inline Theme, Language, Mapper, Auto-10s & Runs Replay
   const helpModal = document.getElementById("helpModal");
   document.getElementById("btnHelp").addEventListener("click", () => {
     helpModal.style.display = helpModal.style.display === "flex" ? "none" : "flex";
+    if (helpModal.style.display === "flex") pollRuns();
   });
   document.getElementById("btnCloseHelp").addEventListener("click", () => {
     helpModal.style.display = "none";
@@ -122,38 +123,48 @@ function bindControls() {
     showToast(next === "en" ? "Switched UI to English" : "已切换为中文界面");
   });
 
-  // Prepare Mode Controls
-  document.getElementById("btnHold").addEventListener("click", () => sendCmd("hold", {}, { toast: true }));
-  document.getElementById("btnTeleop").addEventListener("click", () => sendCmd("teleop", {}, { toast: true }));
-  document.getElementById("btnSrcPhys").addEventListener("click", () => sendCmd("set_sim_leader_source", { source: "physical" }, { toast: true }));
-  document.getElementById("btnSrcVirt").addEventListener("click", () => sendCmd("set_sim_leader_source", { source: "virtual" }, { toast: true }));
-  document.getElementById("btnCheckLeader").addEventListener("click", () => sendCmd("check_leader", {}, { toast: true }));
-  document.getElementById("btnSimSnapLeader").addEventListener("click", () => sendCmd("sim_snap_to_leader", {}, { toast: true }));
-  document.getElementById("btnSimAlign").addEventListener("click", () => sendCmd("sim_align_leader", {}, { toast: true }));
-  document.getElementById("btnSimQuickReady").addEventListener("click", () => sendCmd("sim_quick_grasp_ready", {}, { toast: true }));
-  document.getElementById("btnSimRestDesk").addEventListener("click", () => sendCmd("sim_reset_rest", {}, { toast: true }));
-
-  document.getElementById("prepTabCartBtn").addEventListener("click", () => switchPrepTab("cart"));
-  document.getElementById("prepTabSimBtn").addEventListener("click", () => switchPrepTab("sim"));
-  document.getElementById("btnLevelPaddle").addEventListener("click", () => sendCmd("level_paddle", {}, { toast: true }));
-  document.querySelectorAll("#cartNudgePad button[data-nudge]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      try {
-        const payload = JSON.parse(btn.dataset.nudge || "{}");
-        sendCmd("cartesian_nudge", payload);
-      } catch (_) {}
-    });
+  // Stage 2: Prepare Mode Controls (Start Teleop -> Prepare Complete + SIM virtual drawer)
+  document.getElementById("btnStartTeleop").addEventListener("click", async () => {
+    await sendCmd("teleop", {}, { toast: true });
+    await pollStateOnce();
+  });
+  document.getElementById("btnPrepareComplete").addEventListener("click", async () => {
+    await sendCmd("complete_prepare", {}, { toast: true });
+    await pollStateOnce();
+  });
+  document.getElementById("btnSrcPhys").addEventListener("click", () =>
+    sendCmd("set_sim_leader_source", { source: "physical" }, { toast: true })
+  );
+  document.getElementById("btnSrcVirt").addEventListener("click", () =>
+    sendCmd("set_sim_leader_source", { source: "virtual" }, { toast: true })
+  );
+  document.getElementById("btnSimQuickReady").addEventListener("click", async () => {
+    await sendCmd("sim_quick_grasp_ready", {}, { toast: true });
+    await pollStateOnce();
   });
 
-  // RL Mode Controls
-  document.getElementById("segPoly2").addEventListener("click", () => sendCmd("set_mapper", { mapper_type: "poly2" }, { toast: true }));
-  document.getElementById("segMlp").addEventListener("click", () => sendCmd("set_mapper", { mapper_type: "mlp" }, { toast: true }));
+  // Stage 3: RL Mode Strictly 2 Buttons (Start RL Mode / Cancel RL Mode)
+  document.getElementById("btnStartRlMode").addEventListener("click", async () => {
+    await sendCmd("start_rl_mode", {}, { toast: true });
+    await pollStateOnce();
+  });
+  document.getElementById("btnCancelRlMode").addEventListener("click", async () => {
+    await sendCmd("cancel_rl_mode", {}, { toast: true });
+    await pollStateOnce();
+  });
+
+  // Mapper & Auto-10s controls inside ? Help modal
+  document.getElementById("segPoly2").addEventListener("click", () =>
+    sendCmd("set_mapper", { mapper_type: "poly2" }, { toast: true })
+  );
+  document.getElementById("segMlp").addEventListener("click", () =>
+    sendCmd("set_mapper", { mapper_type: "mlp" }, { toast: true })
+  );
   document.getElementById("chkAuto10").addEventListener("change", (e) => {
     sendCmd("set_options", { auto_stop_at_10s: !!e.target.checked });
   });
-  document.getElementById("btnManualRearm").addEventListener("click", () => sendCmd("rl_rearm", {}, { toast: true }));
 
-  // Inline "处理急停" banners
+  // Inline E-Stop banners
   document.querySelectorAll("[data-open-estop]").forEach((btn) => {
     btn.addEventListener("click", () => openEstopModal(lastState));
   });
@@ -234,6 +245,7 @@ function bindControls() {
     if (e.key === "?") {
       e.preventDefault();
       helpModal.style.display = helpModal.style.display === "flex" ? "none" : "flex";
+      if (helpModal.style.display === "flex") pollRuns();
       return;
     }
     if (e.key === "l" || e.key === "L") {
@@ -265,7 +277,6 @@ function bootstrap() {
       resetSimSliders();
       resetRunsCache();
       resetVisionPanelPreference();
-      switchPrepTab("cart");
       await pollStateOnce();
       await pollRuns();
     },

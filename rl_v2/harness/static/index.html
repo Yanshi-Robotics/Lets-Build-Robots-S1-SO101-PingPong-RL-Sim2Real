@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/static/css/studio.css" />
 </head>
 <body>
-  <!-- Minimal Single-Row Topbar (Brand + Read-Only Status Pill + Single ? Help Button) -->
+  <!-- Minimal Single-Row Topbar (Brand + Read-Only Status Pill + Single ? Help/Settings Button) -->
   <header class="topbar">
     <div class="tb-left">
       <div class="brand-logo" aria-hidden="true">
@@ -22,7 +22,7 @@
       <span id="topHzPill" class="hz-pill">0.0 Hz</span>
     </div>
     <div class="tb-right">
-      <button id="btnHelp" class="btn-help-icon" title="使用说明与设置 (?)" aria-label="使用说明与设置">?</button>
+      <button id="btnHelp" class="btn-help-icon" title="使用说明、设置与实验记录 (?)" aria-label="使用说明与设置">?</button>
     </div>
   </header>
 
@@ -30,44 +30,41 @@
   <main class="workbench">
     <!-- LEFT WORKSPACE (~70%): Top Row = MuJoCo 3D + Wrist Cam | Bottom Row = Vision Radar + 5V Motor Dashboard -->
     <section class="left-workspace">
-      <!-- Top Row: Two Synchronized Live Viewports -->
+      <!-- Top Row: Two Synchronized Live Viewports (Studio Preview Thumbs in Select Mode) -->
       <div class="viewport-row">
-        <!-- 1. MuJoCo 3D Viewport (SIM: direct 3D ball drag/drop + orbit | REAL: 3D Digital Twin) -->
         <div class="card vp-card">
           <div id="vpMujoco" class="viewport-stage">
             <img id="imgMujoco" src="/stream/mujoco" alt="MuJoCo 3D Twin" draggable="false" />
             <div class="vp-overlay-tl">
               <span class="vp-tag">MUJOCO 3D</span>
-              <span id="mujocoModeBadge" class="vp-subtag">STANDBY</span>
+              <span id="mujocoModeBadge" class="vp-subtag">STANDBY · 示意图</span>
             </div>
             <div id="camPresetBar" class="vp-overlay-tr cam-presets">
               <button type="button" class="cam-pill active" data-cam-preset="default" data-i18n="camDefault">标准</button>
               <button type="button" class="cam-pill" data-cam-preset="top" data-i18n="camTop">俯视</button>
               <button type="button" class="cam-pill" data-cam-preset="side" data-i18n="camSide">侧视</button>
             </div>
-            <div id="mujocoHintPill" class="vp-overlay-bl">连接后支持拖拽旋转 · 滚轮缩放</div>
+            <div id="mujocoHintPill" class="vp-overlay-bl">工作室示意图 · 请先在右侧选择 SIM 或 REAL</div>
           </div>
         </div>
 
-        <!-- 2. Wrist Camera Viewport (SIM simulated wrist cam | REAL V4L2 wrist cam) -->
         <div class="card vp-card">
           <div id="vpWrist" class="viewport-stage">
             <img id="imgWrist" src="/stream/wrist" alt="Wrist Camera" draggable="false" />
             <div class="vp-overlay-tl">
               <span id="wristCamBadge" class="vp-tag">WRIST CAM</span>
-              <span id="wristDistPill" class="vp-subtag">STANDBY</span>
+              <span id="wristDistPill" class="vp-subtag">PREVIEW</span>
             </div>
             <div class="vp-overlay-tr">
               <button type="button" id="btnToggleVisionDiag" class="cam-pill" data-i18n="visionDiagBtn">🔬 视觉体检</button>
             </div>
-            <div id="wristEventPill" class="vp-overlay-bl">待机中 — 请先在右侧选择模式</div>
+            <div id="wristEventPill" class="vp-overlay-bl">腕部视觉示意图 · 连接后切换为实时检测画面</div>
           </div>
         </div>
       </div>
 
       <!-- Bottom Row: Vision-Only Radar Card + 5V Motor & Pose Dashboard Card -->
       <div class="telemetry-row">
-        <!-- 3. Vision-Only 2D Radar Card (STRICTLY reflects vision detector output; zero drop controls) -->
         <div id="radarCard" class="card radar-card">
           <div class="card-hd">
             <span class="card-title" data-i18n="radarTitle">视觉球位雷达</span>
@@ -87,9 +84,7 @@
                   <stop offset="100%" stop-color="#cbd5e1"/>
                 </radialGradient>
               </defs>
-              <!-- Wooden Handle -->
               <rect x="-13" y="68" width="26" height="34" rx="6" fill="#c28e5a" stroke="#92400e" stroke-width="1.5"/>
-              <!-- Red Rubber Blade (R=75mm) -->
               <circle cx="0" cy="0" r="76" fill="#7f1d1d"/>
               <circle cx="0" cy="0" r="73" fill="url(#rubberGrad)"/>
               <circle cx="0" cy="0" r="60" fill="none" stroke="rgba(255,255,255,.32)" stroke-dasharray="4,3" stroke-width="1"/>
@@ -108,7 +103,6 @@
           <div id="ballReadout" class="radar-foot">待机未连接</div>
         </div>
 
-        <!-- 4. 5V Motor Telemetry & Pose Dashboard Card -->
         <div id="motorDashCard" class="card motor-card">
           <div class="card-hd">
             <span class="card-title" data-i18n="motorDashTitle">5V 电机遥测与位姿监控</span>
@@ -149,9 +143,8 @@
       </div>
     </section>
 
-    <!-- RIGHT WORKSPACE SIDEBAR (~390px): Top = 3-Step Workflow Rail | Middle = Stage-Exclusive Panel | Bottom = E-Stop + Stop&End -->
+    <!-- RIGHT WORKSPACE SIDEBAR (~392px): Top = 3-Step Workflow Rail | Middle = Stage-Exclusive Panel | Bottom = E-Stop + Stop&End -->
     <aside class="right-sidebar">
-      <!-- TOP: 3-Step Workflow Progress Indicator -->
       <nav id="workflowRail" class="card workflow-rail" aria-label="Workflow Progress">
         <div id="wfStep1" class="wf-step active">
           <span class="wf-num">1</span>
@@ -169,9 +162,8 @@
         </div>
       </nav>
 
-      <!-- MIDDLE: Strictly Stage-Exclusive Scrollable Workspace -->
       <div class="sidebar-body">
-        <!-- ================= STAGE 1: SELECT MODE (Grey clean standby) ================= -->
+        <!-- ================= STAGE 1: SELECT MODE ================= -->
         <section id="panelSelectMode" class="card stage-panel stage-select">
           <div class="stage-head">
             <span class="stage-title" data-i18n="step0Title">选择运行模式</span>
@@ -192,7 +184,7 @@
           </div>
 
           <div id="sysCheckIdleHint" class="standby-idle-note" data-i18n="syscheckIdle">
-            请选择 SIM 或 REAL。系统将先执行只读自检，全部 PASS 并连接后自动进入 Prepare Mode。
+            请选择 SIM 或 REAL。系统先执行只读自检，全部 PASS 并连接后进入 Prepare Mode。
           </div>
 
           <div id="sysCheckPanel" class="syscheck-panel" style="display:none">
@@ -203,7 +195,6 @@
             <div id="pfSummary" class="pf-summary">正在检测...</div>
             <div id="pfList" class="pf-list"></div>
 
-            <!-- REAL Hardware Config (Collapsible) -->
             <details id="hwConfigBox" class="hw-config-box" style="display:none">
               <summary>⚙️ 真机端口与标定路径（高级）</summary>
               <div class="hw-form">
@@ -224,14 +215,14 @@
           </div>
         </section>
 
-        <!-- ================= STAGE 2: PREPARE MODE (Teleop Grasp + Positioning -> Auto RL) ================= -->
+        <!-- ================= STAGE 2: PREPARE MODE (Minimal Linear Flow: Check -> Start Teleop -> Prepare Complete) ================= -->
         <section id="panelPrepareMode" class="card stage-panel stage-prepare" style="display:none">
           <div class="stage-head">
-            <span id="prepBackendTitle" class="stage-title">Prepare · 持拍与定位</span>
-            <span id="prepModePill" class="badge badge-hold"><span class="dot"></span>HOLD</span>
+            <span id="prepBackendTitle" class="stage-title">Prepare Mode</span>
+            <span id="prepModePill" class="badge badge-hold"><span class="dot"></span>REST</span>
           </div>
 
-          <!-- Active System 0 Retract Progress Banner -->
+          <!-- Active System 0 Retract Banner -->
           <div id="retractBanner" class="retract-banner" style="display:none">
             <div class="retract-top">
               <strong id="retractMsg">正在执行防刮桌 3 航点平滑回 REST...</strong>
@@ -246,175 +237,115 @@
             <button type="button" class="btn btn-xs btn-emerald" data-open-estop="1">处理急停</button>
           </div>
 
-          <!-- Mode Buttons: HOLD / TELEOP -->
-          <div class="prep-mode-row">
-            <button type="button" id="btnHold" class="btn btn-mode-hold">
-              <span>🔒</span><span data-i18n="btnHoldTxt">原地定住 HOLD</span>
-            </button>
-            <button type="button" id="btnTeleop" class="btn btn-mode-teleop">
-              <span>🕹️</span><span data-i18n="btnTeleopTxt">启动遥操 TELEOP</span>
-            </button>
+          <!-- Compact Prepare Readiness Check Card -->
+          <div id="prepCheckCard" class="prep-check-card">
+            <div class="prep-check-hd">
+              <span id="prepCanProceedLabel" class="prep-check-title">检测 Prepare 条件...</span>
+              <span id="prepCanProceedPill" class="mini-pill">检测中</span>
+            </div>
+            <div class="prep-pills-grid">
+              <span id="ppHealth" class="mini-pill">5V/温控 --</span>
+              <span id="ppLeader" class="mini-pill">主臂 --</span>
+              <span id="ppGrasp" class="mini-pill">未持拍</span>
+              <span id="ppBlade" class="mini-pill">红胶皮 --</span>
+            </div>
+            <div id="prepCheckHint" class="prep-check-hint">确认就绪后请点击下方「Start Teleop」抓起球拍并摆好姿态。</div>
           </div>
 
-          <!-- Leader Alignment & SIM Source Bar -->
-          <div id="leaderAlignBox" class="align-card">
-            <div class="align-row-top">
-              <span id="leaderAlignText" class="align-txt">检测主臂对齐...</span>
-              <span id="leaderAlignDeg" class="align-deg">--</span>
-            </div>
-            <div class="align-meter"><div id="leaderAlignMeterFill" class="align-meter-fill"></div></div>
-            <div id="leaderJointPills" class="align-jchips" style="display:none"></div>
-            <div id="simLeaderTools" class="prep-tool-row">
-              <div id="simLeaderSrcSeg" class="seg-mini">
-                <button type="button" id="btnSrcPhys">实体主臂</button>
-                <button type="button" id="btnSrcVirt" class="active">虚拟滑块</button>
-              </div>
-              <button type="button" id="btnCheckLeader" class="btn btn-xs btn-ghost" style="display:none">🔌 重测主臂</button>
-              <button type="button" id="btnSimSnapLeader" class="btn btn-xs btn-ghost" style="display:none">🧲 对齐主臂</button>
-              <button type="button" id="btnSimAlign" class="btn btn-xs btn-ghost" style="display:none">🧲 对齐</button>
-              <button type="button" id="btnSimQuickReady" class="btn btn-xs btn-indigo" data-i18n="btnQuickReady">🏓 快捷持拍</button>
-              <button type="button" id="btnSimRestDesk" class="btn btn-xs btn-ghost" data-i18n="btnRestDesk">↺ REST</button>
-            </div>
+          <!-- Primary 2-Step Prepare Action Stack -->
+          <div class="prep-action-stack">
+            <button type="button" id="btnStartTeleop" class="btn btn-hero-primary">
+              <span>🕹️</span>
+              <span id="btnStartTeleopLbl" data-i18n="btnStartTeleop">Start Teleop</span>
+            </button>
+            <button type="button" id="btnPrepareComplete" class="btn btn-hero-emerald" disabled>
+              <span>✅</span>
+              <span data-i18n="btnPrepareComplete">Prepare Complete</span>
+            </button>
+            <div id="prepCompleteHint" class="prep-sub-hint">需先点击 Start Teleop 抓起球拍并让红胶皮入镜，完成后点 Prepare Complete 进入 RL Mode。</div>
           </div>
 
-          <!-- SIM Grasp Coaching Strip -->
+          <!-- SIM-Only Grasp Coach Strip -->
           <div id="simGraspBar" class="grasp-strip" style="display:none">
-            <span id="simGraspHint">请切 TELEOP 靠近木柄并合拢夹爪抓取球拍</span>
+            <span id="simGraspHint">靠近木柄并合拢夹爪抓取球拍</span>
           </div>
 
-          <!-- Prepare Sub-Tabs: Cartesian Micro-Nudge vs Virtual 6-Axis Sliders (SIM) -->
-          <div class="subtab-bar">
-            <button type="button" id="prepTabCartBtn" class="subtab-btn active" data-i18n="tabCart">笛卡尔微调 & 调平</button>
-            <button type="button" id="prepTabSimBtn" class="subtab-btn" data-i18n="tabSim">虚拟主臂滑块</button>
-          </div>
-
-          <div id="prepTabCart" class="subtab-pane">
-            <div class="cart-head-row">
-              <span id="cartGateText" class="cart-gate-txt">HOLD 态可微调</span>
-              <button type="button" id="btnLevelPaddle" class="btn btn-xs btn-emerald" data-i18n="btnLevel">⚖️ 一键调平</button>
-            </div>
-            <div id="cartNudgePad" class="nudge-grid">
-              <button type="button" class="btn btn-xs btn-ghost" data-nudge='{"dz_mm":8}'>↑ Z+8</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-nudge='{"dz_mm":-8}'>↓ Z-8</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-nudge='{"dx_mm":8}'>↗ X+8</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-nudge='{"dx_mm":-8}'>↙ X-8</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-nudge='{"dy_mm":8}'>← Y+8</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-nudge='{"dy_mm":-8}'>→ Y-8</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-cart-kind="tilt" data-nudge='{"dpitch_deg":1.5}'>俯+1.5°</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-cart-kind="tilt" data-nudge='{"dpitch_deg":-1.5}'>俯-1.5°</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-cart-kind="tilt" data-nudge='{"droll_deg":1.5}'>滚+1.5°</button>
-              <button type="button" class="btn btn-xs btn-ghost" data-cart-kind="tilt" data-nudge='{"droll_deg":-1.5}'>滚-1.5°</button>
-            </div>
-          </div>
-
-          <div id="prepTabSim" class="subtab-pane" style="display:none">
-            <div id="simSliders" class="sliders-box"></div>
-          </div>
-
-          <!-- Automatic Prepare -> RL Readiness Gate Card (NO manual RL button!) -->
-          <div id="autoRlCard" class="auto-rl-card">
-            <div class="auto-rl-hd">
-              <span class="auto-rl-title" data-i18n="autoRlTitle">自动进入 RL 准入条件</span>
-              <span id="rlGateCount" class="mini-pill">0/5</span>
-            </div>
-            <div id="rlReadinessList" class="rl-checks-compact"></div>
-            <div class="auto-rl-prog">
-              <div class="auto-rl-prog-row">
-                <span id="autoRlHint">满足全部 5 项且稳持 0.8s 自动切换 RL Mode</span>
-                <span id="autoRlPct" class="mono">0%</span>
+          <!-- SIM-Only Collapsible Virtual Leader Drawer (for mouse/keyboard testing without physical Leader) -->
+          <details id="simVirtDrawer" class="virt-drawer" style="display:none">
+            <summary>
+              <span data-i18n="simVirtSummary">🎚️ 仿真虚拟主臂（无实体主臂时展开）</span>
+            </summary>
+            <div class="virt-drawer-body">
+              <div class="virt-top-row">
+                <div id="simLeaderSrcSeg" class="seg-mini">
+                  <button type="button" id="btnSrcPhys">实体主臂</button>
+                  <button type="button" id="btnSrcVirt" class="active">虚拟滑块</button>
+                </div>
+                <button type="button" id="btnSimQuickReady" class="btn btn-xs btn-indigo" data-i18n="btnQuickReady">🏓 快捷摆拍到位</button>
               </div>
-              <div class="prog-track"><div id="autoRlFill" class="prog-fill emerald" style="width:0%"></div></div>
+              <div id="simSliders" class="sliders-box"></div>
             </div>
-          </div>
+          </details>
         </section>
 
-        <!-- ================= STAGE 3: RL MODE (Locked, Scheme B Auto-Loop, 3D Ball Dock) ================= -->
+        <!-- ================= STAGE 3: RL MODE (STRICTLY 2 ACTIONS: Start RL Mode / Cancel RL Mode) ================= -->
         <section id="panelRlMode" class="card stage-panel stage-rl" style="display:none">
           <div class="stage-head">
-            <span class="stage-title" data-i18n="rlPanelTitle">RL 平衡模式（已锁定姿态）</span>
-            <span id="rlSubstatePill" class="badge badge-armed"><span class="dot"></span>RL_ARMED</span>
+            <span class="stage-title" data-i18n="rlPanelTitle">RL Mode</span>
+            <span id="rlSubstatePill" class="badge badge-hold"><span class="dot"></span>定住不动</span>
           </div>
 
-          <!-- Active E-Stop Banner inside RL Mode -->
+          <!-- Active E-Stop Banner -->
           <div id="estopBannerRl" class="estop-banner" style="display:none">
             <span>🛑 急停锁存中 · 机械臂已原地定住</span>
             <button type="button" class="btn btn-xs btn-emerald" data-open-estop="1">恢复 / 断开</button>
           </div>
 
-          <!-- Hero Stopwatch & Live RL Substate Card -->
+          <!-- Clean Stopwatch & RL Status Card -->
           <div id="rlHeroCard" class="rl-hero">
             <div class="rl-hero-top">
               <span id="rlTimerBig" class="rl-timer">0.0 s</span>
               <span id="rlPassBadge" class="mini-pill">目标 ≥10.0 s</span>
             </div>
-            <div id="rlStateDesc" class="rl-state-desc">正在等待白球放到红胶皮拍面上...</div>
-            <div id="rlBarWrap" class="rl-bar-wrap">
+            <div id="rlStateDesc" class="rl-state-desc">机械臂已锁定在 Prepare 姿态（定住不动），点击「Start RL Mode」启动策略。</div>
+            <div id="rlTiltWarn" class="rl-tilt-warn" style="display:none"></div>
+            <div id="rlBarWrap" class="rl-bar-wrap" style="display:none">
               <div class="rl-bar-row">
-                <span id="rlBarLabel">待球触发</span>
-                <span id="rlBarVal" class="mono">0/5</span>
+                <span id="rlBarLabel">状态进度</span>
+                <span id="rlBarVal" class="mono">0%</span>
               </div>
               <div class="prog-track"><div id="rlBarFill" class="prog-fill emerald" style="width:0%"></div></div>
             </div>
-            <button type="button" id="btnManualRearm" class="btn btn-xs btn-emerald" style="display:none;margin-top:6px;width:100%">
-              ▶ 解除安全锁定并重新待球
+          </div>
+
+          <!-- STRICTLY ONLY TWO RL MODE CONTROLS -->
+          <div class="rl-two-actions">
+            <button type="button" id="btnStartRlMode" class="btn btn-hero-emerald">
+              <span>▶</span>
+              <span data-i18n="btnStartRlMode">Start RL Mode</span>
+            </button>
+            <button type="button" id="btnCancelRlMode" class="btn btn-hero-cancel" disabled>
+              <span>⏹</span>
+              <span data-i18n="btnCancelRlMode">Cancel RL Mode</span>
             </button>
           </div>
 
-          <!-- SIM-Only 3D Drag-and-Drop Ball Launcher Dock -->
-          <div id="simRlBallDock" class="ball-dock-card">
+          <!-- SIM-Only Minimal 3D Drag Ball Token (no extra clutter buttons) -->
+          <div id="simRlBallDock" class="ball-dock-card" style="display:none">
             <div class="ball-dock-row">
-              <div id="dockBall3d" class="dock-ball-token" title="按住拖到左侧 MuJoCo 3D 拍面上松手放球">
+              <div id="dockBall3d" class="dock-ball-token" title="按住拖到左侧 MuJoCo 3D 红胶皮上松手放球">
                 <span>40mm</span>
               </div>
               <div class="dock-ball-copy">
                 <strong data-i18n="dock3dTitle">按住白球拖到左侧 3D 拍面</strong>
-                <span data-i18n="dock3dSub">也可直接在 3D 视图中拖起已放出的白球；放球与视觉识别完全独立</span>
+                <span data-i18n="dock3dSub">松手放球 · 拖出拍面移走；雷达严格只读视觉识别结果</span>
               </div>
-            </div>
-            <div class="dock-slider-row">
-              <span data-i18n="dropHeightLbl">放球高度</span>
-              <input type="range" id="dropHeightSlider" min="2" max="24" step="1" value="8" />
-              <span id="dropHeightVal" class="mono">8 mm</span>
-            </div>
-            <div class="dock-btn-row">
-              <button type="button" id="btnQuickDrop" class="btn btn-xs btn-primary" data-i18n="btnQuickDrop">⚪ 居中放球</button>
-              <button type="button" id="btnRandomNudge" class="btn btn-xs btn-ghost" data-i18n="btnRandomNudge">💨 施加扰动</button>
-              <button type="button" id="btnRemoveBall" class="btn btn-xs btn-ghost" data-i18n="btnRemoveBall">✕ 移走球</button>
             </div>
           </div>
 
-          <!-- REAL-Only Notice -->
+          <!-- REAL-Only Prompt -->
           <div id="realRlNotice" class="real-rl-note" style="display:none">
-            🤖 真机模式不支持模拟放球：请直接将实体白球轻放至红胶皮拍面触发平衡；球落出拍面自动定住，空拍稳定 1.5 s 自动恢复待球。
-          </div>
-
-          <!-- RL Runtime Options -->
-          <div class="rl-opts-box">
-            <div class="rl-opt-row">
-              <span class="opt-lbl" data-i18n="mapperLbl">视觉识别映射器</span>
-              <div class="seg-mini">
-                <button type="button" id="segPoly2" class="active">Poly2</button>
-                <button type="button" id="segMlp">MLP 3帧</button>
-              </div>
-            </div>
-            <label class="rl-chk-row">
-              <input type="checkbox" id="chkAuto10" />
-              <span data-i18n="auto10Lbl">满 10.0 s 达标后自动定住</span>
-            </label>
-          </div>
-
-          <!-- Compact Recent Runs List + Full Replay Modal Trigger -->
-          <div class="runs-mini-card">
-            <div class="runs-mini-hd">
-              <span class="runs-mini-title">实验 Run 记录 (<span id="sumTotalRuns">0</span>)</span>
-              <div class="runs-mini-acts">
-                <button type="button" id="btnOpenAllRuns" class="btn btn-xs btn-indigo">🎬 回放</button>
-                <a href="/api/runs/csv" class="btn btn-xs btn-ghost" style="text-decoration:none">⬇ CSV</a>
-              </div>
-            </div>
-            <div id="rlRunsMiniList" class="runs-mini-list">
-              <div class="runs-empty">尚无记录 — 放白球上拍后自动归档视频与 5V 曲线</div>
-            </div>
+            🤖 点击「Start RL Mode」后轻放实体乒乓球上拍即动；球离拍自动平滑恢复 Prepare 姿态，点击「Cancel RL Mode」恢复定住不动。
           </div>
         </section>
       </div>
@@ -437,14 +368,14 @@
   <div id="dragGhost" class="drag-ghost"></div>
   <div id="dragTooltip" class="drag-tooltip"></div>
 
-  <!-- Floating Bottom-Left Toast Stack -->
+  <!-- Floating Top-Center Toast Stack -->
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
-  <!-- ================= MODAL 1: ? Help, Usage Guide & Settings ================= -->
+  <!-- ================= MODAL 1: ? Help, Settings & Experiment Run Ledger ================= -->
   <div id="helpModal" class="modal-backdrop" style="display:none">
     <div class="modal-card modal-md">
       <div class="modal-hd">
-        <span class="modal-title" data-i18n="helpTitle">❓ 使用说明与界面设置</span>
+        <span class="modal-title" data-i18n="helpTitle">❓ 使用说明、设置与实验记录</span>
         <div class="modal-hd-acts">
           <button type="button" id="langBtn" class="btn btn-xs btn-ghost">EN</button>
           <button type="button" id="themeBtn" class="btn btn-xs btn-ghost">🌙 深色</button>
@@ -453,30 +384,54 @@
       </div>
       <div class="help-body">
         <div class="help-section">
-          <h4>1. 三步状态机工作流（Select Mode → Prepare Mode → RL Mode）</h4>
+          <h4>1. 极简三步流程（Select Mode → Prepare Mode → RL Mode）</h4>
           <ul>
-            <li><strong>Step 1 · Select Mode</strong>：启动默认待机（零串口/零相机占用）。在右侧选择 <code>SIM 仿真</code> 或 <code>REAL 真机</code>，通过只读系统检测后点击连接。</li>
-            <li><strong>Step 2 · Prepare Mode</strong>：机械臂初始处于 <code>REST</code>。使用 <code>TELEOP</code>（或 SIM 快捷持拍）抓起球拍并抬至水平工作高度；当全部 5 项准入达标（已持拍、红胶皮连锁 5 帧、拍面倾角 ≤ 6°、高度 ≥ 140 mm、5V/温控正常）并稳持 <strong>0.8 s</strong> 后，系统<strong>自动进入 RL Mode</strong>，无需手工点击。</li>
-            <li><strong>Step 3 · RL Mode</strong>：进入后姿态锁定不可调整。检测到白球上拍（连续 5 帧）立即启动 30 Hz RL 平衡；球落出拍面立刻定住并自动归档 H.264 视频与 5V 曲线，空拍稳定 <strong>1.5 s</strong> 后自动恢复待球，可直接继续下一次放球。</li>
+            <li><strong>Step 1 · Select Mode</strong>：选择 <code>SIM 仿真</code> 或 <code>REAL 真机</code>，通过只读系统检测后点击连接。</li>
+            <li><strong>Step 2 · Prepare Mode</strong>：确认就绪检测通过后点击 <strong><code>Start Teleop</code></strong>（采用 ≤36°/s 平滑软追随，无对齐卡死），抓起球拍摆好理想姿态，手动点击 <strong><code>Prepare Complete</code></strong> 锁定该姿态并进入 <code>RL Mode</code>。</li>
+            <li><strong>Step 3 · RL Mode</strong>：仅两个控制选项：
+              <ul>
+                <li><strong><code>Start RL Mode</code></strong>：启动策略——拍面有球即刻 30 Hz 平衡；球离开拍面后自动平滑恢复到 <code>Prepare</code> 姿态继续待球；</li>
+                <li><strong><code>Cancel RL Mode</code></strong>：立即停止策略，恢复并保持原地定住不动（<code>HOLD</code>）。</li>
+              </ul>
+            </li>
           </ul>
         </div>
+
         <div class="help-section">
-          <h4>2. SIM 3D 放球与视觉识别分离原则</h4>
+          <h4>2. SIM 3D 放球与视觉分离</h4>
           <ul>
-            <li>在 <strong>SIM 模式</strong> 下，按住右侧 <strong>40 mm 白球</strong> 拖到左侧 <strong>MuJoCo 3D 视图</strong> 的红胶皮拍面上松手即可放球；也可直接在 3D 视图中拖起已放出的白球移动或拖离拍面。空白处拖拽可旋转 3D 视角，滚轮缩放，双击复位。</li>
-            <li>左下角「视觉球位雷达」严格仅展示<strong>视觉识别模型输出</strong>（Poly2 / MLP），与 MuJoCo 物理放球完全解耦；在 <strong>REAL 模式</strong> 下仅识别真实腕部摄像头画面且禁用模拟放球。</li>
+            <li>在 SIM 模式下，按住右侧 <strong>40 mm 白球</strong> 拖到左侧 <strong>MuJoCo 3D 视图红胶皮</strong>上松手放球，或直接拖起 3D 中的白球移动/拖出拍面；空白处拖拽旋转视角、滚轮缩放、双击复位。</li>
+            <li>左下角「视觉球位雷达」严格只显示视觉识别模型输出（<code>Poly2 / MLP</code>），与物理放球完全解耦；REAL 模式禁用模拟放球。</li>
           </ul>
         </div>
-        <div class="help-section">
-          <h4>3. 底部安全按钮与 5V 真机护机规则</h4>
-          <ul>
-            <li><strong>🛑 紧急停止（快捷键 Space）</strong>：33 ms 内立刻中断一切运动并原地定住，弹出「恢复运行」或「断开并卸力」。</li>
-            <li><strong>⏹ 停止并结束</strong>：弹出「🏠 回到 REST 位（Alice 防刮桌 3 航点平滑折叠）」或「⚡ 断开并卸力」。</li>
-            <li><strong>5V 散热红线</strong>：连续通电 3–5 分钟建议回到 REST 或手托球拍卸力散热；电压 ≤ 4.4 V 或温度 ≥ 55 °C 自动拦截/停机。</li>
-          </ul>
+
+        <div class="help-section help-settings-box">
+          <h4>3. 策略选项与实验记录回放（<span id="sumTotalRuns">0</span> 次 Run）</h4>
+          <div class="rl-opt-row">
+            <span class="opt-lbl" data-i18n="mapperLbl">视觉识别映射器</span>
+            <div class="seg-mini">
+              <button type="button" id="segPoly2" class="active">Poly2</button>
+              <button type="button" id="segMlp">MLP 3帧</button>
+            </div>
+          </div>
+          <label class="rl-chk-row">
+            <input type="checkbox" id="chkAuto10" />
+            <span data-i18n="auto10Lbl">满 10.0 s 达标后自动定住并归档</span>
+          </label>
+          <div class="runs-mini-hd" style="margin-top:4px">
+            <span class="runs-mini-title">最近实验 Run（点击回看 H.264 视频与 5V 曲线）</span>
+            <div class="runs-mini-acts">
+              <button type="button" id="btnOpenAllRuns" class="btn btn-xs btn-indigo">🎬 打开回放</button>
+              <a href="/api/runs/csv" class="btn btn-xs btn-ghost" style="text-decoration:none">⬇ 导出 CSV</a>
+            </div>
+          </div>
+          <div id="rlRunsMiniList" class="runs-mini-list">
+            <div class="runs-empty">尚无记录 — 启动 RL 并放球后自动归档视频与 5V 曲线</div>
+          </div>
         </div>
+
         <div class="help-shortcuts">
-          <kbd>Space</kbd> 紧急停止 &nbsp;·&nbsp; <kbd>?</kbd> 说明/设置 &nbsp;·&nbsp; <kbd>L</kbd> 中/英 &nbsp;·&nbsp; <kbd>T</kbd> 浅/深色 &nbsp;·&nbsp; <kbd>Esc</kbd> 关闭弹窗
+          <kbd>Space</kbd> 紧急停止 &nbsp;·&nbsp; <kbd>?</kbd> 说明/设置/回放 &nbsp;·&nbsp; <kbd>L</kbd> 中/英 &nbsp;·&nbsp; <kbd>T</kbd> 浅/深色 &nbsp;·&nbsp; <kbd>Esc</kbd> 关闭弹窗
         </div>
       </div>
     </div>
