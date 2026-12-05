@@ -88,29 +88,71 @@ def _quat_mul(q1: np.ndarray, q2: np.ndarray) -> np.ndarray:
 
 
 class FdVelV2:
-    """Smoothed finite-difference ball velocity shared identically by training, eval, and hardware."""
+    """Bounce-parallax-safe smoothed finite-difference ball velocity shared by training, eval, and hardware.
 
-    def __init__(self, blade_radius: float = BLADE_RADIUS_M, dt: float = 1.0 / 30.0, alpha: float = FD_ALPHA):
+    Key physical principle:
+      - Rolling ball motion on a 75 mm blade stays within <= ~12 mm/frame (~0.36 m/s).
+      - Monocular wrist-cam bounce parallax spikes +w by +15..+50 mm on upward lift and drops
+        sharply on landing, which otherwise injects huge fake vertical-bounce velocity impulses.
+      - Rejecting upward +w parallax spikes, zeroing fake landing -vw crashes, and dividing across
+        missed occlusion frames keeps settled rolling identical while damping bounces cleanly.
+    """
+
+    def __init__(
+        self,
+        blade_radius: float = BLADE_RADIUS_M,
+        dt: float = 1.0 / 30.0,
+        alpha: float = FD_ALPHA,
+        max_dw_up: float = 0.12,
+        max_dw_dn: float = 0.22,
+        max_v: float = 0.95,
+    ):
         self.k = blade_radius / dt / 0.5  # maps delta(pos/R) -> vel / (0.5 m/s)
         self.alpha = float(alpha)
+        self.max_dw_up = float(max_dw_up)
+        self.max_dw_dn = float(max_dw_dn)
+        self.max_v = float(max_v)
         self.reset()
 
     def reset(self) -> None:
         self.p: np.ndarray | None = None
         self.v = np.zeros(2, dtype=np.float64)
+        self._missed = 0
+        self._bounce_cool = 0
 
     def update(self, p_norm: np.ndarray, visible: bool = True) -> np.ndarray:
-        """Update with normalized [u/R, w/R]. On missed frame (visible=False), hold pos and decay vel 0.8x."""
+        """Update with normalized [u/R, w/R]."""
         if not visible:
+            self._missed += 1
             if self.p is None:
                 return np.zeros(4, dtype=np.float64)
-            self.v = 0.8 * self.v
+            self.v = 0.70 * self.v
             return np.r_[self.p, self.v]
-        p = np.asarray(p_norm, dtype=np.float64)
+        p = np.asarray(p_norm, dtype=np.float64).copy()
         if self.p is not None:
-            self.v = (1.0 - self.alpha) * self.v + self.alpha * (p - self.p) * self.k
+            gap = self._missed + 1
+            dp = p - self.p
+            dw_rate = float(dp[1]) / gap
+            if dw_rate > self.max_dw_up:
+                # Rising vertical bounce parallax spike: tightly clamp +w jump and damp fake +vw
+                p[1] = self.p[1] + self.max_dw_up * gap * 0.45
+                self._bounce_cool = 3
+                raw_v = np.array([np.clip(dp[0] * (self.k / gap), -self.max_v, self.max_v), 0.0], dtype=np.float64)
+                self.v = 0.55 * self.v + 0.45 * raw_v
+            elif dw_rate < -self.max_dw_dn:
+                # Falling back onto rubber from parallax apex: accept true lower w without fake -vw crash
+                self._bounce_cool = 2
+                raw_v = np.array([np.clip(dp[0] * (self.k / gap), -self.max_v, self.max_v), 0.0], dtype=np.float64)
+                self.v = 0.50 * self.v + 0.50 * raw_v
+            else:
+                raw_v = np.clip(dp * (self.k / gap), -self.max_v, self.max_v)
+                if self._bounce_cool > 0:
+                    raw_v[1] *= 0.35
+                    self._bounce_cool -= 1
+                self.v = (1.0 - self.alpha) * self.v + self.alpha * raw_v
         self.p = p.copy()
-        return np.r_[p, self.v]
+        self._missed = 0
+        return np.r_[self.p, self.v]
 
 
 def load_nominal_ready_q_rad(config_path: Path = CN2_CONFIG) -> np.ndarray:
@@ -144,6 +186,13 @@ class CN2DirectGraspEnv(gym.Env):
         ball_start_speed: float = 0.04,
         ready_pose_rand_deg: float = 6.0,  # simulates teleop-to-ready variation
         success_radius: float = 0.06,
+        drop_prob: float = 0.60,  # fraction of DR episodes starting as a vertical drop above rubber
+        drop_min_height_m: float = 0.012,  # 12 mm low drop lower bound
+        drop_max_height_m: float = 0.120,  # 120 mm low-to-medium vertical drop upper bound
+        bounce_dr: bool = True,  # randomize physically passive contact restitution e in [0.0, 0.78]
+        parallax_noise: bool = True,  # simulate measured monocular wrist-cam height parallax & occlusion
+        fixed_drop_height_m: float | None = None,  # deterministic override for evaluation
+        fixed_bounce_solref: tuple[float, float] | None = None,  # deterministic (tc, dr) override
         light_model: bool | None = None,
         scene_xml: Path = SCENE_V2,
         config_json: Path = CN2_CONFIG,
@@ -167,6 +216,13 @@ class CN2DirectGraspEnv(gym.Env):
         self.ball_start_speed = float(ball_start_speed)
         self.ready_pose_rand_deg = float(ready_pose_rand_deg)
         self.success_radius = float(success_radius)
+        self.drop_prob = float(np.clip(drop_prob, 0.0, 1.0))
+        self.drop_min_height_m = float(max(0.002, drop_min_height_m))
+        self.drop_max_height_m = float(max(0.003, drop_max_height_m))
+        self.bounce_dr = bool(bounce_dr)
+        self.parallax_noise = bool(parallax_noise)
+        self.fixed_drop_height_m = None if fixed_drop_height_m is None else float(fixed_drop_height_m)
+        self.fixed_bounce_solref = None if fixed_bounce_solref is None else (float(fixed_bounce_solref[0]), float(fixed_bounce_solref[1]))
         self.rng = np.random.default_rng(seed)
 
         self.nominal_home_q = load_nominal_ready_q_rad(config_json)
@@ -216,6 +272,10 @@ class CN2DirectGraspEnv(gym.Env):
             "ball_inertia": m.body_inertia[self.ball_body].copy(),
             "ball_fric": m.geom_friction[self.ball_geom].copy(),
             "blade_fric": m.geom_friction[self.blade_geom].copy(),
+            "ball_solref": m.geom_solref[self.ball_geom].copy(),
+            "blade_solref": m.geom_solref[self.blade_geom].copy(),
+            "ball_solimp": m.geom_solimp[self.ball_geom].copy(),
+            "blade_solimp": m.geom_solimp[self.blade_geom].copy(),
             "gain": m.actuator_gainprm[self.act_ids, 0].copy(),
             "bias": m.actuator_biasprm[self.act_ids, :3].copy(),
             "frc": m.actuator_forcerange[self.act_ids].copy(),
@@ -251,6 +311,11 @@ class CN2DirectGraspEnv(gym.Env):
         self.t = 0
         self._elbow_sat_steps = 0
         self._wrist_clip_steps = 0
+        self._settled_last_90 = 0
+        self._last_90_ticks = 0
+        self._init_drop_height_m = 0.003
+        self._peak_bounce_gap_m = 0.0
+        self._first_contact_seen = False
 
     @staticmethod
     def _load_model(scene_xml: Path, light: bool) -> mujoco.MjModel:
@@ -305,6 +370,10 @@ class CN2DirectGraspEnv(gym.Env):
         m.body_inertia[self.ball_body] = n["ball_inertia"]
         m.geom_friction[self.ball_geom] = n["ball_fric"]
         m.geom_friction[self.blade_geom] = n["blade_fric"]
+        m.geom_solref[self.ball_geom] = n["ball_solref"]
+        m.geom_solref[self.blade_geom] = n["blade_solref"]
+        m.geom_solimp[self.ball_geom] = n["ball_solimp"]
+        m.geom_solimp[self.blade_geom] = n["blade_solimp"]
         m.actuator_gainprm[self.act_ids, 0] = n["gain"]
         m.actuator_biasprm[self.act_ids, :3] = n["bias"]
         m.actuator_forcerange[self.act_ids] = n["frc"]
@@ -363,12 +432,24 @@ class CN2DirectGraspEnv(gym.Env):
         eff_max = max(eff_min, int(round(self.min_latency + (self.max_latency - self.min_latency) * s)))
         self._action_delay = int(r.integers(eff_min, eff_max + 1))
 
-        # 4. Ball mass & surface friction DR
+        # 4. Ball mass, surface friction & physically passive contact restitution DR (e in [0.00, 0.78])
         bm = 1.0 + r.uniform(-0.15, 0.15) * s
         m.body_mass[self.ball_body] = n["ball_mass"] * bm
         m.body_inertia[self.ball_body] = n["ball_inertia"] * bm
         m.geom_friction[self.ball_geom] = n["ball_fric"] * np.array([1.0 + r.uniform(-0.4, 0.4) * s, 1.0, 1.0])
         m.geom_friction[self.blade_geom] = n["blade_fric"] * np.array([1.0 + r.uniform(-0.4, 0.4) * s, 1.0, 1.0])
+        if self.bounce_dr:
+            if r.uniform() < 0.20:
+                tc_b, dr_b = 0.006, float(r.uniform(0.65, 1.0))
+            else:
+                tc_b = float(r.uniform(0.009, 0.012))
+                dr_lo = 0.24 - 0.09 * s  # covers real bounce right from warm-start (0.17 @ s=0.8 -> 0.15 @ s=1.0)
+                dr_b = float(r.uniform(max(0.15, dr_lo), 0.36))
+            solimp_b = np.array([0.95, 0.99, 0.0005, 0.5, 2.0], dtype=np.float64)
+            m.geom_solref[self.ball_geom] = [tc_b, dr_b]
+            m.geom_solref[self.blade_geom] = [tc_b, dr_b]
+            m.geom_solimp[self.ball_geom] = solimp_b
+            m.geom_solimp[self.blade_geom] = solimp_b
 
         # 5. Visual DR (camera mount, FOV, lighting, rubber shade, background)
         m.cam_pos[self.cam_id] = n["cam_pos"] + r.uniform(-0.004, 0.004, 3) * s
@@ -429,11 +510,18 @@ class CN2DirectGraspEnv(gym.Env):
             self._restore_nominal()
             self._action_delay = self.min_latency
 
+        if self.fixed_bounce_solref is not None:
+            solimp_b = np.array([0.95, 0.99, 0.0005, 0.5, 2.0], dtype=np.float64)
+            self.m.geom_solref[self.ball_geom] = list(self.fixed_bounce_solref)
+            self.m.geom_solref[self.blade_geom] = list(self.fixed_bounce_solref)
+            self.m.geom_solimp[self.ball_geom] = solimp_b
+            self.m.geom_solimp[self.blade_geom] = solimp_b
+
         m, d, r = self.m, self.d, self.rng
         mujoco.mj_resetData(m, d)
 
         # Sample slight Ready-Pose variation around nominal Q_READY_V2 (matches teleop-to-ready workflow!)
-        # Keep wrist_flex headroom >= 7 deg below +85 deg soft stop AND preserve blade levelness.
+        # Keep wrist_flex headroom >= 7 deg below +85 deg soft stop AND include realistic +-3 deg Prepare tilt.
         if self.domain_rand and self.ready_pose_rand_deg > 0.0 and self.dr_scale > 0.0:
             rp = math.radians(self.ready_pose_rand_deg * self.dr_scale)
             d_sl = r.uniform(-rp, rp)
@@ -442,10 +530,10 @@ class CN2DirectGraspEnv(gym.Env):
             d_ef = r.uniform(-rp, rp)
             d_wf_raw = -(d_sl + d_ef)
             d_wf = float(np.clip(d_wf_raw, wf_lo_room, wf_hi_room))
-            # Adjust d_ef so shoulder_lift + elbow_flex + wrist_flex stays level even when d_wf is clamped
+            # Adjust d_ef so shoulder_lift + elbow_flex + wrist_flex stays near-level even when d_wf is clamped
             d_ef = -(d_sl + d_wf)
-            d_wf = float(np.clip(d_wf + r.uniform(-0.025, 0.025) * self.dr_scale, wf_lo_room, wf_hi_room))
-            q_ready = self.nominal_home_q + np.array([r.uniform(-rp, rp), d_sl, d_ef, d_wf, r.uniform(-0.05, 0.05) * self.dr_scale])
+            d_wf = float(np.clip(d_wf + r.uniform(-0.055, 0.055) * self.dr_scale, wf_lo_room, wf_hi_room))
+            q_ready = self.nominal_home_q + np.array([r.uniform(-rp, rp), d_sl, d_ef, d_wf, r.uniform(-0.06, 0.06) * self.dr_scale])
             self.ep_home_q = np.clip(q_ready, self.q_lo + 0.08, self.q_hi - 0.08)
         else:
             self.ep_home_q = self.nominal_home_q.copy()
@@ -464,20 +552,38 @@ class CN2DirectGraspEnv(gym.Env):
         d.ctrl[self.act_ids] = self._q_target
         mujoco.mj_forward(m, d)
 
-        # Spawn white ball near blade center, 3 mm above top of red rubber
+        # Spawn white ball: mix of gentle put-down (2-8 mm) AND low-distance vertical drops (12-120 mm)
         c, n, u, w = self.blade_frame()
         ang = r.uniform(0.0, 2.0 * math.pi)
-        rad = self.ball_start_radius * math.sqrt(r.uniform())
-        ball_pos = c + n * (self.ball_radius + 0.003) + u * (rad * math.cos(ang)) + w * (rad * math.sin(ang))
+        max_rad = max(self.ball_start_radius, 0.038 * self.dr_scale) if self.domain_rand else self.ball_start_radius
+        rad = max_rad * math.sqrt(r.uniform())
+        if self.fixed_drop_height_m is not None:
+            h_above_m = float(self.fixed_drop_height_m)
+            is_drop_ep = h_above_m >= 0.012
+        elif self.domain_rand and self.drop_max_height_m > 0.005 and r.uniform() < self.drop_prob:
+            h_hi = max(self.drop_min_height_m, self.drop_max_height_m * max(0.35, self.dr_scale))
+            h_above_m = float(r.uniform(self.drop_min_height_m, h_hi))
+            is_drop_ep = True
+        else:
+            h_above_m = float(r.uniform(0.002, 0.008)) if self.domain_rand else 0.003
+            is_drop_ep = False
+        self._init_drop_height_m = h_above_m
+
+        ball_pos = c + n * (self.ball_radius + h_above_m) + u * (rad * math.cos(ang)) + w * (rad * math.sin(ang))
         d.qpos[self.ball_qadr : self.ball_qadr + 3] = ball_pos
         d.qpos[self.ball_qadr + 3 : self.ball_qadr + 7] = [1.0, 0.0, 0.0, 0.0]
-        v_xy = r.uniform(-self.ball_start_speed, self.ball_start_speed, 2)
+        v_lim = 0.05 if is_drop_ep else self.ball_start_speed
+        v_xy = r.uniform(-v_lim, v_lim, 2)
         d.qvel[self.ball_vadr : self.ball_vadr + 3] = u * v_xy[0] + w * v_xy[1]
         mujoco.mj_forward(m, d)
 
         self.t = 0
         self._elbow_sat_steps = 0
         self._wrist_clip_steps = 0
+        self._settled_last_90 = 0
+        self._last_90_ticks = 0
+        self._peak_bounce_gap_m = 0.0
+        self._first_contact_seen = h_above_m <= 0.006
         self._prev_action = np.zeros(5, dtype=np.float64)
         self._hist = np.zeros((self.act_hist, 5), dtype=np.float64)
         self._delay_buf = [np.zeros(5, dtype=np.float64) for _ in range(self._action_delay)]
@@ -490,20 +596,45 @@ class CN2DirectGraspEnv(gym.Env):
                 "bias": r.normal(0.0, 1.0, 2) * BN_BIAS_V2 * k,
                 "ou": r.normal(0.0, 1.0, 2) * BN_OU_V2 * k,
                 "gain": 1.0 + r.uniform(-0.08, 0.08, 2) * k,
+                "par_w": float(r.uniform(1.80, 2.90)),
+                "par_u": float(r.uniform(-0.18, 0.18)),
+                "h_occl": float(r.uniform(0.020, 0.028)),
             }
-            self._update_noisy_ball(allow_drop=False)
+            # Allow height-based occlusion even on t=0 (matches real wrist cam: ball >28mm above rubber is unseen until landing!)
+            self._update_noisy_ball(allow_drop=False, allow_height_occl=True)
         else:
             u0, w0, _, _ = self.ball_in_blade()
             self._ball_obs = self._fd.update(np.array([u0 / self.blade_radius, w0 / self.blade_radius]), visible=True)
 
+        # For vertical drops in training, optionally advance 0..3 pre-control free-fall ticks (matches RL_ARMED->RL_ACTIVE arrival)
+        if is_drop_ep and self.domain_rand and self.fixed_drop_height_m is None:
+            pre_ticks = int(r.integers(0, 4))
+            for _ in range(pre_ticks):
+                d.ctrl[self.act_ids] = self._q_target
+                d.ctrl[self.grip_act] = GRIPPER_CLAMPED_RAD
+                for _ in range(self.n_substeps):
+                    mujoco.mj_step(m, d)
+                if self.ball_noise > 0.0:
+                    self._update_noisy_ball(allow_drop=True, allow_height_occl=True)
+                else:
+                    u_p, w_p, _, _ = self.ball_in_blade()
+                    self._ball_obs = self._fd.update(np.array([u_p / self.blade_radius, w_p / self.blade_radius]), visible=True)
+
         return self._obs(), self._info()
 
-    def _update_noisy_ball(self, allow_drop: bool = True) -> None:
+    def _update_noisy_ball(self, allow_drop: bool = True, allow_height_occl: bool = True) -> None:
         if allow_drop and self.ball_drop_prob > 0.0 and self.rng.uniform() < self.ball_drop_prob * self.dr_scale:
             self._ball_obs = self._fd.update(np.zeros(2), visible=False)
             return
-        u, w, _, _ = self.ball_in_blade()
+        u, w, h, _ = self.ball_in_blade()
+        h_gap = max(0.0, h - self.ball_radius)
         b = self._bn
+        if self.parallax_noise and self.drop_max_height_m > 0.005:
+            if allow_height_occl and h_gap > b.get("h_occl", 0.028):
+                self._ball_obs = self._fd.update(np.zeros(2), visible=False)
+                return
+            w = float(np.clip(w + b.get("par_w", 1.75) * h_gap, -1.20 * self.blade_radius, 1.20 * self.blade_radius))
+            u = float(np.clip(u + b.get("par_u", 0.0) * h_gap, -1.20 * self.blade_radius, 1.20 * self.blade_radius))
         p = (
             np.array([u, w], dtype=np.float64) / self.blade_radius * b["gain"]
             + b["bias"]
@@ -534,9 +665,37 @@ class CN2DirectGraspEnv(gym.Env):
 
         u, w, h, speed = self.ball_in_blade()
         dist = float(math.hypot(u, w))
+        h_gap = max(0.0, h - self.ball_radius)
+        if h_gap < 0.0025:
+            self._first_contact_seen = True
+        elif self._first_contact_seen and h_gap > self._peak_bounce_gap_m:
+            self._peak_bounce_gap_m = h_gap
 
-        # Dense reward (true physical ball state): centering + speed damping + action smoothness + deadzone home reg
-        reward = (1.0 - min(dist / self.blade_radius, 1.0)) - 0.05 * speed - 0.01 * float(np.sum((a - self._prev_action) ** 2))
+        # True relative ball velocity in blade frame (separating horizontal roll vs vertical bounce speed!)
+        _, n_ax, u_ax, w_ax = self.blade_frame()
+        site_v6 = np.zeros(6, dtype=np.float64)
+        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_SITE, self.blade_site, site_v6, 0)
+        rel_vel = self.d.qvel[self.ball_vadr : self.ball_vadr + 3] - site_v6[3:6]
+        v_n = float(rel_vel @ n_ax)
+        v_horiz = float(math.hypot(float(rel_vel @ u_ax), float(rel_vel @ w_ax)))
+        is_settled_tick = (h_gap < 0.006) and (abs(v_n) < 0.08)
+        if self.t > max(0, self.max_steps - 90):
+            self._last_90_ticks += 1
+            if is_settled_tick:
+                self._settled_last_90 += 1
+
+        # Dense anti-juggling reward (return-scale matched to V2 so warm-start critic stays rock-steady!):
+        # center ball, damp BOTH horizontal roll & vertical bounce energy, and settle quietly on rubber.
+        reward = (
+            (1.0 - min(dist / self.blade_radius, 1.0))
+            - 0.05 * v_horiz
+            - 0.16 * min(abs(v_n), 2.0)
+            - 0.01 * float(np.sum((a - self._prev_action) ** 2))
+        )
+        if self.t >= 10:
+            reward -= 0.30 * min(max(0.0, h_gap - 0.004) / 0.04, 1.5)
+        if is_settled_tick and dist < 0.035:
+            reward += 0.08
         if self.home_penalty > 0.0:
             dq = np.abs(self.d.qpos[self.q_adr] - self.ep_home_q)
             excess = np.maximum(0.0, dq - self.home_deadzone_rad)
@@ -552,17 +711,31 @@ class CN2DirectGraspEnv(gym.Env):
         self._hist = np.roll(self._hist, 1, axis=0)
         self._hist[0] = a
 
-        # Strict physical termination vs external time truncation
-        fell = dist > (self.blade_radius - 0.35 * self.ball_radius) or h < -0.010 or h > 0.095
+        # Strict physical termination vs external time truncation (allow initial vertical drop height <= 0.22 m)
+        h_hi_limit = 0.22 if self.t < 20 else 0.145
+        fell = dist > (self.blade_radius - 0.35 * self.ball_radius) or h < -0.010 or h > h_hi_limit
         bad = bool(self.d.warning[mujoco.mjtWarning.mjWARN_BADQACC].number)
         terminated = bool(fell or bad)
         if terminated:
             reward -= 5.0
         truncated = bool(self.t >= self.max_steps)
-        success = bool(truncated and (not terminated) and (dist < self.success_radius))
+        settled_ratio = self._settled_last_90 / max(1, self._last_90_ticks)
+        success = bool(
+            truncated
+            and (not terminated)
+            and (dist < self.success_radius)
+            and (h_gap < 0.012)
+            and (abs(v_n) < 0.14)
+            and (settled_ratio >= 0.80)
+        )
 
         return self._obs(), float(reward), terminated, truncated, self._info(
             dist=dist,
+            h_gap_m=h_gap,
+            v_normal_mps=v_n,
+            settled_ratio=settled_ratio,
+            init_drop_height_m=self._init_drop_height_m,
+            peak_bounce_gap_m=self._peak_bounce_gap_m,
             fell=bool(fell),
             bad_qacc=bad,
             is_success=success,

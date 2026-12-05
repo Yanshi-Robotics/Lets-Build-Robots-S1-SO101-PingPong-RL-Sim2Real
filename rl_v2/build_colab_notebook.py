@@ -71,16 +71,16 @@ def build_notebook() -> dict:
     b64_lines = [b64[i : i + 100] for i in range(0, len(b64), 100)]
     b64_literal = "\n".join(f'    "{line}"' for line in b64_lines)
 
-    md_intro = """# SO-101 Module 5 · Real2Sim V2 5 V 抗抓握偏差 RL 全量云端训练本
+    md_intro = """# SO-101 Module 5 · Real2Sim V2.1 5 V 抗抓握偏差 + 轻放/低空落球稳态平衡 RL 全量云端训练本
 
-本 Notebook 遵循 S1-SO101 **AI-Native 三支柱云端训练规范（单文件免 `git push` + 单 Cell `try/finally` + 断点续训 + 自动停计 CU）**，用于在 **Google Colab L4 / A100 High-RAM** 上一键完成：
+本 Notebook 遵循 S1-SO101 **AI-Native 三支柱云端训练规范（单文件免 `git push` + 单 Cell `try/finally` + 断点续训 + 自动停计 CU）**，用于在 **Google Colab L4 / T4 High-RAM / A100** 上一键完成：
 
-1. **Pre-Flight 门禁**：校验内嵌 `rl_v2/` 源码与校准 `CN-2 CS` 资产 SHA-256、拉取锁定版本（`a2e6f88b`）的 SO-101 基础 STL、安装 `mujoco==3.17.0` 并跑通 `pytest rl_v2/tests/test_env_invariants.py`（零 NaN、DR 非坍缩、1 万步零崩溃）；
-2. **Stage 1（Exp A · 奖励消融，10M 步）**：对照「死区 `10° / hp=0.04`」vs「高罚项 `0° / hp=0.30`」在 `±8°` 抓歪下的存活率差异；
-3. **Stage 2 & 3（Exp B · 双种子充分主训，`seed=0, 1` 各 30.7M 步）**：课程渐进 `dr_scale: 0.3 → 1.0` + 实测 5 V `[0.876, 1.348] N·m` + 延迟 `[2, 5]` 步 + Grasp-Pose DR（`±25/±27 mm, ±8°/±6°`）+ Ready-Pose DR（`±6°`）；
-4. **Stage 4（Exp C · 25 万帧腕摄 EGL 采集 + `Poly2Mapper` vs `EstimatorV2` 盲测 + 200 回合闭环验收）**：自动产出对照指标与 4 格抓歪救球审片视频，同步备份至 **Hugging Face Hub** 与 **Google Drive**，完成后 60 秒自动调用 `runtime.unassign()` 停计 CU。
+1. **Pre-Flight 门禁**：校验内嵌 `rl_v2/` 源码与校准 `CN-2 CS` 资产 SHA-256、拉取锁定版本（`a2e6f88b`）的 SO-101 基础 STL、安装 `mujoco==3.3.7` 并跑通 `pytest rl_v2/tests/test_env_invariants.py`（零 NaN、DR 非坍缩、物理无源弹跳检验、反颠球稳态奖励检验、1 万步零崩溃）；
+2. **Stage 1（Exp A · 奖励消融，10M 步）**：对照「死区 `10° / hp=0.04`」vs「高罚项 `0° / hp=0.30`」在抓歪下的存活率差异；
+3. **Stage 2 & 3（Exp B · 双种子充分主训，`seed=0, 1`）**：课程渐进 `dr_scale: 0.3 → 1.0` + 实测 5 V `[0.876, 1.348] N·m` + 延迟 `[0, 3]` 步 + Grasp-Pose DR + Ready-Pose DR + **轻放（40%）与低空垂直落球（60%，`12–120 mm`）混合初始化 + 物理无源真实弹跳 DR（`e ∈ [0, 0.78]`）+ 单目高度视差与防弹跳跳变 `FdVelV2` + 贴拍抑振奖励（禁止颠球）**；
+4. **Stage 4（Exp C · 25 万帧腕摄 EGL 采集 + `Poly2Mapper` vs `EstimatorV2` 盲测 + 200 回合轻放与低空落球闭环验收）**：自动产出对照指标与 4 格审片视频，同步备份至 **Hugging Face Hub** 与 **Google Drive**，完成后 60 秒自动调用 `runtime.unassign()` 停计 CU。
 
-> **运行时推荐**：**L4 High-RAM**（约 `1.5 CU/h`，12 vCPU，整套 4 阶段总消耗仅约 `2–4 CU`）或 **A100 High-RAM**。在左侧 Secrets 中可选填入 `HF_TOKEN`（开启 Notebook 访问）以自动推回权重，不填则自动完整归档至 Google Drive。
+> **运行时推荐**：**L4 High-RAM** 或 **T4 High-RAM**（总消耗约 `2–4 CU`）或 **A100 High-RAM**。在左侧 Secrets 中可选填入 `HF_TOKEN`（开启 Notebook 访问）以自动推回权重，不填则自动完整归档至 Google Drive。
 """
 
     code_cell = f'''#@title 一键全量训练（Pre-Flight -> 奖励消融 -> 双种子 PPO -> 视觉估计器 -> 200回合闭环 -> 自动停计 CU）
@@ -237,7 +237,7 @@ try:
     run_cmd(["nvidia-smi"])
 
     # 1. Install exact pinned dependencies on local fast SSD
-    run_cmd([sys.executable, "-m", "pip", "install", "-q", "mujoco==3.17.0", "gymnasium", "opencv-python-headless", "scipy", "pytest", "huggingface_hub"])
+    run_cmd([sys.executable, "-m", "pip", "install", "-q", "mujoco==3.3.7", "gymnasium", "opencv-python-headless", "scipy", "pytest", "huggingface_hub"])
 
     # 2. Unpack SHA-256 verified rl_v2 + CN-2 CS assets
     raw = base64.b64decode(PAYLOAD_B64)
@@ -416,13 +416,14 @@ try:
             ],
             cwd=WORK, env=env,
         )
-        # 200-ep full vision closed-loop eval: Track A (Poly2) vs Track B (MLP)
+        # 200-ep full vision closed-loop eval: Track A (Poly2 put-down & drop) vs Track B (MLP)
         run_cmd(
             [
                 sys.executable, "-m", "rl_v2.eval_closed_loop_v2",
                 "--controller", str(best_seed_ckpt),
                 "--mode", "vision", "--mapper-type", "poly2",
                 "--mapper-path", str(vis_models_dir / "poly2_mapper.json"),
+                "--dr-scale", "0.5", "--drop-height-mm", "3.0", "--bounce-solref", "0.010,0.22",
                 "--latency", "0,1,2,3", "--episodes", "50",
                 "--out-json", str(eval_dir / "vision_poly2_200ep.json"),
                 "--render-audit-img", str(eval_dir / "audit_4panel_poly2.jpg"),
@@ -434,8 +435,23 @@ try:
             [
                 sys.executable, "-m", "rl_v2.eval_closed_loop_v2",
                 "--controller", str(best_seed_ckpt),
+                "--mode", "vision", "--mapper-type", "poly2",
+                "--mapper-path", str(vis_models_dir / "poly2_mapper.json"),
+                "--dr-scale", "0.5", "--drop-prob", "1.0", "--drop-max-mm", "100.0", "--bounce-solref", "0.010,0.16",
+                "--latency", "0,1,2,3", "--episodes", "50",
+                "--out-json", str(eval_dir / "vision_poly2_drop_200ep.json"),
+                "--render-audit-img", str(eval_dir / "audit_4panel_drop_poly2.jpg"),
+                "--render-audit-mp4", str(eval_dir / "audit_video_drop_poly2.mp4"),
+            ],
+            cwd=WORK, env=env,
+        )
+        run_cmd(
+            [
+                sys.executable, "-m", "rl_v2.eval_closed_loop_v2",
+                "--controller", str(best_seed_ckpt),
                 "--mode", "vision", "--mapper-type", "mlp",
                 "--mapper-path", str(vis_models_dir / "estimator_v2.pt"),
+                "--dr-scale", "0.5", "--drop-prob", "1.0", "--drop-max-mm", "100.0", "--bounce-solref", "0.010,0.16",
                 "--latency", "0,1,2,3", "--episodes", "50",
                 "--out-json", str(eval_dir / "vision_mlp_200ep.json"),
                 "--render-audit-img", str(eval_dir / "audit_4panel_mlp.jpg"),

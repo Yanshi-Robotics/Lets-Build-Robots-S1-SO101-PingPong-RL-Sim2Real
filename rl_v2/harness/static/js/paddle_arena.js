@@ -10,10 +10,16 @@ export function initPaddleArena({ getLastState }) {
   const dropSlider = document.getElementById("dropHeightSlider");
   const dropVal = document.getElementById("dropHeightVal");
 
-  const getDropHeight = () => parseFloat(dropSlider ? dropSlider.value || "8" : "8");
+  // Default 50 mm low vertical drop height; user can scroll wheel while dragging to dial 8..180 mm!
+  let dragHeightMm = 50;
+  const getDropHeight = () => {
+    if (dropSlider) return parseFloat(dropSlider.value || String(dragHeightMm));
+    return dragHeightMm;
+  };
 
   if (dropSlider && dropVal) {
     dropSlider.addEventListener("input", () => {
+      dragHeightMm = parseFloat(dropSlider.value || "50");
       dropVal.textContent = dropSlider.value + " mm";
     });
   }
@@ -85,16 +91,18 @@ export function initPaddleArena({ getLastState }) {
     if (dragMoveInFlight) return;
     dragMoveInFlight = true;
     try {
+      const hMm = getDropHeight();
       const res = await sendCmd(
         "sim_drag_ball_3d",
-        { action: "move", nx, ny, height_mm: Math.max(12, getDropHeight() + 6) },
+        { action: "move", nx, ny, height_mm: hMm },
         { silent: true }
       );
       if (draggingBall && res && res.ok) {
+        const gMm = Math.round(Number(res.drop_gap_mm ?? hMm));
         if (res.on_blade) {
-          dragTooltip.textContent = `松手放球至 3D 拍面 (${res.u_mm >= 0 ? "+" : ""}${res.u_mm}, ${res.w_mm >= 0 ? "+" : ""}${res.w_mm}) mm`;
+          dragTooltip.textContent = `松手自由落体 · 拍面上方 ${gMm} mm (${res.u_mm >= 0 ? "+" : ""}${res.u_mm}, ${res.w_mm >= 0 ? "+" : ""}${res.w_mm}) · 滚轮调落高`;
         } else {
-          dragTooltip.textContent = "在红胶皮外松手将移走白球";
+          dragTooltip.textContent = `松手将自由掉落到桌面 · 高度 ${gMm} mm · 滚轮调落高`;
         }
       }
     } finally {
@@ -109,7 +117,7 @@ export function initPaddleArena({ getLastState }) {
     if (showGhost && dragGhost) dragGhost.style.display = "block";
     if (dragTooltip) {
       dragTooltip.style.display = "block";
-      dragTooltip.textContent = "拖到左侧 MuJoCo 3D 红胶皮拍面上松手放球";
+      dragTooltip.textContent = `拖入左侧 3D 空间松手自然掉落（当前落高 ${Math.round(getDropHeight())} mm · 滚轮可调）`;
     }
     updateBallDrag(clientX, clientY);
   }
@@ -135,7 +143,7 @@ export function initPaddleArena({ getLastState }) {
       }
     } else {
       lastDragPt = null;
-      if (dragTooltip) dragTooltip.textContent = "拖到左侧 MuJoCo 3D 拍面上松手放球";
+      if (dragTooltip) dragTooltip.textContent = `拖入左侧 MuJoCo 3D 空间松手自由落体（滚轮调落高）`;
     }
   }
 
@@ -150,7 +158,7 @@ export function initPaddleArena({ getLastState }) {
     if (pt) {
       await sendCmd(
         "sim_drag_ball_3d",
-        { action: "drop", nx: pt.nx, ny: pt.ny, drop_height_mm: getDropHeight() },
+        { action: "drop", nx: pt.nx, ny: pt.ny, height_mm: getDropHeight() },
         { toast: true }
       );
     } else {
@@ -162,16 +170,12 @@ export function initPaddleArena({ getLastState }) {
     dockBall.addEventListener("pointerdown", (e) => {
       const s = getLastState();
       if (!s || s.backend !== "sim") return;
-      if (!s.sim_paddle_grasped) {
-        showAlert("尚未持拍，无法放球。");
-        return;
-      }
       e.preventDefault();
       startBallDrag(e.clientX, e.clientY, true);
     });
   }
 
-  // MuJoCo 3D Viewport: Direct 3D ball pick-and-drag (SIM) OR Camera Orbit (empty space / REAL)
+  // MuJoCo 3D Viewport: Direct 3D rigid-body ball pick-and-drag (paddle OR desk) OR Camera Orbit
   let orbiting = false;
   let lastOx = 0;
   let lastOy = 0;
@@ -184,8 +188,8 @@ export function initPaddleArena({ getLastState }) {
       if (!s || !s.connected) return;
       e.preventDefault();
 
-      // In SIM while holding paddle and ball is on scene, try picking the 3D ball directly!
-      if (s.backend === "sim" && s.sim_paddle_grasped && s.sim_has_ball) {
+      // In SIM whenever the physical ball is live in the scene (on paddle OR desk), pick it directly in 3D!
+      if (s.backend === "sim" && s.sim_has_ball) {
         const pt = clientToMujocoNorm(e.clientX, e.clientY);
         if (pt) {
           const hitRes = await sendCmd("sim_pick_ball_3d", { nx: pt.nx, ny: pt.ny }, { silent: true });
@@ -213,6 +217,13 @@ export function initPaddleArena({ getLastState }) {
         const s = getLastState();
         if (!s || !s.connected) return;
         e.preventDefault();
+        if (draggingBall) {
+          dragHeightMm = Math.max(8, Math.min(180, dragHeightMm + (e.deltaY < 0 ? 12 : -12)));
+          if (dropSlider) dropSlider.value = String(dragHeightMm);
+          if (dropVal) dropVal.textContent = dragHeightMm + " mm";
+          if (lastDragPt) sendDragMove(lastDragPt.nx, lastDragPt.ny);
+          return;
+        }
         sendCmd("sim_camera_orbit", { d_distance: e.deltaY > 0 ? 0.05 : -0.05 }, { silent: true });
       },
       { passive: false }

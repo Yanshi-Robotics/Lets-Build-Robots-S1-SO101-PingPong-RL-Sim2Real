@@ -1,13 +1,13 @@
 {
-  "model_id": "cn2_direct_grasp_v2_clamped_20261204",
+  "model_id": "cn2_direct_grasp_v2_1_drop_catch_20261205",
   "hf_repo": "yanshi-robotics/so101-ppo-cn2-direct-grasp-v2-20261203",
-  "selected_controller": "ppo/cn2_v2_seed1/best.pt (30.72M steps Colab L4; clamped state DR=0.5 100.0%, DR=1.0 93.0%)",
-  "primary_vision_mapper": "poly2_mapper.json (refitted 200k clamped frames; DR=0.0 100.0% @ 1.75mm, DR=0.5 92.0% @ 5.11mm, L3=94%, wrist_clip=0.00%)",
-  "secondary_vision_mapper": "estimator_v2.pt (refitted 200k clamped frames; DR=0.0 100.0% @ 3.61mm, DR=0.5 92.0% @ 4.31mm, wrist_clip=0.00%)",
+  "selected_controller": "drop_catch_v2_1/ppo/cn2_v2_1_drop_seed0/best.pt (warm-started from V2 30.72M + bounce-damping PPO on Colab L4; V2 canonical put-down 92.0%, real-bounce put-down 91.5%, low-drop 15-60mm Poly2 79.5%, 15-100mm MLP 74.5%, interactive 24-case 79.2% w/ 12/12 level & 100% final-3s settled)",
+  "primary_vision_mapper": "poly2_mapper.json (refitted 200k clamped frames + FdVelV2 v3 bounce-parallax filter; V2 canonical put-down DR=0.5 92.0%, low-drop 15-60mm e=0.70 79.5%, 15-100mm e=0.75 69.0%)",
+  "secondary_vision_mapper": "estimator_v2.pt (refitted 200k clamped frames; 15-100mm e=0.75 drop DR=0.5 74.5%, wrist_clip=0.00%)",
   "files": {
     "controller_v2.pt": {
-      "bytes": 608963,
-      "sha256": "248836f14cc615030718ab104748ec454358d05e674fe9228b81709b71394e5e"
+      "bytes": 609347,
+      "sha256": "5908a742f3cf27004f074d5ddbe4357af635b480ab6b679d59c906eaea470505"
     },
     "poly2_mapper.json": {
       "bytes": 414,
@@ -24,6 +24,10 @@
     "blind_eval_summary.json": {
       "bytes": 19570,
       "sha256": "ef04a45aafd50155541785a767aa41c72db965de533bba8cf8712531b2a9dfa4"
+    },
+    "drop_catch_v2_1_eval.json": {
+      "bytes": 13572,
+      "sha256": "17cb7ea2f0cf181212dfb2bad6936e8d84e955ac0a17a08b757bb04204d3348f"
     }
   }
 }

@@ -142,7 +142,10 @@ class BalanceHarnessFSM:
         self._active_t0: float = 0.0
         self._active_wall0: float = 0.0
         self._arm_consec: int = 0
+        self._arm_recent_w: list[float] = []
         self._lost_consec: int = 0
+        self._out_of_bounds_consec: int = 0
+        self._last_vis_p_norm: np.ndarray | None = None
         self._fd = FdVelV2(blade_radius=BLADE_RADIUS_M)
         self._hist = np.zeros((self.act_hist, 5), dtype=np.float64)
         self._last_ball_obs = np.zeros(4, dtype=np.float64)
@@ -244,6 +247,7 @@ class BalanceHarnessFSM:
         self._sag_samples = []
         self._armed_t0 = float(now_s)
         self._arm_consec = 0
+        self._arm_recent_w.clear()
         self._lost_consec = 0
         self._fd.reset()
         self._hist[:] = 0.0
@@ -262,6 +266,7 @@ class BalanceHarnessFSM:
         # Back-date _armed_t0 past sag_cal_s so sag_cal_progress == 1.0 immediately (sag bias already calibrated!)
         self._armed_t0 = float(now_s) - max(0.0, float(self.cfg.sag_cal_s)) - 0.05
         self._arm_consec = 0
+        self._arm_recent_w.clear()
         self._lost_consec = 0
         self._fd.reset()
         self._hist[:] = 0.0
@@ -288,11 +293,19 @@ class BalanceHarnessFSM:
         self._active_t0 = s.now_s
         self._active_wall0 = wall_s
         self._lost_consec = 0
+        self._out_of_bounds_consec = 0
+        # Seed FdVelV2 at the lower-envelope w seen during arming so a vertical bounce apex
+        # (+20..+35 mm monocular parallax spike) never injects a fake downward velocity burst!
+        p_seed = np.asarray(s.ball_uv_norm, dtype=np.float64).copy()
+        if self._arm_recent_w:
+            p_seed[1] = min(float(p_seed[1]), min(self._arm_recent_w))
+        self._arm_recent_w.clear()
+        self._last_vis_p_norm = p_seed.copy()
         self._hist[:] = 0.0
         self._fd.reset()
         # Seed FdVelV2 with first valid detection so initial velocity = 0
-        self._last_ball_obs = self._fd.update(s.ball_uv_norm, visible=True)
-        self._last_dist_mm = float(np.hypot(s.ball_uv_norm[0], s.ball_uv_norm[1]) * BLADE_RADIUS_M * 1000.0)
+        self._last_ball_obs = self._fd.update(p_seed, visible=True)
+        self._last_dist_mm = float(np.hypot(p_seed[0], p_seed[1]) * BLADE_RADIUS_M * 1000.0)
         # Initialize RL target at current pose + measured static gravity-sag feed-forward!
         if self._sag_samples:
             self.q_sag_bias_deg = np.clip(np.mean(self._sag_samples, axis=0), -10.0, 10.0)
@@ -447,9 +460,11 @@ class BalanceHarnessFSM:
             if sag_prog < 1.0:
                 self._sag_samples.append(s.q_cmd_prev_deg - s.q_meas_deg)
                 self._arm_consec = 0
+                self._arm_recent_w.clear()
                 dist_mm = 0.0
             else:
-                # Calibrated! Wait for arm_consec_frames stable ball detections within max_ball_dist_mm
+                # Calibrated! Bounce-tolerant leaky trigger: isolated 1-frame glare decays 1->0,
+                # while a real bouncing ball stays armed across brief 1-frame apex occlusions!
                 dist_mm = (
                     float(np.hypot(s.ball_uv_norm[0], s.ball_uv_norm[1]) * BLADE_RADIUS_M * 1000.0)
                     if s.ball_visible
@@ -457,8 +472,13 @@ class BalanceHarnessFSM:
                 )
                 if s.ball_visible and s.blade_visible and dist_mm <= self.cfg.max_ball_dist_mm:
                     self._arm_consec += 1
+                    self._arm_recent_w.append(float(s.ball_uv_norm[1]))
+                    if len(self._arm_recent_w) > 4:
+                        self._arm_recent_w = self._arm_recent_w[-4:]
                 else:
-                    self._arm_consec = 0
+                    self._arm_consec = max(0, self._arm_consec - 1)
+                    if self._arm_consec == 0:
+                        self._arm_recent_w.clear()
                 if self._arm_consec >= self.cfg.arm_consec_frames:
                     run_started = self._begin_rl_active(s, wall_s)
                     # Immediately return first active frame (hold target for 1 tick while policy primes)
@@ -505,21 +525,42 @@ class BalanceHarnessFSM:
         self._run_peak_elbow_load = max(self._run_peak_elbow_load, float(abs(s.load_pct[2])))
         self._run_max_temp = max(self._run_max_temp, max_temp)
 
+        in_catch_window = bal_s < float(self.cfg.catch_window_s)
         if s.ball_visible and s.blade_visible:
             self._lost_consec = 0
-            b_obs = self._fd.update(s.ball_uv_norm, visible=True)
-            self._last_dist_mm = float(np.hypot(s.ball_uv_norm[0], s.ball_uv_norm[1]) * BLADE_RADIUS_M * 1000.0)
+            p_use = np.asarray(s.ball_uv_norm, dtype=np.float64).copy()
+            # During initial vertical-drop bounce catch window, clamp impossible single-frame monocular parallax jumps
+            if in_catch_window and self._last_vis_p_norm is not None:
+                dp = p_use - self._last_vis_p_norm
+                dn = float(np.linalg.norm(dp))
+                max_jump = max(0.05, float(self.cfg.catch_max_pos_jump_norm))
+                if dn > max_jump:
+                    p_use = self._last_vis_p_norm + dp * (max_jump / dn)
+            self._last_vis_p_norm = p_use.copy()
+            b_obs = self._fd.update(p_use, visible=True)
+            self._last_dist_mm = float(np.hypot(p_use[0], p_use[1]) * BLADE_RADIUS_M * 1000.0)
+            if self._last_dist_mm > self.cfg.max_ball_dist_mm:
+                self._out_of_bounds_consec += 1
+            else:
+                self._out_of_bounds_consec = 0
         else:
             self._lost_consec += 1
+            self._out_of_bounds_consec = 0
             b_obs = self._fd.update(np.zeros(2), visible=False)
         self._last_ball_obs = b_obs
 
         # Check drop / boundary / milestone triggers -> IMMEDIATELY freeze in HOLD (no auto-restart!)
         drop_reason: str | None = None
         outcome = "DROP"
-        if self._lost_consec >= self.cfg.lost_drop_frames:
+        eff_lost_limit = (
+            max(int(self.cfg.lost_drop_frames), int(self.cfg.catch_lost_drop_frames))
+            if in_catch_window
+            else int(self.cfg.lost_drop_frames)
+        )
+        eff_oob_limit = 3 if in_catch_window else 1
+        if self._lost_consec >= eff_lost_limit:
             drop_reason = f"Ball dropped/lost ({self._lost_consec} frames)"
-        elif s.ball_visible and self._last_dist_mm > self.cfg.max_ball_dist_mm:
+        elif s.ball_visible and self._out_of_bounds_consec >= eff_oob_limit:
             drop_reason = f"Ball left blade ({self._last_dist_mm:.1f} mm > {self.cfg.max_ball_dist_mm:.0f} mm)"
         elif self.cfg.auto_stop_at_10s and bal_s >= 10.0:
             drop_reason = "Reached 10.0 s PASS milestone (auto-stop enabled)"

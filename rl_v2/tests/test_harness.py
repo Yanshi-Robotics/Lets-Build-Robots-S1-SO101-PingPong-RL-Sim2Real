@@ -66,7 +66,7 @@ def _dummy_input(
 
 def test_fsm_teleop_hold_rl_drop_freezes_without_auto_restart():
     """Verify exact workflow: IDLE -> TELEOP -> HOLD -> RL_ARMED -> RL_ACTIVE -> DROP -> HOLD (NO auto-restart!)."""
-    cfg = HarnessConfig(sag_cal_s=0.1, arm_consec_frames=5, lost_drop_frames=4, max_rl_s=30.0)
+    cfg = HarnessConfig(sag_cal_s=0.1, arm_consec_frames=5, lost_drop_frames=4, catch_window_s=0.0, max_rl_s=30.0)
     fsm = BalanceHarnessFSM(cfg, policy_fn=lambda obs: np.zeros(5, dtype=np.float32), act_hist=4)
     q0 = np.array([0.0, -64.0, 16.0, 72.0, -85.0])
 
@@ -1332,6 +1332,130 @@ def test_3d_raycast_ball_drag_and_vision_only_separation() -> None:
         # Corner ray misses blade cleanly
         miss = world.raycast_to_blade_plane(0.02, 0.02, hover_height_mm=16.0)
         assert miss["on_blade"] is False
+    finally:
+        world.close()
+
+
+def test_fsm_bounce_tolerant_arming_and_catch_window() -> None:
+    """Verify Phase 5 bounce-tolerant leaky arming rejects single-frame glare while catching bouncy drops."""
+    cfg = HarnessConfig(
+        sag_cal_s=0.1,
+        arm_consec_frames=3,
+        lost_drop_frames=6,
+        catch_window_s=1.0,
+        catch_lost_drop_frames=12,
+        max_rl_s=30.0,
+    )
+    fsm = BalanceHarnessFSM(cfg, policy_fn=lambda obs: np.zeros(5, dtype=np.float32), act_hist=4)
+    q0 = np.array([0.0, -64.0, 16.0, 72.0, -85.0])
+    assert fsm.enter_hold(q0, 15.0)[0]
+    assert fsm.start_rl(q0, now_s=1.0)[0]
+    t = 1.0
+    for _ in range(5):
+        t += 1.0 / 30.0
+        fsm.step(_dummy_input(t, q0, ball_vis=False), wall_s=t)
+
+    # 1. Isolated 1-frame glare flashes (1->0->1->0) MUST NEVER arm RL!
+    for _ in range(6):
+        t += 1.0 / 30.0
+        assert fsm.step(_dummy_input(t, q0, ball_vis=True, ball_uv=(0.0, 0.0)), wall_s=t).mode == HarnessMode.RL_ARMED
+        t += 1.0 / 30.0
+        assert fsm.step(_dummy_input(t, q0, ball_vis=False), wall_s=t).mode == HarnessMode.RL_ARMED
+
+    # 2. Real bouncy drop (2 hits -> 1-frame apex miss decays 2->1 -> 2 hits -> arms at 3!)
+    for vis in (True, True, False, True, True):
+        t += 1.0 / 30.0
+        out = fsm.step(_dummy_input(t, q0, ball_vis=vis, ball_uv=(0.05, 0.05)), wall_s=t)
+    assert out.mode == HarnessMode.RL_ACTIVE
+
+    # 3. During catch window (<1.0s), a 7-frame vertical bounce occlusion MUST NOT falsely abort!
+    for _ in range(7):
+        t += 1.0 / 30.0
+        out = fsm.step(_dummy_input(t, q0, ball_vis=False), wall_s=t)
+        assert out.mode == HarnessMode.RL_ACTIVE
+    # Ball returns -> counter resets cleanly
+    t += 1.0 / 30.0
+    assert fsm.step(_dummy_input(t, q0, ball_vis=True, ball_uv=(0.02, -0.02)), wall_s=t).mode == HarnessMode.RL_ACTIVE
+    # Removing ball completely (>= 12 frames) still freezes cleanly to HOLD!
+    for _ in range(12):
+        t += 1.0 / 30.0
+        out = fsm.step(_dummy_input(t, q0, ball_vis=False), wall_s=t)
+    assert out.mode == HarnessMode.HOLD and out.run_ended is not None and out.run_ended.outcome == "DROP"
+
+
+def test_true_rigid_body_3d_ball_drop_paddle_and_desk() -> None:
+    """Verify Phase 5 true rigid-body 3D drag release: falls under gravity onto blade with realistic bounce,
+    and releasing outside the blade lets the physical ball fall onto the desk instead of deleting it!"""
+    import mujoco
+    from rl_v2.harness.backends import _InteractiveSimWorld
+
+    cfg = HarnessConfig(mode="sim")
+    world = _InteractiveSimWorld(cfg.sim_scene_xml, cfg.cn2_config, seed=88)
+    try:
+        q_rdy, _ = world.reset_to_ready_grasped()
+        world.render_3d_bgr()
+        c, _, _, _ = world.blade_frame()
+
+        # 1. Release 60 mm above blade center -> must NOT teleport to 8 mm; falls & bounces passively!
+        pt_above = np.array([c[0], c[1], c[2] + world.ball_radius + 0.060], dtype=np.float64)
+        px = world.project_world_to_pixel(pt_above)
+        assert px is not None
+        nx, ny = px[0] / float(world.ren_3d.width), px[1] / float(world.ren_3d.height)
+        hit = world.raycast_to_blade_plane(nx, ny, hover_height_mm=60.0)
+        assert hit["hit"] and hit["on_blade"]
+        world.set_ball_preview_3d(
+            np.asarray(hit["world_pos"]),
+            on_blade=True,
+            u_mm=hit["u_mm"],
+            w_mm=hit["w_mm"],
+            land_pos=np.asarray(hit["land_pos"]),
+            drop_gap_mm=hit["drop_gap_mm"],
+        )
+        on_b, _, _, gap0 = world.release_ball_drag_physically()
+        assert on_b is True and gap0 > 45.0
+        # Confirm ball truly starts ~60 mm above rubber (NOT teleported down!)
+        _, _, h_start, _ = world.ball_in_blade()
+        assert h_start * 1000.0 > 45.0
+
+        # Step physics for 0.8 s: ball falls, contacts red rubber, bounces passively (5 < bounce < 55 mm)!
+        touched = False
+        peak_bounce_mm = 0.0
+        for _ in range(24):
+            world.d.ctrl[world.act_ids] = np.deg2rad(q_rdy)
+            for _ in range(world.n_substeps):
+                mujoco.mj_step(world.m, world.d)
+                _, _, h_cur, _ = world.ball_in_blade()
+                if h_cur * 1000.0 < 2.0:
+                    touched = True
+                elif touched and h_cur * 1000.0 > peak_bounce_mm:
+                    peak_bounce_mm = h_cur * 1000.0
+        assert touched is True
+        assert 5.0 < peak_bounce_mm < 55.0, f"Unexpected bounce physics: {peak_bounce_mm:.1f} mm"
+
+        # 2. Release OUTSIDE blade -> ball falls under real gravity onto desk (z ~ 0.02 m) and stays live in scene!
+        miss = world.raycast_to_blade_plane(0.08, 0.12, hover_height_mm=50.0)
+        assert miss["hit"] and miss["on_blade"] is False
+        world.set_ball_preview_3d(
+            np.asarray(miss["world_pos"]),
+            on_blade=False,
+            u_mm=miss["u_mm"],
+            w_mm=miss["w_mm"],
+            land_pos=np.asarray(miss["land_pos"]),
+            drop_gap_mm=miss["drop_gap_mm"],
+        )
+        on_b2, _, _, _ = world.release_ball_drag_physically()
+        assert on_b2 is False
+        assert world.ball_is_in_scene() is True
+        z_start = float(world.d.qpos[world.ball_qadr + 2])
+        assert z_start > 0.20
+        z_min = z_start
+        for _ in range(30):
+            world.d.ctrl[world.act_ids] = np.deg2rad(q_rdy)
+            for _ in range(world.n_substeps):
+                mujoco.mj_step(world.m, world.d)
+                z_min = min(z_min, float(world.d.qpos[world.ball_qadr + 2]))
+        assert z_min < 0.030, f"Off-paddle ball did not fall to desk! z_min={z_min:.3f}m"
+        assert world.ball_is_in_scene() is True
     finally:
         world.close()
 

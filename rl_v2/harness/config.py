@@ -88,10 +88,13 @@ class HarnessConfig:
     teleop_soft_catchup_deg_per_tick: float = 1.2  # <= 36 deg/s smooth leader catch-up (zero snap, zero alignment deadlock)
     action_scale_rad: float = 0.04
     sag_cal_s: float = 0.8  # Static gravity-sag feed-forward calibration inside RL_ARMED
-    arm_consec_frames: int = 5  # 5 consecutive white-ball detections -> RL_ACTIVE
-    lost_drop_frames: int = 10  # 10 consecutive missed frames (0.33 s) -> immediate HOLD
+    arm_consec_frames: int = 2  # Bounce-tolerant leaky trigger (2 detections reject 1-frame glare, fast catch on drops)
+    lost_drop_frames: int = 8  # Steady-state missed frames (0.27 s) -> immediate HOLD
+    catch_window_s: float = 1.2  # Initial post-drop bounce-catching window
+    catch_lost_drop_frames: int = 12  # Bounce occlusion grace (0.40 s) during initial catch window
+    catch_max_pos_jump_norm: float = 0.22  # Rate-limits single-frame monocular bounce parallax jumps
     max_ball_dist_mm: float = 68.0  # > 68 mm off paddle center -> immediate HOLD
-    max_dev_deg: float = 25.0  # Max joint target excursion from q_hold
+    max_dev_deg: float = 35.0  # Max joint target excursion from q_hold (wrist_flex still hard-clamped [-90, +85])
     max_rl_s: float = 30.0  # Thermal safety cap per continuous run
     auto_stop_at_10s: bool = False  # If True, stop automatically upon reaching 10.0 s PASS
     temp_warn_c: float = 52.0

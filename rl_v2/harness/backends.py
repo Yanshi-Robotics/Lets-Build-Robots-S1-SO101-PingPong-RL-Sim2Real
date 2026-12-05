@@ -1139,7 +1139,7 @@ class _InteractiveSimWorld:
 
     def spawn_ball_on_blade(self, u_mm: float = 0.0, w_mm: float = 0.0, height_mm: float = 6.0, speed_mps: float = 0.015) -> None:
         c, n_ax, u_ax, w_ax = self.blade_frame()
-        h_m = float(np.clip(height_mm, 2.0, 60.0)) * 1e-3
+        h_m = float(np.clip(height_mm, 2.0, 180.0)) * 1e-3
         u_clamped = float(np.clip(u_mm, -68.0, 68.0)) * 1e-3
         w_clamped = float(np.clip(w_mm, -68.0, 68.0)) * 1e-3
         pos = c + n_ax * (self.ball_radius + h_m) + u_ax * u_clamped + w_ax * w_clamped
@@ -1494,42 +1494,91 @@ class _InteractiveSimWorld:
             return px, py
         return None
 
-    def raycast_to_blade_plane(self, nx: float, ny: float, hover_height_mm: float = 16.0) -> dict[str, Any]:
-        """Intersect 3D viewport cursor ray with the live paddle surface plane + ball hover height."""
+    def raycast_to_blade_plane(self, nx: float, ny: float, hover_height_mm: float = 50.0) -> dict[str, Any]:
+        """Intersect 3D viewport cursor ray with a real horizontal drop plane above the paddle/desk.
+
+        Computes the true vertical (-Z gravity) landing point so releasing the ball lets MuJoCo
+        gravity & full rigid-body collisions take over naturally (on the blade OR onto the desk).
+        """
         eye, ray_dir = self.screen_ray(nx, ny)
         c, n_ax, u_ax, w_ax = self.blade_frame()
-        h_m = float(np.clip(hover_height_mm, 2.0, 60.0)) * 1e-3
-        p0 = c + n_ax * (self.ball_radius + h_m)
-        denom = float(np.dot(ray_dir, n_ax))
-        if abs(denom) < 1e-6:
-            return {"hit": False, "on_blade": False, "u_mm": 0.0, "w_mm": 0.0, "dist_mm": 999.0, "world_pos": p0.tolist()}
-        t = float(np.dot(p0 - eye, n_ax) / denom)
+        h_m = float(np.clip(hover_height_mm, 4.0, 180.0)) * 1e-3
+        z_plane = max(self.ball_radius + 0.010, float(c[2]) + self.ball_radius + h_m)
+        z_up = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        p0 = np.array([float(c[0]), float(c[1]), z_plane], dtype=np.float64)
+        denom = float(ray_dir[2])
+        if abs(denom) < 1e-5:
+            return {
+                "hit": False,
+                "on_blade": False,
+                "u_mm": 0.0,
+                "w_mm": 0.0,
+                "dist_mm": 999.0,
+                "drop_gap_mm": round(h_m * 1000.0, 1),
+                "world_pos": p0.tolist(),
+                "land_pos": [float(c[0]), float(c[1]), 0.002],
+            }
+        t = float((z_plane - eye[2]) / denom)
         if t <= 0.02:
-            return {"hit": False, "on_blade": False, "u_mm": 0.0, "w_mm": 0.0, "dist_mm": 999.0, "world_pos": p0.tolist()}
+            return {
+                "hit": False,
+                "on_blade": False,
+                "u_mm": 0.0,
+                "w_mm": 0.0,
+                "dist_mm": 999.0,
+                "drop_gap_mm": round(h_m * 1000.0, 1),
+                "world_pos": p0.tolist(),
+                "land_pos": [float(c[0]), float(c[1]), 0.002],
+            }
         hit_pos = eye + t * ray_dir
-        rel = hit_pos - p0
-        u_mm = float(rel @ u_ax) * 1000.0
-        w_mm = float(rel @ w_ax) * 1000.0
-        dist_mm = float(math.hypot(u_mm, w_mm))
-        on_blade = bool(dist_mm <= 74.0)
-        # Keep floating preview ball inside a reasonable workspace halo if dragged far away
-        if dist_mm > 280.0:
-            scale = 280.0 / dist_mm
-            hit_pos = p0 + (rel * scale)
+        # Keep held physical ball inside a comfortable desk/workspace halo
+        rel_xy = hit_pos[:2] - c[:2]
+        r_xy = float(np.linalg.norm(rel_xy))
+        if r_xy > 0.34:
+            hit_pos[:2] = c[:2] + rel_xy * (0.34 / r_xy)
+        hit_pos[2] = z_plane
+
+        # True vertical gravity drop projection (-Z) onto blade plane vs desk
+        on_blade = False
+        u_mm, w_mm, dist_mm = 0.0, 0.0, 999.0
+        land_pos = np.array([hit_pos[0], hit_pos[1], 0.002], dtype=np.float64)
+        drop_gap_mm = max(0.0, (float(hit_pos[2]) - self.ball_radius) * 1000.0)
+        if float(n_ax[2]) > 0.25:
+            t_blade = float(np.dot(hit_pos - c, n_ax) / float(n_ax[2]))
+            p_blade = hit_pos - t_blade * z_up
+            rel_b = p_blade - c
+            u_mm = float(rel_b @ u_ax) * 1000.0
+            w_mm = float(rel_b @ w_ax) * 1000.0
+            dist_mm = float(math.hypot(u_mm, w_mm))
+            if t_blade >= 0.0 and dist_mm <= 74.0:
+                on_blade = True
+                land_pos = p_blade + n_ax * 0.002
+                drop_gap_mm = max(0.0, (t_blade - self.ball_radius) * 1000.0)
+                # Prevent clipping through a strongly tilted blade while hovering
+                if t_blade < self.ball_radius + 0.003:
+                    hit_pos[2] += (self.ball_radius + 0.003 - t_blade)
+                    drop_gap_mm = 3.0
+
         return {
             "hit": True,
             "on_blade": on_blade,
             "u_mm": round(u_mm, 1),
             "w_mm": round(w_mm, 1),
             "dist_mm": round(dist_mm, 1),
+            "drop_gap_mm": round(drop_gap_mm, 1),
             "world_pos": hit_pos.tolist(),
+            "land_pos": land_pos.tolist(),
         }
 
-    def raycast_hit_ball(self, nx: float, ny: float, pad_m: float = 0.025) -> bool:
-        """Return True if the 3D cursor ray hits the white ping-pong ball (for picking it directly in 3D)."""
+    def ball_is_in_scene(self) -> bool:
         ball_pos = self.d.qpos[self.ball_qadr : self.ball_qadr + 3]
-        if float(np.linalg.norm(ball_pos - _BALL_PARK_POS)) < 0.08:
+        return float(np.linalg.norm(ball_pos - _BALL_PARK_POS)) >= 0.10
+
+    def raycast_hit_ball(self, nx: float, ny: float, pad_m: float = 0.028) -> bool:
+        """Return True if the 3D cursor ray hits the live white ping-pong ball (on paddle OR desk)."""
+        if not self.ball_is_in_scene():
             return False
+        ball_pos = self.d.qpos[self.ball_qadr : self.ball_qadr + 3]
         eye, ray_dir = self.screen_ray(nx, ny)
         v = ball_pos - eye
         t = float(np.dot(v, ray_dir))
@@ -1538,13 +1587,47 @@ class _InteractiveSimWorld:
         perp = float(np.linalg.norm(v - t * ray_dir))
         return perp <= (self.ball_radius + float(pad_m))
 
-    def set_ball_preview_3d(self, world_pos: np.ndarray, *, on_blade: bool, u_mm: float, w_mm: float) -> None:
+    def set_ball_preview_3d(
+        self,
+        world_pos: np.ndarray,
+        *,
+        on_blade: bool,
+        u_mm: float,
+        w_mm: float,
+        land_pos: np.ndarray | None = None,
+        drop_gap_mm: float = 50.0,
+    ) -> None:
         self.ball_dragging = True
         self._drag_preview_pos = np.asarray(world_pos, dtype=np.float64).copy()
         self._drag_on_blade = bool(on_blade)
         self._drag_uw_mm = (float(u_mm), float(w_mm))
+        self._drag_land_pos = (
+            np.asarray(land_pos, dtype=np.float64).copy()
+            if land_pos is not None
+            else np.array([float(world_pos[0]), float(world_pos[1]), 0.002], dtype=np.float64)
+        )
+        self._drag_gap_mm = float(drop_gap_mm)
         self.apply_ball_drag_pin()
         mujoco.mj_forward(self.m, self.d)
+
+    def release_ball_drag_physically(self) -> tuple[bool, float, float, float]:
+        """Unpin the 3D rigid-body ball right where held so real MuJoCo gravity & collisions take over!"""
+        pos = (
+            self._drag_preview_pos.copy()
+            if self._drag_preview_pos is not None
+            else self.d.qpos[self.ball_qadr : self.ball_qadr + 3].copy()
+        )
+        on_blade = bool(self._drag_on_blade)
+        u_mm, w_mm = self._drag_uw_mm
+        gap_mm = float(getattr(self, "_drag_gap_mm", 50.0))
+        self.ball_dragging = False
+        self._drag_preview_pos = None
+        self._drag_on_blade = False
+        self.d.qpos[self.ball_qadr : self.ball_qadr + 3] = pos
+        self.d.qpos[self.ball_qadr + 3 : self.ball_qadr + 7] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+        self.d.qvel[self.ball_vadr : self.ball_vadr + 6] = 0.0
+        mujoco.mj_forward(self.m, self.d)
+        return on_blade, u_mm, w_mm, gap_mm
 
     def apply_ball_drag_pin(self) -> None:
         if self.ball_dragging and self._drag_preview_pos is not None:
@@ -1568,22 +1651,23 @@ class _InteractiveSimWorld:
         self._cam_scene_ready = True
         bgr = cv2.cvtColor(self.ren_3d.render(), cv2.COLOR_RGB2BGR)
         if self.ball_dragging and self._drag_preview_pos is not None:
-            c, n_ax, u_ax, w_ax = self.blade_frame()
-            u_m, w_m = self._drag_uw_mm[0] * 1e-3, self._drag_uw_mm[1] * 1e-3
-            surf_pt = c + n_ax * 0.004 + u_ax * u_m + w_ax * w_m
+            surf_pt = getattr(self, "_drag_land_pos", None)
+            if surf_pt is None:
+                surf_pt = np.array([self._drag_preview_pos[0], self._drag_preview_pos[1], 0.002], dtype=np.float64)
             p_ball = self.project_world_to_pixel(self._drag_preview_pos)
             p_surf = self.project_world_to_pixel(surf_pt)
-            col = (72, 215, 110) if self._drag_on_blade else (70, 95, 240)
+            col = (72, 215, 110) if self._drag_on_blade else (40, 175, 250)
+            gap_mm = float(getattr(self, "_drag_gap_mm", 50.0))
             if p_ball is not None and p_surf is not None:
                 cv2.line(bgr, p_ball, p_surf, col, 2, cv2.LINE_AA)
                 cv2.circle(bgr, p_surf, 16, col, 2, cv2.LINE_AA)
                 cv2.circle(bgr, p_surf, 4, col, -1, cv2.LINE_AA)
                 lbl = (
-                    f"DROP ({self._drag_uw_mm[0]:+.0f}, {self._drag_uw_mm[1]:+.0f}) mm"
+                    f"FREE DROP h={gap_mm:.0f}mm ({self._drag_uw_mm[0]:+.0f},{self._drag_uw_mm[1]:+.0f})"
                     if self._drag_on_blade
-                    else "OUTSIDE BLADE -> REMOVE"
+                    else f"FREE DROP -> DESK (h={gap_mm:.0f}mm)"
                 )
-                cv2.putText(bgr, lbl, (max(12, p_surf[0] - 85), max(28, p_surf[1] - 24)), cv2.FONT_HERSHEY_SIMPLEX, 0.56, col, 2, cv2.LINE_AA)
+                cv2.putText(bgr, lbl, (max(12, p_surf[0] - 110), max(28, p_surf[1] - 24)), cv2.FONT_HERSHEY_SIMPLEX, 0.54, col, 2, cv2.LINE_AA)
         return bgr
 
 
@@ -1972,62 +2056,67 @@ class SimHarnessBackend(BaseHarnessController):
                     elif cmd == "sim_pick_ball_3d":
                         nx = float(pl.get("nx", 0.5))
                         ny = float(pl.get("ny", 0.5))
-                        hit = world.raycast_hit_ball(nx, ny) if world.paddle_grasped else False
+                        hit = world.raycast_hit_ball(nx, ny)
                         extra_res["hit"] = bool(hit)
-                        ok, msg = True, ("已命中 3D 白球，可拖动" if hit else "未命中 3D 白球")
+                        ok, msg = True, ("已抓住 3D 物理白球，松手自由落体" if hit else "未命中 3D 白球")
                     elif cmd == "sim_drag_ball_3d":
-                        if not world.paddle_grasped:
-                            ok, msg = False, "尚未持拍，请先完成 Prepare 持拍后再拖放白球。"
-                            blockers = [msg]
+                        action = str(pl.get("action", "move")).strip().lower()
+                        nx = float(pl.get("nx", 0.5))
+                        ny = float(pl.get("ny", 0.5))
+                        hover_mm = float(pl.get("height_mm", pl.get("drop_height_mm", 50.0)))
+                        if action == "cancel":
+                            world.cancel_ball_drag(park=True)
+                            self._sim_has_ball = False
+                            ok, msg = True, "已取消 3D 拖球。"
                         else:
-                            action = str(pl.get("action", "move")).strip().lower()
-                            nx = float(pl.get("nx", 0.5))
-                            ny = float(pl.get("ny", 0.5))
-                            hover_mm = float(pl.get("height_mm", 16.0))
-                            if action == "cancel":
-                                world.cancel_ball_drag(park=True)
-                                self._sim_has_ball = False
-                                ok, msg = True, "已取消 3D 拖球。"
-                            else:
-                                hit = world.raycast_to_blade_plane(nx, ny, hover_height_mm=hover_mm)
-                                extra_res.update(
-                                    {
-                                        "hit": hit["hit"],
-                                        "on_blade": hit["on_blade"],
-                                        "u_mm": hit["u_mm"],
-                                        "w_mm": hit["w_mm"],
-                                        "dist_mm": hit["dist_mm"],
-                                    }
-                                )
-                                if action == "move":
-                                    if hit["hit"]:
-                                        world.set_ball_preview_3d(
-                                            np.asarray(hit["world_pos"], dtype=np.float64),
-                                            on_blade=hit["on_blade"],
-                                            u_mm=hit["u_mm"],
-                                            w_mm=hit["w_mm"],
-                                        )
-                                        self._sim_has_ball = False
-                                    ok, msg = True, f"3D 预览 ({hit['u_mm']:+.0f}, {hit['w_mm']:+.0f}) mm"
-                                elif action == "drop":
-                                    world.cancel_ball_drag(park=False)
-                                    if hit["hit"] and hit["on_blade"]:
-                                        drop_h = float(pl.get("drop_height_mm", 8.0))
-                                        world.spawn_ball_on_blade(
-                                            u_mm=hit["u_mm"],
-                                            w_mm=hit["w_mm"],
-                                            height_mm=drop_h,
-                                            speed_mps=0.01,
-                                        )
-                                        self._sim_has_ball = True
-                                        ok, msg = True, f"已通过 3D 视图放球至拍面 ({hit['u_mm']:+.0f}, {hit['w_mm']:+.0f}) mm"
-                                    else:
-                                        world.park_ball()
-                                        self._sim_has_ball = False
-                                        self._trail_mm.clear()
-                                        ok, msg = True, "白球已拖离拍面并移走。"
+                            hit = world.raycast_to_blade_plane(nx, ny, hover_height_mm=hover_mm)
+                            extra_res.update(
+                                {
+                                    "hit": hit["hit"],
+                                    "on_blade": hit["on_blade"],
+                                    "u_mm": hit["u_mm"],
+                                    "w_mm": hit["w_mm"],
+                                    "dist_mm": hit["dist_mm"],
+                                    "drop_gap_mm": hit["drop_gap_mm"],
+                                }
+                            )
+                            if action == "move":
+                                if hit["hit"]:
+                                    world.set_ball_preview_3d(
+                                        np.asarray(hit["world_pos"], dtype=np.float64),
+                                        on_blade=hit["on_blade"],
+                                        u_mm=hit["u_mm"],
+                                        w_mm=hit["w_mm"],
+                                        land_pos=np.asarray(hit["land_pos"], dtype=np.float64),
+                                        drop_gap_mm=hit["drop_gap_mm"],
+                                    )
+                                    self._sim_has_ball = True
+                                ok, msg = True, f"3D 悬停落高 {hit['drop_gap_mm']:.0f} mm"
+                            elif action == "drop":
+                                if hit["hit"]:
+                                    world.set_ball_preview_3d(
+                                        np.asarray(hit["world_pos"], dtype=np.float64),
+                                        on_blade=hit["on_blade"],
+                                        u_mm=hit["u_mm"],
+                                        w_mm=hit["w_mm"],
+                                        land_pos=np.asarray(hit["land_pos"], dtype=np.float64),
+                                        drop_gap_mm=hit["drop_gap_mm"],
+                                    )
+                                on_blade_rel, u_rel, w_rel, gap_rel = world.release_ball_drag_physically()
+                                self._sim_has_ball = True
+                                if on_blade_rel:
+                                    ok, msg = (
+                                        True,
+                                        f"松手自由落体！白球从拍面上方 {gap_rel:.0f} mm 处垂直落下 ({u_rel:+.0f}, {w_rel:+.0f}) mm",
+                                    )
                                 else:
-                                    ok, msg = False, f"不支持的 3D 拖球动作: {action}"
+                                    self._trail_mm.clear()
+                                    ok, msg = (
+                                        True,
+                                        f"松手自由落体！白球在拍面外自然掉落桌面（h={gap_rel:.0f} mm），可在 3D 视图抓起或从右侧重拖。",
+                                    )
+                            else:
+                                ok, msg = False, f"不支持的 3D 拖球动作: {action}"
                     elif cmd == "sim_drop_ball":
                         if not world.paddle_grasped:
                             ok, msg = False, "尚未持拍，请先抓取桌面球拍（或点击「🏓 快捷持拍」）后再放白球到拍面。"
@@ -2162,10 +2251,10 @@ class SimHarnessBackend(BaseHarnessController):
                 last_volt_6 = volt_6
                 last_temp_6 = temp_6
 
-                # Check if ball fell onto desk in MuJoCo so sim_has_ball updates cleanly
+                # Keep sim_has_ball True whenever the physical ball is active in the workspace (paddle OR desk)
                 if self._sim_has_ball:
-                    u_gt, w_gt, h_gt, _ = world.ball_in_blade()
-                    if math.hypot(u_gt, w_gt) > 0.14 or h_gt < -0.05:
+                    bpos = world.d.qpos[world.ball_qadr : world.ball_qadr + 3]
+                    if (not world.ball_is_in_scene()) or math.hypot(float(bpos[0]), float(bpos[1])) > 1.5:
                         self._sim_has_ball = False
 
                 step_in = StepInput(

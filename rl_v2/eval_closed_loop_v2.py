@@ -35,6 +35,10 @@ def eval_episodes(
     mapper_path: Path | None = None,
     seed_base: int = 500_000,
     image_hw: tuple[int, int] = (240, 320),
+    drop_prob: float = 0.0,
+    drop_max_mm: float = 100.0,
+    fixed_drop_height_m: float | None = None,
+    fixed_bounce_solref: tuple[float, float] | None = None,
 ) -> dict:
     ctrl = load_controller_v2(controller_path)
     poly = Poly2Mapper.load(mapper_path) if (mode == "vision" and mapper_type == "poly2" and mapper_path) else None
@@ -51,6 +55,11 @@ def eval_episodes(
         max_latency=max(latencies),
         act_hist=ctrl.act_hist,
         ball_noise=1.0 if (mode == "state" and domain_rand) else 0.0,
+        drop_prob=drop_prob,
+        drop_max_height_m=drop_max_mm * 1e-3,
+        fixed_drop_height_m=fixed_drop_height_m,
+        fixed_bounce_solref=fixed_bounce_solref,
+        bounce_dr=(fixed_bounce_solref is None and drop_prob > 0.0),
         light_model=(mode == "state"),
         seed=seed_base,
     )
@@ -103,6 +112,8 @@ def eval_episodes(
                                 "wrist_clip_pct": round(float(info["wrist_clip_ratio"] * 100.0), 2),
                                 "vis_det_pct": round(det_ok / max(1, t + 1) * 100.0, 1) if mode == "vision" else 100.0,
                                 "vis_err_mm": round(float(np.mean(pos_errs_mm)), 2) if pos_errs_mm else 0.0,
+                                "settled_ratio_pct": round(float(info.get("settled_ratio", 0.0) * 100.0), 1),
+                                "peak_bounce_mm": round(float(info.get("peak_bounce_gap_m", 0.0) * 1000.0), 1),
                             }
                         )
                         break
@@ -120,6 +131,7 @@ def eval_episodes(
             "mean_elbow_sat_pct": round(float(np.mean([r["elbow_sat_pct"] for r in sub])), 2),
             "mean_wrist_clip_pct": round(float(np.mean([r["wrist_clip_pct"] for r in sub])), 2),
             "mean_vis_err_mm": round(float(np.mean([r["vis_err_mm"] for r in sub])), 2),
+            "mean_settled_ratio_pct": round(float(np.mean([r["settled_ratio_pct"] for r in sub])), 1),
         }
     overall_pass = sum(r["success"] for r in records)
     return {
@@ -127,6 +139,9 @@ def eval_episodes(
         "mapper_type": mapper_type if mode == "vision" else "state",
         "domain_rand": domain_rand,
         "dr_scale": eff_dr,
+        "drop_prob": drop_prob,
+        "fixed_drop_height_m": fixed_drop_height_m,
+        "fixed_bounce_solref": list(fixed_bounce_solref) if fixed_bounce_solref else None,
         "overall_passed": overall_pass,
         "overall_total": len(records),
         "overall_rate_pct": round(100.0 * overall_pass / max(1, len(records)), 2),
@@ -134,6 +149,8 @@ def eval_episodes(
         "mean_wrist_clip_pct": round(float(np.mean([r["wrist_clip_pct"] for r in records])), 2),
         "mean_vis_det_pct": round(float(np.mean([r["vis_det_pct"] for r in records])), 2),
         "mean_vis_err_mm": round(float(np.mean([r["vis_err_mm"] for r in records])), 2),
+        "mean_settled_ratio_pct": round(float(np.mean([r["settled_ratio_pct"] for r in records])), 1),
+        "mean_peak_bounce_mm": round(float(np.mean([r["peak_bounce_mm"] for r in records])), 1),
         "by_latency": by_lat,
     }
 
@@ -253,6 +270,10 @@ def main() -> None:
     p.add_argument("--episodes", type=int, default=50, help="Episodes per latency row (50 x 4 = 200)")
     p.add_argument("--dr-scale", type=float, default=0.5, help="Domain randomization scale in [0.0, 1.0]")
     p.add_argument("--no-dr", action="store_true")
+    p.add_argument("--drop-prob", type=float, default=0.0, help="Fraction of vertical-drop episodes in eval")
+    p.add_argument("--drop-max-mm", type=float, default=100.0, help="Max vertical drop height in eval (mm)")
+    p.add_argument("--drop-height-mm", type=float, default=None, help="Optional fixed drop height in mm (e.g. 3 or 60)")
+    p.add_argument("--bounce-solref", default="", help="Optional fixed 'tc,dr' solref (e.g. '0.010,0.16' for e~0.75)")
     p.add_argument("--out-json", type=Path, default=None)
     p.add_argument("--render-audit-img", type=Path, default=None)
     p.add_argument("--render-audit-mp4", type=Path, default=None)
@@ -260,6 +281,11 @@ def main() -> None:
     a = p.parse_args()
 
     lats = [int(v) for v in a.latency.split(",")]
+    bounce_sr = None
+    if a.bounce_solref.strip():
+        parts = [float(x.strip()) for x in a.bounce_solref.split(",")]
+        assert len(parts) == 2
+        bounce_sr = (parts[0], parts[1])
     res = eval_episodes(
         a.controller,
         mode=a.mode,
@@ -269,6 +295,10 @@ def main() -> None:
         dr_scale=a.dr_scale,
         mapper_type=a.mapper_type,
         mapper_path=a.mapper_path,
+        drop_prob=a.drop_prob,
+        drop_max_mm=a.drop_max_mm,
+        fixed_drop_height_m=None if a.drop_height_mm is None else a.drop_height_mm * 1e-3,
+        fixed_bounce_solref=bounce_sr,
     )
     print(json.dumps(res, indent=2))
     if a.out_json:

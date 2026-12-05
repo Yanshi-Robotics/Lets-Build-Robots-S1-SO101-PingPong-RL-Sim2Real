@@ -1,0 +1,494 @@
+{
+  "version": "v2.1-drop-catch",
+  "date": "2026-12-05",
+  "selected_checkpoint": "drop_catch_v2_1/ppo/cn2_v2_1_drop_seed0/best.pt",
+  "training_recipe": {
+    "warm_start_from": "controller_v2.pt (30.72M steps V2)",
+    "additional_steps": 9216000,
+    "selected_iter": 800,
+    "drop_prob": 0.6,
+    "drop_height_range_mm": [
+      12.0,
+      120.0
+    ],
+    "bounce_restitution_dr_range": [
+      0.0,
+      0.78
+    ],
+    "anti_juggling_settled_gate": "h_gap < 12 mm, |v_n| < 0.14 m/s, final-3s settled_ratio >= 80%",
+    "fdvel_v3_parallax_filter": {
+      "max_dw_up": 0.12,
+      "max_dw_dn": 0.22,
+      "max_v": 0.95
+    }
+  },
+  "benchmarks_200ep_vision": {
+    "canonical_v2_putdown_3mm_clay_poly2": {
+      "mode": "vision",
+      "mapper_type": "poly2",
+      "domain_rand": true,
+      "dr_scale": 0.5,
+      "drop_prob": 0.0,
+      "fixed_drop_height_m": 0.003,
+      "fixed_bounce_solref": null,
+      "overall_passed": 184,
+      "overall_total": 200,
+      "overall_rate_pct": 92.0,
+      "mean_elbow_sat_pct": 36.25,
+      "mean_wrist_clip_pct": 0.05,
+      "mean_vis_det_pct": 96.08,
+      "mean_vis_err_mm": 4.72,
+      "mean_settled_ratio_pct": 92.0,
+      "mean_peak_bounce_mm": 0.0,
+      "by_latency": {
+        "0": {
+          "passed": 45,
+          "total": 50,
+          "rate_pct": 90.0,
+          "mean_len": 272.7,
+          "mean_elbow_sat_pct": 35.3,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.85,
+          "mean_settled_ratio_pct": 90.0
+        },
+        "1": {
+          "passed": 48,
+          "total": 50,
+          "rate_pct": 96.0,
+          "mean_len": 289.2,
+          "mean_elbow_sat_pct": 39.41,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.5,
+          "mean_settled_ratio_pct": 96.0
+        },
+        "2": {
+          "passed": 45,
+          "total": 50,
+          "rate_pct": 90.0,
+          "mean_len": 274.5,
+          "mean_elbow_sat_pct": 34.62,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.92,
+          "mean_settled_ratio_pct": 90.0
+        },
+        "3": {
+          "passed": 46,
+          "total": 50,
+          "rate_pct": 92.0,
+          "mean_len": 280.8,
+          "mean_elbow_sat_pct": 35.68,
+          "mean_wrist_clip_pct": 0.19,
+          "mean_vis_err_mm": 4.59,
+          "mean_settled_ratio_pct": 92.0
+        }
+      }
+    },
+    "putdown_3mm_real_bounce_e060_poly2": {
+      "mode": "vision",
+      "mapper_type": "poly2",
+      "domain_rand": true,
+      "dr_scale": 0.5,
+      "drop_prob": 0.0,
+      "fixed_drop_height_m": 0.003,
+      "fixed_bounce_solref": [
+        0.01,
+        0.22
+      ],
+      "overall_passed": 183,
+      "overall_total": 200,
+      "overall_rate_pct": 91.5,
+      "mean_elbow_sat_pct": 36.42,
+      "mean_wrist_clip_pct": 0.0,
+      "mean_vis_det_pct": 95.91,
+      "mean_vis_err_mm": 4.64,
+      "mean_settled_ratio_pct": 91.5,
+      "mean_peak_bounce_mm": 0.0,
+      "by_latency": {
+        "0": {
+          "passed": 44,
+          "total": 50,
+          "rate_pct": 88.0,
+          "mean_len": 268.2,
+          "mean_elbow_sat_pct": 35.18,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.84,
+          "mean_settled_ratio_pct": 88.0
+        },
+        "1": {
+          "passed": 48,
+          "total": 50,
+          "rate_pct": 96.0,
+          "mean_len": 289.2,
+          "mean_elbow_sat_pct": 39.37,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.47,
+          "mean_settled_ratio_pct": 96.0
+        },
+        "2": {
+          "passed": 45,
+          "total": 50,
+          "rate_pct": 90.0,
+          "mean_len": 274.6,
+          "mean_elbow_sat_pct": 34.91,
+          "mean_wrist_clip_pct": 0.01,
+          "mean_vis_err_mm": 4.82,
+          "mean_settled_ratio_pct": 90.0
+        },
+        "3": {
+          "passed": 46,
+          "total": 50,
+          "rate_pct": 92.0,
+          "mean_len": 280.4,
+          "mean_elbow_sat_pct": 36.24,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.46,
+          "mean_settled_ratio_pct": 92.0
+        }
+      }
+    },
+    "drop_low_15_60mm_e070_poly2": {
+      "mode": "vision",
+      "mapper_type": "poly2",
+      "domain_rand": true,
+      "dr_scale": 0.5,
+      "drop_prob": 1.0,
+      "fixed_drop_height_m": null,
+      "fixed_bounce_solref": [
+        0.01,
+        0.18
+      ],
+      "overall_passed": 159,
+      "overall_total": 200,
+      "overall_rate_pct": 79.5,
+      "mean_elbow_sat_pct": 33.85,
+      "mean_wrist_clip_pct": 0.0,
+      "mean_vis_det_pct": 94.93,
+      "mean_vis_err_mm": 5.83,
+      "mean_settled_ratio_pct": 79.5,
+      "mean_peak_bounce_mm": 3.5,
+      "by_latency": {
+        "0": {
+          "passed": 41,
+          "total": 50,
+          "rate_pct": 82.0,
+          "mean_len": 252.8,
+          "mean_elbow_sat_pct": 34.13,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 5.46,
+          "mean_settled_ratio_pct": 82.0
+        },
+        "1": {
+          "passed": 44,
+          "total": 50,
+          "rate_pct": 88.0,
+          "mean_len": 266.4,
+          "mean_elbow_sat_pct": 37.73,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 5.59,
+          "mean_settled_ratio_pct": 88.0
+        },
+        "2": {
+          "passed": 38,
+          "total": 50,
+          "rate_pct": 76.0,
+          "mean_len": 234.6,
+          "mean_elbow_sat_pct": 31.91,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 6.13,
+          "mean_settled_ratio_pct": 76.0
+        },
+        "3": {
+          "passed": 36,
+          "total": 50,
+          "rate_pct": 72.0,
+          "mean_len": 223.9,
+          "mean_elbow_sat_pct": 31.63,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 6.13,
+          "mean_settled_ratio_pct": 72.0
+        }
+      }
+    },
+    "drop_wide_15_100mm_e075_poly2": {
+      "mode": "vision",
+      "mapper_type": "poly2",
+      "domain_rand": true,
+      "dr_scale": 0.5,
+      "drop_prob": 1.0,
+      "fixed_drop_height_m": null,
+      "fixed_bounce_solref": [
+        0.01,
+        0.16
+      ],
+      "overall_passed": 138,
+      "overall_total": 200,
+      "overall_rate_pct": 69.0,
+      "mean_elbow_sat_pct": 32.46,
+      "mean_wrist_clip_pct": 0.0,
+      "mean_vis_det_pct": 89.79,
+      "mean_vis_err_mm": 7.62,
+      "mean_settled_ratio_pct": 69.0,
+      "mean_peak_bounce_mm": 7.9,
+      "by_latency": {
+        "0": {
+          "passed": 34,
+          "total": 50,
+          "rate_pct": 68.0,
+          "mean_len": 213.0,
+          "mean_elbow_sat_pct": 33.15,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 8.31,
+          "mean_settled_ratio_pct": 68.0
+        },
+        "1": {
+          "passed": 38,
+          "total": 50,
+          "rate_pct": 76.0,
+          "mean_len": 233.2,
+          "mean_elbow_sat_pct": 35.74,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 7.27,
+          "mean_settled_ratio_pct": 76.0
+        },
+        "2": {
+          "passed": 33,
+          "total": 50,
+          "rate_pct": 66.0,
+          "mean_len": 205.5,
+          "mean_elbow_sat_pct": 30.39,
+          "mean_wrist_clip_pct": 0.01,
+          "mean_vis_err_mm": 8.44,
+          "mean_settled_ratio_pct": 66.0
+        },
+        "3": {
+          "passed": 33,
+          "total": 50,
+          "rate_pct": 66.0,
+          "mean_len": 208.7,
+          "mean_elbow_sat_pct": 30.57,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 6.45,
+          "mean_settled_ratio_pct": 66.0
+        }
+      }
+    },
+    "drop_wide_15_100mm_e075_mlp": {
+      "mode": "vision",
+      "mapper_type": "mlp",
+      "domain_rand": true,
+      "dr_scale": 0.5,
+      "drop_prob": 1.0,
+      "fixed_drop_height_m": null,
+      "fixed_bounce_solref": [
+        0.01,
+        0.16
+      ],
+      "overall_passed": 149,
+      "overall_total": 200,
+      "overall_rate_pct": 74.5,
+      "mean_elbow_sat_pct": 33.25,
+      "mean_wrist_clip_pct": 0.0,
+      "mean_vis_det_pct": 91.42,
+      "mean_vis_err_mm": 6.27,
+      "mean_settled_ratio_pct": 75.0,
+      "mean_peak_bounce_mm": 7.5,
+      "by_latency": {
+        "0": {
+          "passed": 35,
+          "total": 50,
+          "rate_pct": 70.0,
+          "mean_len": 221.4,
+          "mean_elbow_sat_pct": 33.92,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 7.77,
+          "mean_settled_ratio_pct": 72.0
+        },
+        "1": {
+          "passed": 42,
+          "total": 50,
+          "rate_pct": 84.0,
+          "mean_len": 255.5,
+          "mean_elbow_sat_pct": 36.69,
+          "mean_wrist_clip_pct": 0.01,
+          "mean_vis_err_mm": 5.28,
+          "mean_settled_ratio_pct": 84.0
+        },
+        "2": {
+          "passed": 38,
+          "total": 50,
+          "rate_pct": 76.0,
+          "mean_len": 233.3,
+          "mean_elbow_sat_pct": 31.99,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 6.31,
+          "mean_settled_ratio_pct": 76.0
+        },
+        "3": {
+          "passed": 34,
+          "total": 50,
+          "rate_pct": 68.0,
+          "mean_len": 211.1,
+          "mean_elbow_sat_pct": 30.38,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 5.71,
+          "mean_settled_ratio_pct": 68.0
+        }
+      }
+    }
+  },
+  "baseline_old_v2_with_fdvel_v3_200ep": {
+    "putdown_3mm_real_bounce_e060_poly2": {
+      "mode": "vision",
+      "mapper_type": "poly2",
+      "domain_rand": true,
+      "dr_scale": 0.5,
+      "drop_prob": 0.0,
+      "fixed_drop_height_m": 0.003,
+      "fixed_bounce_solref": [
+        0.01,
+        0.22
+      ],
+      "overall_passed": 179,
+      "overall_total": 200,
+      "overall_rate_pct": 89.5,
+      "mean_elbow_sat_pct": 35.22,
+      "mean_wrist_clip_pct": 0.0,
+      "mean_vis_det_pct": 95.55,
+      "mean_vis_err_mm": 4.92,
+      "mean_settled_ratio_pct": 89.5,
+      "mean_peak_bounce_mm": 0.0,
+      "by_latency": {
+        "0": {
+          "passed": 44,
+          "total": 50,
+          "rate_pct": 88.0,
+          "mean_len": 271.2,
+          "mean_elbow_sat_pct": 35.24,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.96,
+          "mean_settled_ratio_pct": 88.0
+        },
+        "1": {
+          "passed": 47,
+          "total": 50,
+          "rate_pct": 94.0,
+          "mean_len": 287.2,
+          "mean_elbow_sat_pct": 35.82,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.84,
+          "mean_settled_ratio_pct": 94.0
+        },
+        "2": {
+          "passed": 45,
+          "total": 50,
+          "rate_pct": 90.0,
+          "mean_len": 275.5,
+          "mean_elbow_sat_pct": 35.01,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.93,
+          "mean_settled_ratio_pct": 90.0
+        },
+        "3": {
+          "passed": 43,
+          "total": 50,
+          "rate_pct": 86.0,
+          "mean_len": 268.1,
+          "mean_elbow_sat_pct": 34.81,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 4.96,
+          "mean_settled_ratio_pct": 86.0
+        }
+      }
+    },
+    "drop_wide_15_100mm_e075_poly2": {
+      "mode": "vision",
+      "mapper_type": "poly2",
+      "domain_rand": true,
+      "dr_scale": 0.5,
+      "drop_prob": 1.0,
+      "fixed_drop_height_m": null,
+      "fixed_bounce_solref": [
+        0.01,
+        0.16
+      ],
+      "overall_passed": 126,
+      "overall_total": 200,
+      "overall_rate_pct": 63.0,
+      "mean_elbow_sat_pct": 28.38,
+      "mean_wrist_clip_pct": 0.0,
+      "mean_vis_det_pct": 88.87,
+      "mean_vis_err_mm": 8.23,
+      "mean_settled_ratio_pct": 63.0,
+      "mean_peak_bounce_mm": 9.1,
+      "by_latency": {
+        "0": {
+          "passed": 34,
+          "total": 50,
+          "rate_pct": 68.0,
+          "mean_len": 210.3,
+          "mean_elbow_sat_pct": 29.93,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 9.49,
+          "mean_settled_ratio_pct": 68.0
+        },
+        "1": {
+          "passed": 39,
+          "total": 50,
+          "rate_pct": 78.0,
+          "mean_len": 239.0,
+          "mean_elbow_sat_pct": 31.28,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 7.93,
+          "mean_settled_ratio_pct": 78.0
+        },
+        "2": {
+          "passed": 29,
+          "total": 50,
+          "rate_pct": 58.0,
+          "mean_len": 182.9,
+          "mean_elbow_sat_pct": 27.28,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 7.69,
+          "mean_settled_ratio_pct": 58.0
+        },
+        "3": {
+          "passed": 24,
+          "total": 50,
+          "rate_pct": 48.0,
+          "mean_len": 156.9,
+          "mean_elbow_sat_pct": 25.01,
+          "mean_wrist_clip_pct": 0.0,
+          "mean_vis_err_mm": 7.8,
+          "mean_settled_ratio_pct": 48.0
+        }
+      }
+    }
+  },
+  "interactive_harness_24case_real_bounce_e068_lat2_poly2": {
+    "pre_phase5_old_v2_old_fsm": {
+      "passed": 8,
+      "total": 24,
+      "rate_pct": 33.3,
+      "level_0deg": "6/12 (50.0%)",
+      "tilted_3deg": "2/12 (16.7%)",
+      "settled_3s_pct": 100.0
+    },
+    "old_v2_with_new_fsm_fdvel_v3": {
+      "passed": 16,
+      "total": 24,
+      "rate_pct": 66.7,
+      "level_0deg": "10/12 (83.3%)",
+      "tilted_3deg": "6/12 (50.0%)",
+      "settled_3s_pct": 100.0
+    },
+    "v2_1_selected_with_new_fsm_fdvel_v3": {
+      "passed": 19,
+      "total": 24,
+      "rate_pct": 79.2,
+      "level_0deg": "12/12 (100.0%)",
+      "tilted_3deg": "7/12 (58.3%)",
+      "h_3_20_40mm_all": "12/12 (100.0%)",
+      "settled_3s_pct": 100.0
+    }
+  }
+}

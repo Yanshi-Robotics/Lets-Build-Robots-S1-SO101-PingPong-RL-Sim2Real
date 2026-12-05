@@ -38,38 +38,57 @@ def eval_validation_seeds(
     val_episodes: int,
     env_kwargs: dict,
     seed_base: int = 900_000,
+    val_dr: float = 1.0,
 ) -> dict[str, float]:
-    """Run deterministic held-out validation episodes at FULL dr_scale=1.0 across latencies."""
-    kw = dict(env_kwargs)
-    kw["dr_scale"] = 1.0
-    kw["domain_rand"] = True
-    env = CN2DirectGraspEnv(**kw, seed=seed_base)
+    """Run deterministic held-out validation at val_dr across BOTH gentle put-down AND bouncy vertical drops."""
     ac_cpu = ac.to("cpu").eval()
-    succ, lens, sats, clips = [], [], [], []
-    min_l, max_l = int(kw.get("min_latency", 2)), int(kw.get("max_latency", 5))
+    min_l, max_l = int(env_kwargs.get("min_latency", 0)), int(env_kwargs.get("max_latency", 3))
     lats = list(range(min_l, max_l + 1))
-    try:
-        for i in range(val_episodes):
-            lat = lats[i % len(lats)]
-            obs, _ = env.reset(seed=seed_base + i)
-            env._action_delay = lat
-            env._delay_buf = [np.zeros(5, dtype=np.float64) for _ in range(lat)]
-            for t in range(env.max_steps):
-                a = controller_action_v2(ac_cpu, obs)
-                obs, _, te, tr, info = env.step(a)
-                if te or tr:
-                    succ.append(float(info["is_success"]))
-                    lens.append(t + 1)
-                    sats.append(float(info["elbow_sat_ratio"]))
-                    clips.append(float(info["wrist_clip_ratio"]))
-                    break
-    finally:
-        env.close()
+
+    n_put = max(4, val_episodes // 2)
+    n_drop = max(4, val_episodes - n_put)
+
+    def _run_split(n_eps: int, split_seed: int, fixed_h: float | None, drop_prob: float, bounce_sr: tuple[float, float] | None):
+        kw = dict(env_kwargs)
+        kw["dr_scale"] = float(val_dr)
+        kw["domain_rand"] = True
+        kw["drop_prob"] = drop_prob
+        kw["fixed_drop_height_m"] = fixed_h
+        kw["fixed_bounce_solref"] = bounce_sr
+        env = CN2DirectGraspEnv(**kw, seed=split_seed)
+        succ, lens, sats, clips, settles = [], [], [], [], []
+        try:
+            for i in range(n_eps):
+                lat = lats[i % len(lats)]
+                obs, _ = env.reset(seed=split_seed + i)
+                env._action_delay = lat
+                env._delay_buf = [np.zeros(5, dtype=np.float64) for _ in range(lat)]
+                for t in range(env.max_steps):
+                    a = controller_action_v2(ac_cpu, obs)
+                    obs, _, te, tr, info = env.step(a)
+                    if te or tr:
+                        succ.append(float(info["is_success"]))
+                        lens.append(t + 1)
+                        sats.append(float(info["elbow_sat_ratio"]))
+                        clips.append(float(info["wrist_clip_ratio"]))
+                        settles.append(float(info.get("settled_ratio", 0.0)))
+                        break
+        finally:
+            env.close()
+        return succ, lens, sats, clips, settles
+
+    s_p, l_p, sat_p, cl_p, st_p = _run_split(n_put, seed_base, fixed_h=0.003, drop_prob=0.0, bounce_sr=(0.010, 0.22))
+    s_d, l_d, sat_d, cl_d, st_d = _run_split(n_drop, seed_base + 50_000, fixed_h=None, drop_prob=1.0, bounce_sr=(0.010, 0.16))
+    put_rate = float(np.mean(s_p)) if s_p else 0.0
+    drop_rate = float(np.mean(s_d)) if s_d else 0.0
     return {
-        "val_success": float(np.mean(succ)) if succ else 0.0,
-        "val_len": float(np.mean(lens)) if lens else 0.0,
-        "val_elbow_sat": float(np.mean(sats)) if sats else 0.0,
-        "val_wrist_clip": float(np.mean(clips)) if clips else 0.0,
+        "val_success": 0.5 * (put_rate + drop_rate),
+        "val_putdown_success": put_rate,
+        "val_drop_success": drop_rate,
+        "val_settled_ratio": float(np.mean(st_p + st_d)) if (st_p or st_d) else 0.0,
+        "val_len": float(np.mean(l_p + l_d)) if (l_p or l_d) else 0.0,
+        "val_elbow_sat": float(np.mean(sat_p + sat_d)) if (sat_p or sat_d) else 0.0,
+        "val_wrist_clip": float(np.mean(cl_p + cl_d)) if (cl_p or cl_d) else 0.0,
     }
 
 
@@ -94,8 +113,16 @@ def main() -> None:
     p.add_argument("--home-deadzone-deg", type=float, default=10.0)
     p.add_argument("--ready-pose-rand-deg", type=float, default=6.0)
     p.add_argument("--ball-noise", type=float, default=1.0)
+    p.add_argument("--drop-prob", type=float, default=0.60, help="Fraction of vertical-drop episodes")
+    p.add_argument("--drop-max-mm", type=float, default=120.0, help="Max vertical drop height above rubber (mm)")
+    p.add_argument("--no-bounce-dr", action="store_true")
+    p.add_argument("--no-parallax-noise", action="store_true")
+    p.add_argument("--init-from", type=Path, default=None, help="Optional pretrained controller .pt for warm-start fine-tuning")
+    p.add_argument("--init-std-floor", type=float, default=0.32, help="Minimum exploration std when warm-starting")
+    p.add_argument("--critic-warmup-iters", type=int, default=20, help="Value-only warmup iters when warm-starting (protects pretrained actor)")
     p.add_argument("--dr-start", type=float, default=0.30, help="Initial curriculum dr_scale")
-    p.add_argument("--curriculum-steps", type=int, default=5_000_000, help="Env steps to ramp dr_scale -> 1.0")
+    p.add_argument("--dr-max", type=float, default=1.0, help="Maximum curriculum dr_scale ceiling")
+    p.add_argument("--curriculum-steps", type=int, default=5_000_000, help="Env steps to ramp dr_scale -> dr_max")
     p.add_argument("--val-every", type=int, default=200, help="Iterations between held-out validation checks")
     p.add_argument("--val-episodes", type=int, default=24)
     p.add_argument("--save-every", type=int, default=100)
@@ -142,6 +169,10 @@ def main() -> None:
         home_deadzone_deg=a.home_deadzone_deg,
         ready_pose_rand_deg=a.ready_pose_rand_deg,
         ball_noise=a.ball_noise,
+        drop_prob=a.drop_prob,
+        drop_max_height_m=a.drop_max_mm * 1e-3,
+        bounce_dr=not a.no_bounce_dr,
+        parallax_noise=not a.no_parallax_noise,
         light_model=True,
     )
     vec = VecCN2Env(a.workers, a.envs_per_worker, seed=a.seed * 100_000 + start_it * 31, **env_kwargs)
@@ -152,12 +183,24 @@ def main() -> None:
         ac.load_state_dict(ckpt["model"])
         opt.load_state_dict(ckpt["opt"])
         print(f"[RESUME] {a.name} from iter {start_it} ({total/1e6:.2f}M steps), best_val={best_val:.3f}", flush=True)
+    elif a.init_from is not None:
+        init_ckpt = torch.load(a.init_from, map_location="cpu", weights_only=True)
+        ac.load_state_dict(init_ckpt["model"])
+        with torch.no_grad():
+            min_log_std = float(np.log(max(0.05, a.init_std_floor)))
+            ac.log_std.data.clamp_(min=min_log_std)
+        ac.to(dev)
+        print(
+            f"[WARM-START] Loaded weights from {a.init_from} (std_floor={a.init_std_floor:.2f}, mean_std={float(ac.log_std.exp().mean().detach()):.2f})",
+            flush=True,
+        )
 
     log_path = run_dir / "log.csv"
     fieldnames = [
         "iter", "steps", "fps", "dr_scale", "lr", "std", "pg", "vf", "ent", "kl", "clipfrac",
         "ep_return", "ep_len", "train_success", "train_elbow_sat", "train_wrist_clip",
-        "val_success", "val_len", "val_elbow_sat", "val_wrist_clip",
+        "val_success", "val_putdown_success", "val_drop_success", "val_settled_ratio",
+        "val_len", "val_elbow_sat", "val_wrist_clip",
     ]
     if ckpt and log_path.exists():
         csv_f = open(log_path, "a", newline="", encoding="utf-8")
@@ -167,9 +210,10 @@ def main() -> None:
         writer = csv.DictWriter(csv_f, fieldnames=fieldnames)
         writer.writeheader()
 
-    cur_dr = a.dr_start if a.curriculum_steps > 0 else 1.0
+    dr_max = float(np.clip(a.dr_max, a.dr_start, 1.0))
+    cur_dr = a.dr_start if a.curriculum_steps > 0 else dr_max
     if total > 0 and a.curriculum_steps > 0:
-        cur_dr = min(1.0, a.dr_start + (1.0 - a.dr_start) * (total / a.curriculum_steps))
+        cur_dr = min(dr_max, a.dr_start + (dr_max - a.dr_start) * (total / a.curriculum_steps))
     vec.set_dr_scale(cur_dr)
     obs = vec.reset()
 
@@ -180,7 +224,7 @@ def main() -> None:
     print(
         f"[START] {a.name} | dev={dev} | envs={N} ({a.workers}x{a.envs_per_worker}) | "
         f"obs_dim={vec.obs_dim} | target={a.iters * T * N / 1e6:.2f}M steps | "
-        f"home_penalty={a.home_penalty} (deadzone={a.home_deadzone_deg} deg)",
+        f"home_penalty={a.home_penalty} (deadzone={a.home_deadzone_deg} deg) | dr={a.dr_start:.2f}->{dr_max:.2f}",
         flush=True,
     )
 
@@ -191,8 +235,8 @@ def main() -> None:
             for g in opt.param_groups:
                 g["lr"] = lr_now
             if a.curriculum_steps > 0:
-                new_dr = min(1.0, a.dr_start + (1.0 - a.dr_start) * (total / a.curriculum_steps))
-                if abs(new_dr - cur_dr) >= 0.02 or (new_dr >= 1.0 and cur_dr < 1.0):
+                new_dr = min(dr_max, a.dr_start + (dr_max - a.dr_start) * (total / a.curriculum_steps))
+                if abs(new_dr - cur_dr) >= 0.02 or (new_dr >= dr_max and cur_dr < dr_max):
                     cur_dr = new_dr
                     vec.set_dr_scale(cur_dr)
 
@@ -236,7 +280,7 @@ def main() -> None:
                         B["vnext"][t_i, e_i] = v_i
             adv, ret = compute_gae(B["rew"], B["val"], B["vnext"], B["done"], a.gamma, a.lam)
 
-            # 3. PPO update
+            # 3. PPO update (during warm-start critic warmup, update critic only so pretrained actor isn't perturbed!)
             flat = lambda x: torch.as_tensor(x.reshape(T * N, *x.shape[2:]), device=dev)
             batch = {
                 "obs": flat(B["obs"]),
@@ -245,13 +289,28 @@ def main() -> None:
                 "adv": flat(adv),
                 "ret": flat(ret),
             }
-            s = ppo_update(ac, opt, batch, ent_coef=a.ent_coef)
+            if (a.init_from is not None) and (not ckpt) and (it <= a.critic_warmup_iters):
+                for p_actor in list(ac.actor.parameters()) + [ac.log_std]:
+                    p_actor.requires_grad_(False)
+                s = ppo_update(ac, opt, batch, ent_coef=0.0)
+                for p_actor in list(ac.actor.parameters()) + [ac.log_std]:
+                    p_actor.requires_grad_(True)
+            else:
+                s = ppo_update(ac, opt, batch, ent_coef=a.ent_coef)
 
             # 4. Held-out validation & checkpointing
-            val_metrics = {"val_success": float("nan"), "val_len": float("nan"), "val_elbow_sat": float("nan"), "val_wrist_clip": float("nan")}
+            val_metrics = {
+                "val_success": float("nan"),
+                "val_putdown_success": float("nan"),
+                "val_drop_success": float("nan"),
+                "val_settled_ratio": float("nan"),
+                "val_len": float("nan"),
+                "val_elbow_sat": float("nan"),
+                "val_wrist_clip": float("nan"),
+            }
             do_val = (it % a.val_every == 0) or (it == a.iters)
             if do_val:
-                val_metrics = eval_validation_seeds(ac, a.val_episodes, env_kwargs)
+                val_metrics = eval_validation_seeds(ac, a.val_episodes, env_kwargs, val_dr=dr_max)
                 ac.to(dev).train()
                 if val_metrics["val_success"] >= best_val:
                     best_val = val_metrics["val_success"]
@@ -300,7 +359,14 @@ def main() -> None:
 
             if it == 1 or it % 25 == 0 or do_val:
                 eta_min = (time.time() - t0) / max(1, it - start_it) * (a.iters - it) / 60.0
-                val_str = f" | VAL succ={val_metrics['val_success']:.2f} len={val_metrics['val_len']:.0f} sat={val_metrics['val_elbow_sat']*100:.1f}%" if do_val else ""
+                val_str = (
+                    f" | VAL succ={val_metrics['val_success']:.2f} "
+                    f"(put={val_metrics['val_putdown_success']:.2f} drop={val_metrics['val_drop_success']:.2f} "
+                    f"settle={val_metrics['val_settled_ratio']*100:.0f}%) "
+                    f"len={val_metrics['val_len']:.0f} sat={val_metrics['val_elbow_sat']*100:.1f}%"
+                    if do_val
+                    else ""
+                )
                 print(
                     f"it {it:5d}/{a.iters} ({total/1e6:5.2f}M) fps={fps:6d} eta={eta_min:4.1f}m dr={cur_dr:.2f} | "
                     f"tr_succ={row['train_success']:.2f} len={row['ep_len']:5.1f} ret={row['ep_return']:6.1f} "

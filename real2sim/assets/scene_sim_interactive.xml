@@ -38,7 +38,7 @@
          bit 1 (1): arm links & gripper jaws (collides with desk/cradle/ball, NEVER punts resting paddle during approach)
          bit 2 (2): free-body paddle (collides with desk/cradle/ball with 100% real dynamics)
          bits 1+2 (3): desk, cradle, and ping-pong ball -->
-    <geom name="desk" type="plane" size="2.4 2.4 0.01" material="studio_mat" contype="3" conaffinity="3" condim="4" friction="0.75 0.005 0.0001" />
+    <geom name="desk" type="plane" size="2.4 2.4 0.01" material="studio_mat" contype="3" conaffinity="3" condim="4" friction="0.75 0.005 0.0001" solref="0.010 0.18" solimp="0.95 0.99 0.0005 0.5 2" />
     <geom name="work_pad" type="box" pos="0.23 0.0 0.0008" size="0.31 0.22 0.0008" material="pad_mat" contype="0" conaffinity="0" />
     <geom name="work_pad_border" type="box" pos="0.23 0.0 0.0004" size="0.315 0.225 0.0004" material="pad_trim" contype="0" conaffinity="0" />
 
@@ -132,17 +132,17 @@
       <geom name="paddle_vis_wood" type="mesh" class="visual" mesh="cn2_wood_core" material="cn2_wood_mat" mass="0" />
       <geom name="paddle_vis_rubber" type="mesh" class="visual" mesh="cn2_red_rubber" material="cn2_rubber_mat" mass="0" />
       <geom name="paddle_vis_handle" type="mesh" class="visual" mesh="cn2_handle" material="cn2_handle_mat" mass="0" />
-      <geom name="paddle_blade" type="mesh" class="collision" mesh="cn2_blade_col" rgba="0.90 0.15 0.15 0.45" mass="0" contype="2" conaffinity="2" condim="4" friction="0.85 0.008 0.0002" solref="0.004 1" />
+      <geom name="paddle_blade" type="mesh" class="collision" mesh="cn2_blade_col" rgba="0.90 0.15 0.15 0.45" mass="0" contype="2" conaffinity="2" condim="4" friction="0.85 0.008 0.0002" solref="0.010 0.18" solimp="0.95 0.99 0.0005 0.5 2" />
       <geom name="paddle_handle_col" type="mesh" class="collision" mesh="cn2_handle_col" rgba="0.20 0.60 0.90 0.45" mass="0" contype="2" conaffinity="2" condim="4" friction="0.90 0.01 0.0005" />
       <site name="handle_grasp_center" pos="0.0488 0.0 0.0" size="0.006" group="4" rgba="0 0 0 0" />
       <site name="blade_center" pos="0.16610 0 0.00670" size="0.006" group="4" rgba="0 0 0 0" />
     </body>
 
-    <!-- 40 mm 2.7 g White Ping-Pong Ball (parked cleanly outside 3D/wrist/top FOV until user drags it onto the red rubber!) -->
+    <!-- 40 mm 2.7 g White Ping-Pong Ball (parked cleanly outside 3D/wrist/top FOV until user drags it into 3D space!) -->
     <body name="ball" pos="1.60 -1.60 0.021">
       <freejoint name="ball_joint" />
       <inertial pos="0 0 0" mass="0.0027" diaginertia="7.2e-7 7.2e-7 7.2e-7" />
-      <geom name="ball_geom" type="sphere" size="0.020" material="ball_white_mat" contype="3" conaffinity="3" condim="4" friction="0.60 0.004 0.0001" solref="0.004 1" />
+      <geom name="ball_geom" type="sphere" size="0.020" material="ball_white_mat" contype="3" conaffinity="3" condim="4" friction="0.60 0.004 0.0001" solref="0.010 0.18" solimp="0.95 0.99 0.0005 0.5 2" />
     </body>
   </worldbody>
 

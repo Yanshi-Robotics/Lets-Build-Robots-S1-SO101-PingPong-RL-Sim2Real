@@ -30,6 +30,11 @@ def test_obs_shape_finiteness_and_fdvel_sign():
     assert v1[2] > 0.0 and v1[3] < 0.0
     v_hold = fd.update(np.zeros(2), visible=False)
     assert np.allclose(v_hold[:2], [0.1, -0.2]) and abs(v_hold[2]) < abs(v1[2])
+    # Multi-frame bounce occlusion gap must divide delta_p by (missed + 1) and clip spikes
+    fd.update(np.zeros(2), visible=False)
+    fd.update(np.zeros(2), visible=False)
+    v_reacq = fd.update(np.array([0.4, -0.2]))
+    assert abs(v_reacq[2]) < 1.6 and abs(v_reacq[3]) < 1.6
     env.close()
 
 
@@ -132,4 +137,88 @@ def test_ball_noise_zero_uses_fdvel_parity():
         assert np.allclose(obs[:4], env._ball_obs), "Step obs[:4] diverged from FdVelV2 _ball_obs!"
         if te or tr:
             break
+    env.close()
+
+
+def test_bounce_contact_passivity_and_parallax_invariants():
+    """Verify randomized bounce solref NEVER injects numerical energy and parallax shifts w monotonically."""
+    import mujoco
+
+    env = CN2DirectGraspEnv(
+        obs_mode="controller",
+        domain_rand=True,
+        dr_scale=1.0,
+        drop_prob=1.0,
+        bounce_dr=True,
+        fixed_drop_height_m=0.080,
+        seed=321,
+    )
+    bounces_mm = []
+    for k in range(16):
+        env.reset(seed=321 + k)
+        # Drop straight onto blade center and hold arm steady to test strict contact passivity
+        c, n, _, _ = env.blade_frame()
+        env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = c + n * (env.ball_radius + 0.080)
+        env.d.qvel[env.ball_vadr : env.ball_vadr + 6] = 0.0
+        mujoco.mj_forward(env.m, env.d)
+        peak_gap_mm = 0.0
+        touched = False
+        for _ in range(36):
+            env.d.ctrl[env.act_ids] = env._q_target
+            for _ in range(env.n_substeps):
+                mujoco.mj_step(env.m, env.d)
+                _, _, h, _ = env.ball_in_blade()
+                gap_mm = (h - env.ball_radius) * 1000.0
+                if gap_mm < 2.0:
+                    touched = True
+                elif touched and gap_mm > peak_gap_mm:
+                    peak_gap_mm = gap_mm
+        assert touched, f"Ball never contacted blade at seed {321 + k}"
+        assert 0.0 <= peak_gap_mm < 74.0, f"Energy injection detected! 80mm drop bounced {peak_gap_mm:.1f}mm"
+        bounces_mm.append(peak_gap_mm)
+    assert max(bounces_mm) > 25.0, f"Bounce DR collapsed to dead clay (max={max(bounces_mm):.1f}mm)"
+
+    # Verify monocular parallax shifts w positively with h_gap and occludes above h_occl
+    env.reset(seed=500)
+    c, n, _, _ = env.blade_frame()
+    env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = c + n * (env.ball_radius + 0.000)
+    mujoco.mj_forward(env.m, env.d)
+    env._fd.reset()
+    env._update_noisy_ball(allow_drop=False)
+    w_low = float(env._ball_obs[1])
+
+    env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = c + n * (env.ball_radius + 0.018)
+    mujoco.mj_forward(env.m, env.d)
+    env._fd.reset()
+    env._update_noisy_ball(allow_drop=False)
+    w_high = float(env._ball_obs[1])
+    assert w_high > w_low + 0.25, f"Expected strong positive w parallax (+1.7*h), got {w_low:.3f} -> {w_high:.3f}"
+    env.close()
+
+
+def test_anti_juggling_reward_prefers_settled_over_airborne():
+    """Verify settling quietly on rubber strictly beats bouncing in mid-air."""
+    import mujoco
+
+    env = CN2DirectGraspEnv(obs_mode="controller", domain_rand=False, dr_scale=0.0, ball_noise=0.0, seed=77)
+    env.reset(seed=77)
+    env.t = 15
+    c, n, _, _ = env.blade_frame()
+
+    # Case 1: Settled quietly at blade center
+    env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = c + n * (env.ball_radius + 0.001)
+    env.d.qvel[env.ball_vadr : env.ball_vadr + 6] = 0.0
+    mujoco.mj_forward(env.m, env.d)
+    _, rew_settled, _, _, _ = env.step(np.zeros(5, dtype=np.float32))
+
+    # Case 2: Bouncing 35 mm above center with 0.6 m/s upward velocity
+    env.reset(seed=77)
+    env.t = 15
+    c, n, _, _ = env.blade_frame()
+    env.d.qpos[env.ball_qadr : env.ball_qadr + 3] = c + n * (env.ball_radius + 0.035)
+    env.d.qvel[env.ball_vadr : env.ball_vadr + 3] = n * 0.6
+    mujoco.mj_forward(env.m, env.d)
+    _, rew_air, _, _, _ = env.step(np.zeros(5, dtype=np.float32))
+
+    assert rew_settled > rew_air + 0.4, f"Anti-juggling reward too weak: settled={rew_settled:.3f} vs air={rew_air:.3f}"
     env.close()
